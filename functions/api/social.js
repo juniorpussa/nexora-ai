@@ -213,6 +213,24 @@ function toHashtagArray(v) {
   if (t[0] === "{" && t.endsWith("}")) return t.slice(1, -1).split(",").map((x) => x.replace(/^"|"$/g, "")); // formato text[] do Postgres
   return t.split(/[\s,;]+/).filter(Boolean);
 }
+// Palavras-chave SEO: Array, JSON-string, ou string separada por vírgula/;/quebra de linha ({a,b} do Postgres também). Nunca lança.
+function toKeywordArray(v) {
+  let a = [];
+  if (Array.isArray(v)) a = v;
+  else if (typeof v === "string") {
+    const t = v.trim();
+    if (t[0] === "[") { try { const j = JSON.parse(t); if (Array.isArray(j)) a = j; } catch (_) {} }
+    if (!a.length) a = (t[0] === "{" && t.endsWith("}") ? t.slice(1, -1) : t).split(/[,;\n]+/).map((x) => x.replace(/^"|"$/g, ""));
+  }
+  const out = [];
+  for (const raw of a) {
+    const k = String(raw || "").trim().replace(/^#+/, "").replace(/\s+/g, " ");
+    if (k.length >= 2 && k.length <= 40 && /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(k) && !out.some((x) => x.toLowerCase() === k.toLowerCase())) out.push(k);
+  }
+  const fit = []; let total = 0; // YouTube limita ~500 caracteres somados nas tags
+  for (const k of out.slice(0, 25)) { if (total + k.length + 1 > 450) break; fit.push(k); total += k.length + 1; }
+  return fit;
+}
 const fullText = (post) => [post.caption, toHashtagArray(post.hashtags).join(" ")].filter(Boolean).join("\n\n").slice(0, 2200);
 async function gfetch(url, init) {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(25000) }).catch(() => null);
@@ -229,11 +247,13 @@ async function pubYoutube(env, conn, post) {
   const bytes = await src.arrayBuffer();
   if (bytes.byteLength > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
   const mime = (src.headers.get("content-type") || "video/mp4").split(";")[0];
-  const text = fullText(post), title = (text.split("\n")[0].replace(/#\S+/g, "").trim() || "NEXORA").slice(0, 90) + " #Shorts";
+  const text = fullText(post), kw = toKeywordArray(post.keywords);
+  const base = String(post.title || "").replace(/#\S+/g, "").replace(/\s+/g, " ").trim() || text.split("\n")[0].replace(/#\S+/g, "").trim() || "NEXORA";
+  const title = (base.length + 8 <= 100 ? base + " #Shorts" : base.slice(0, 100)).trim();
   const init = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
     method: "POST", signal: AbortSignal.timeout(25000),
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": mime, "X-Upload-Content-Length": String(bytes.byteLength) },
-    body: JSON.stringify({ snippet: { title, description: text }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } }),
+    body: JSON.stringify({ snippet: { title, description: text, ...(kw.length ? { tags: kw } : {}) }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } }),
   }).catch(() => null);
   const loc = init?.ok ? init.headers.get("location") : null;
   if (!loc) throw fe("REDE_RECUSOU", "O YouTube recusou iniciar o envio" + (init ? " (HTTP " + init.status + ")" : "."));
@@ -278,6 +298,7 @@ async function pubFacebook(env, conn, post) {
   const { bytes, mime } = await downloadMedia(post);
   const form = new FormData();
   form.append("access_token", conn.access_token); form.append("description", fullText(post));
+  if (post.title) form.append("title", String(post.title).slice(0, 100));
   form.append("source", new Blob([bytes], { type: mime }), "nexora.mp4");
   const r = await fetch(`https://graph-video.facebook.com/v21.0/${conn.account_id}/videos`, { method: "POST", body: form, signal: AbortSignal.timeout(120000) }).catch(() => null);
   const d = await r?.json().catch(() => null);
@@ -297,7 +318,10 @@ async function pubTiktok(env, conn, post) {
   // Apps TikTok não auditados só postam em modo privado; usa o desejado se permitido, senão SELF_ONLY, senão a 1ª opção válida.
   const privacy = opts.includes(wanted) ? wanted : opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0];
   if (!privacy) throw fe("REDE_RECUSOU", "O TikTok não informou privacy_level_options para esta conta (creator_info).");
-  const title = fullText(post).slice(0, 150);
+  // title (máx 150): Título SEO (ou 1ª linha da descrição) + hashtags; as hashtags nunca são cortadas.
+  const tags = toHashtagArray(post.hashtags).join(" ");
+  const head = (String(post.title || "").trim() || String(post.caption || "").split("\n")[0]).replace(/#\S+/g, "").replace(/\s+/g, " ").trim();
+  const title = (head.slice(0, Math.max(0, 150 - (tags ? tags.length + 1 : 0))).trim() + (tags ? " " + tags : "")).trim().slice(0, 150);
   const postInfo = { title, privacy_level: privacy, disable_duet: ci.duet_disabled === true, disable_comment: ci.comment_disabled === true, disable_stitch: ci.stitch_disabled === true };
   const d = await gfetch("https://open.tiktokapis.com/v2/post/publish/video/init/", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8" },
     body: JSON.stringify({ post_info: postInfo, source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 } }) });
@@ -361,11 +385,12 @@ async function actDisconnect(env, user, body) {
   const r = await fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&platform=eq.${platform}`), { method: "DELETE", headers: sbH(env) }).catch(() => null);
   return r?.ok ? json({ ok: true }) : fail("DESCONECTAR_FALHOU", 502);
 }
+const SPAM_TAGS = new Set(["fyp", "viral", "foryou", "foryoupage", "fy", "parati", "xyzbca"]); // anti-ban TikTok Shop: sem hashtags de spam
 function cleanHashtags(v) {
   const out = [];
   for (const raw of toHashtagArray(v)) {
     const t = String(raw || "").trim().replace(/^#+/, "");
-    if (/^[\p{L}\p{N}_]{1,60}$/u.test(t) && !out.includes("#" + t)) out.push("#" + t);
+    if (/^[\p{L}\p{N}_]{1,60}$/u.test(t) && !SPAM_TAGS.has(t.toLowerCase()) && !out.includes("#" + t)) out.push("#" + t);
   }
   return out.slice(0, 30);
 }
@@ -398,7 +423,10 @@ async function actPublish(env, user, body) {
   const mediaType = body.mediaType === "image" ? "image" : body.mediaType === "video" ? "video" : "";
   if (!mediaType) return fail("TIPO_DE_MIDIA_INVALIDO", 400);
   const mediaUrl = isPublicHttps(body.mediaUrl) ? String(body.mediaUrl).slice(0, 2000) : null;
-  const caption = String(body.caption || "").trim().slice(0, 2200);
+  // Descrição Otimizada (aceita "caption" legado), Título SEO e Palavras-chave SEO.
+  const caption = String(body.description ?? body.caption ?? "").trim().slice(0, 2200);
+  const title = String(body.title || "").replace(/\s+/g, " ").trim().slice(0, 100);
+  const keywords = toKeywordArray(body.keywords);
   if (!caption) return fail("LEGENDA_OBRIGATORIA", 400);
   const hashtags = cleanHashtags(body.hashtags);
   const sf = body.scheduledFor;
@@ -414,10 +442,20 @@ async function actPublish(env, user, body) {
   }
   const results = [];
   for (const platform of platforms) {
-    const row = { user_id: user.id, platform, media_type: mediaType, media_url: mediaUrl, caption, hashtags, scheduled_for: immediate ? new Date().toISOString() : new Date(when).toISOString(), status: "pending", claimed_at: immediate ? new Date().toISOString() : null };
-    const ins = await fetch(sbUrl(env, "scheduled_posts"), { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify(row) }).catch((e) => ({ ok: false, status: 0, _err: e }));
+    const row = { user_id: user.id, platform, media_type: mediaType, media_url: mediaUrl, caption, title: title || null, keywords, hashtags, scheduled_for: immediate ? new Date().toISOString() : new Date(when).toISOString(), status: "pending", claimed_at: immediate ? new Date().toISOString() : null };
+    let ins = await fetch(sbUrl(env, "scheduled_posts"), { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify(row) }).catch((e) => ({ ok: false, status: 0, _err: e }));
+    let degraded = false;
+    if (ins && !ins.ok && !ins._err) {
+      // Banco sem as colunas title/keywords (migration ainda não aplicada): regrava sem elas, sem perder a publicação imediata.
+      const raw = await ins.clone().text().catch(() => "");
+      if (/PGRST204|42703|\b(title|keywords)\b/.test(raw)) {
+        const { title: _t, keywords: _k, ...legacy } = row;
+        const again = await fetch(sbUrl(env, "scheduled_posts"), { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify(legacy) }).catch((e) => ({ ok: false, status: 0, _err: e }));
+        if (again?.ok) { ins = again; degraded = true; }
+      }
+    }
     const insBody = ins?.ok ? await ins.json().catch(() => []) : null;
-    const saved = Array.isArray(insBody) ? insBody[0] : null;
+    let saved = Array.isArray(insBody) ? insBody[0] : null;
     if (!saved?.id) {
       // Nunca mascarar: expõe o motivo real devolvido pelo Supabase (código PostgREST/Postgres, mensagem, hint), sem segredos.
       let detail = "";
@@ -428,10 +466,12 @@ async function actPublish(env, user, body) {
       console.error("[social] insert scheduled_posts falhou:", detail);
       results.push({ platform, status: "failed", message: "Não foi possível salvar o post. Motivo: " + detail }); continue;
     }
-    if (!immediate) { results.push({ platform, status: "pending", postId: saved.id, scheduledFor: row.scheduled_for }); continue; }
+    saved = { ...saved, title: title || null, keywords }; // garante SEO completo no despacho imediato mesmo sem as colunas
+    const warn = degraded ? "Título/palavras-chave não foram salvos no banco: aplique o SQL supabase/migrations/social_publisher.sql." : null;
+    if (!immediate) { results.push({ platform, status: "pending", postId: saved.id, scheduledFor: row.scheduled_for, ...(warn ? { message: warn } : {}) }); continue; }
     const res = await dispatchPost(env, saved);
     await finishPost(env, saved.id, user.id, res);
-    results.push({ platform, status: res.status, postId: saved.id, externalPostId: res.external_post_id || null, message: res.error_message || null });
+    results.push({ platform, status: res.status, postId: saved.id, externalPostId: res.external_post_id || null, message: res.error_message || warn });
   }
   return json({ ok: true, scheduled: !immediate, results });
 }

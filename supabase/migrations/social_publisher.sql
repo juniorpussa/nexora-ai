@@ -37,6 +37,10 @@ create table if not exists public.scheduled_posts (
   created_at       timestamptz not null default now()
 );
 
+-- SEO completo (Título SEO + Palavras-chave); idempotente para bancos já criados.
+alter table public.scheduled_posts add column if not exists title    text check (title is null or char_length(title) <= 150);
+alter table public.scheduled_posts add column if not exists keywords text[] not null default '{}';
+
 create index if not exists scheduled_posts_due  on public.scheduled_posts (scheduled_for) where status = 'pending';
 create index if not exists scheduled_posts_user on public.scheduled_posts (user_id, created_at desc);
 

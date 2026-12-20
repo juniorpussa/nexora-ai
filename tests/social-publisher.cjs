@@ -35,6 +35,8 @@ test.before(() => { global.fetch = async (url, o = {}) => {
     if (m === "DELETE") { tables[t[1]] = rows.filter((r) => !matches(r, u.searchParams)); return json({}); }
   }
   hits.push(u.hostname + u.pathname);
+  if (u.hostname === "www.googleapis.com" && u.pathname === "/upload/youtube/v3/videos") { globalThis.__ytInit = JSON.parse(o.body); return new Response("{}", { status: 200, headers: { location: "https://upload.youtube.example/u/1" } }); }
+  if (u.hostname === "upload.youtube.example") return json({ id: "YTV1" });
   if (u.hostname === "cdn.example.com") return new Response(new Uint8Array([1, 2, 3, 4, 5]), { status: 200, headers: { "Content-Type": "video/mp4" } });
   if (u.hostname === "graph-video.facebook.com" && u.pathname.endsWith("/PAGE1/videos")) { globalThis.__fbForm = o.body; return json({ id: "FBVID1" }); }
   if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/creator_info/query/") { globalThis.__ttCI = true; return json({ data: globalThis.__ttCreator || { privacy_level_options: ["PUBLIC_TO_EVERYONE", "SELF_ONLY"], comment_disabled: false, duet_disabled: false, stitch_disabled: true }, error: { code: "ok" } }); }
@@ -305,4 +307,53 @@ test("run-scheduled (cron externo, ?secret=) e run-due (usuário autenticado, s�
   assert.deepEqual(tables.scheduled_posts.map((p) => p.user_id + ":" + p.status), [U1 + ":published", U2 + ":pending"]);
   const cron = await get("action=run-scheduled&secret=cron-secret");
   assert.equal(cron.status, 200); assert.equal(cron.data.processed, 1);
+});
+
+test("SEO completo: título/descrição/palavras-chave/hashtags chegam corretamente a YouTube, TikTok, Facebook e Instagram", async () => {
+  const sy = await start("youtube"); await get(`action=oauth-callback&platform=youtube&code=c&state=${encodeURIComponent(sy.state)}`, { cookie: sy.cookie });
+  const sf = await start("facebook"); await get(`action=oauth-callback&platform=facebook&code=c&state=${encodeURIComponent(sf.state)}`, { cookie: sf.cookie });
+  tables.social_connections.push({ id: "tt1", user_id: U1, platform: "tiktok", account_name: "tt", account_id: "o1", access_token: "tt-access", refresh_token: "tt-r", expires_at: new Date(Date.now() + 3600e3).toISOString(), status: "connected" });
+  const body = { action: "publish-or-schedule", platforms: ["youtube", "tiktok", "facebook", "instagram"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4",
+    title: "Mochila Urbana: veja em detalhes", description: "Olha esse achado 👀\nPraticidade no dia a dia.", keywords: "mochila urbana, mochila resistente, achadinhos", hashtags: "#mochilaurbana #mochilas #achadinhos #fyp" };
+  const r = await call(body, { env: { IG_POLL_MS: "0" } });
+  assert.deepEqual(r.data.results.map((x) => x.status), ["published", "published", "published", "published"], JSON.stringify(r.data.results));
+  const row = tables.scheduled_posts[0];
+  assert.equal(row.title, "Mochila Urbana: veja em detalhes"); assert.equal(row.caption, "Olha esse achado 👀\nPraticidade no dia a dia.");
+  assert.deepEqual(row.keywords, ["mochila urbana", "mochila resistente", "achadinhos"]);
+  assert.deepEqual(row.hashtags, ["#mochilaurbana", "#mochilas", "#achadinhos"], "#fyp (spam) é descartada");
+  const yt = globalThis.__ytInit.snippet;
+  assert.equal(yt.title, "Mochila Urbana: veja em detalhes #Shorts"); assert.deepEqual(yt.tags, ["mochila urbana", "mochila resistente", "achadinhos"]);
+  assert(yt.description.endsWith("Praticidade no dia a dia.\n\n#mochilaurbana #mochilas #achadinhos"), yt.description);
+  assert.equal(globalThis.__ttInit.post_info.title, "Mochila Urbana: veja em detalhes #mochilaurbana #mochilas #achadinhos"); assert(globalThis.__ttInit.post_info.title.length <= 150);
+  assert.equal(globalThis.__fbForm.get("title"), "Mochila Urbana: veja em detalhes"); assert(globalThis.__fbForm.get("description").includes("Praticidade no dia a dia.\n\n#mochilaurbana"));
+  // legado: sem título/keywords e só "caption" continua funcionando
+  const old = await call({ ...body, platforms: ["facebook"], title: undefined, keywords: undefined, description: undefined, caption: "Legenda antiga" });
+  assert.equal(old.data.results[0].status, "published"); assert.equal(tables.scheduled_posts[tables.scheduled_posts.length - 1].caption, "Legenda antiga");
+  // título longo no TikTok: hashtags preservadas e limite de 150
+  const longT = await call({ ...body, platforms: ["tiktok"], title: "T".repeat(100) + " " + "U".repeat(60) });
+  assert.equal(longT.data.results[0].status, "published"); const tt = globalThis.__ttInit.post_info.title; assert(tt.length <= 150 && tt.endsWith("#achadinhos"), tt);
+});
+
+test("SEO completo: sem as colunas title/keywords no banco, a publicação imediata segue e avisa para aplicar o SQL", async () => {
+  const sf = await start("facebook"); await get(`action=oauth-callback&platform=facebook&code=c&state=${encodeURIComponent(sf.state)}`, { cookie: sf.cookie });
+  const prev = global.fetch;
+  global.fetch = async (url, o = {}) => {
+    if (new URL(url).pathname === "/rest/v1/scheduled_posts" && o.method === "POST" && /"title"/.test(o.body)) return json({ code: "PGRST204", message: "Could not find the 'title' column of 'scheduled_posts' in the schema cache" }, 400);
+    return prev(url, o);
+  };
+  try {
+    const r = await call({ action: "publish-or-schedule", platforms: ["facebook"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", title: "Titulo", description: "Desc", keywords: "a1, b2" });
+    assert.equal(r.data.results[0].status, "published"); assert.equal(tables.scheduled_posts.length, 1); assert.equal("title" in tables.scheduled_posts[0], false);
+    assert.equal(globalThis.__fbForm.get("title"), "Titulo");
+  } finally { global.fetch = prev; }
+});
+
+test("front-end: ícones SVG das 4 redes, campos SEO separados e geração automática sem custo", () => {
+  const src = require("node:fs").readFileSync(__dirname + "/../social-publisher.js", "utf8");
+  for (const id of ["spTitle", "spCaption", "spKeywords", "spTags", "spSeo"]) assert(src.includes('id="' + id + '"'), id);
+  for (const t of ["Regerar SEO Completo", "Título SEO", "Descrição Otimizada", "Palavras-chave SEO", "Hashtags Otimizadas"]) assert(src.includes(t), t);
+  for (const c of ["#FF0000", "#1877F2", "#25F4EE", "#FE2C55", "nxSpIg"]) assert(src.includes(c), c);
+  assert(!/icon: "(▶️|📸|👍|🎵)"/.test(src));
+  assert(src.includes("function setMedia(m) { state.media = m; renderMedia(); genSeo(false); }"), "dispara SEO automático ao carregar mídia");
+  assert(src.includes('title: val("spTitle"), description: val("spCaption")') && !/api\/(generate|checkout)/.test(src), "sem chamadas pagas");
 });

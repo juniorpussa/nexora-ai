@@ -4,11 +4,18 @@
 // Nunca chama setMode, nunca altera o DOM/estado do vídeo ou do Creative Studio e nunca usa API paga: só /api/social.
 (function () {
   "use strict";
+  // Ícones de marca em SVG nítido (cores oficiais): YouTube vermelho, Instagram gradiente, Facebook azul, TikTok preto/ciano/rosa.
+  var ICONS = {
+    youtube: '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="#FF0000" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8z"/><path fill="#fff" d="M9.6 15.6V8.4l6.2 3.6z"/></svg>',
+    instagram: '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><defs><linearGradient id="nxSpIg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA77"/><stop offset=".25" stop-color="#F58529"/><stop offset=".5" stop-color="#DD2A7B"/><stop offset=".75" stop-color="#8134AF"/><stop offset="1" stop-color="#515BD4"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="6.5" fill="url(#nxSpIg)"/><rect x="5" y="5" width="14" height="14" rx="4.2" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.2" cy="7.8" r="1.1" fill="#fff"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="12" cy="12" r="11.5" fill="#1877F2"/><path fill="#fff" d="M13.4 22v-8h2.7l.5-3.2h-3.2V8.9c0-.9.4-1.7 1.8-1.7h1.5V4.4s-1.3-.2-2.6-.2c-2.6 0-4.3 1.6-4.3 4.4v2.2H6.9V14h2.9v8z"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#000"/><g transform="translate(4.2 4)"><path fill="#25F4EE" transform="translate(-.8 -.6)" d="M11.6 1.4A3.6 3.6 0 0 0 10.7 0H8.2v10.3a2.1 2.1 0 1 1-1.5-2V5.9a4.7 4.7 0 1 0 4 4.6V5.2a6 6 0 0 0 3.5 1.1V3.8a3.6 3.6 0 0 1-2.6-1.4z"/><path fill="#FE2C55" transform="translate(.8 .6)" d="M11.6 1.4A3.6 3.6 0 0 0 10.7 0H8.2v10.3a2.1 2.1 0 1 1-1.5-2V5.9a4.7 4.7 0 1 0 4 4.6V5.2a6 6 0 0 0 3.5 1.1V3.8a3.6 3.6 0 0 1-2.6-1.4z"/><path fill="#fff" d="M11.6 1.4A3.6 3.6 0 0 0 10.7 0H8.2v10.3a2.1 2.1 0 1 1-1.5-2V5.9a4.7 4.7 0 1 0 4 4.6V5.2a6 6 0 0 0 3.5 1.1V3.8a3.6 3.6 0 0 1-2.6-1.4z"/></g></svg>'
+  };
   var PLATS = [
-    { id: "youtube", icon: "▶️", name: "YouTube", sub: "Shorts / Vídeo", video: true, image: false },
-    { id: "instagram", icon: "📸", name: "Instagram", sub: "Reels / Feed", video: true, image: true },
-    { id: "facebook", icon: "👍", name: "Facebook", sub: "Página", video: true, image: true },
-    { id: "tiktok", icon: "🎵", name: "TikTok", sub: "Vídeo", video: true, image: false }
+    { id: "youtube", name: "YouTube", sub: "Shorts / Vídeo", video: true, image: false },
+    { id: "instagram", name: "Instagram", sub: "Reels / Feed", video: true, image: true },
+    { id: "facebook", name: "Facebook", sub: "Página", video: true, image: true },
+    { id: "tiktok", name: "TikTok", sub: "Vídeo", video: true, image: false }
   ];
   var state = { cfg: {}, conns: {}, queue: [], media: null, opened: false, busy: false };
   var panel, tab, nav;
@@ -28,6 +35,7 @@
     ".sp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px}",
     ".sp-card{border:1px solid #2b4452;border-radius:12px;padding:11px;background:rgba(56,189,248,.05);display:flex;flex-direction:column;gap:7px}",
     ".sp-card.on{border-color:#38bdf8}.sp-card strong{font-size:14px}.sp-card small{color:#9fb6c3}",
+    ".sp-ico{display:inline-flex;width:28px;height:28px}.sp-lbl{display:block;font-size:12px;font-weight:700;color:#7dd3fc;margin:8px 0 3px}.sp-lbl small{font-weight:400;color:#9fb6c3}",
     ".sp-badge{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:2px 9px;width:fit-content}",
     ".sp-b-ok{background:#14532d;color:#bbf7d0}.sp-b-ready{background:#0c4a6e;color:#bae6fd}.sp-b-wait{background:#422006;color:#fed7aa}",
     ".sp-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}",
@@ -47,7 +55,7 @@
   function h(tag, props, kids) {
     var e = document.createElement(tag);
     Object.keys(props || {}).forEach(function (k) {
-      if (k === "class") e.className = props[k]; else if (k === "text") e.textContent = props[k]; else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), props[k]); else e.setAttribute(k, props[k]);
+      if (k === "class") e.className = props[k]; else if (k === "html") e.innerHTML = props[k]; else if (k === "text") e.textContent = props[k]; else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), props[k]); else e.setAttribute(k, props[k]);
     });
     (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return e;
@@ -109,7 +117,7 @@
       } catch (e) { resolve(null); }
     });
   }
-  function setMedia(m) { state.media = m; renderMedia(); }
+  function setMedia(m) { state.media = m; renderMedia(); genSeo(false); }
   function useVideo() {
     var p = $("outPlayer"), src = p && p.getAttribute("src");
     if (!src) { msg("Ainda não há vídeo gerado na Superprodução nesta sessão.", "err"); return; }
@@ -148,15 +156,40 @@
   // ---------- legenda SEO + hashtags (local, grátis, sem inventar preço/promessa) ----------
   function niche() { try { var p = window.NEXORA_GET_NICHE_PROFILE && window.NEXORA_GET_NICHE_PROFILE(); if (p && p.nome && !/universal/i.test(String(p.id || "") + p.nome)) return String(p.nome); } catch (e) {} return ""; }
   function slug(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase(); }
-  function genSeo() {
-    var name = val("inlineProductName") || val("spProduct"), n = niche();
-    if (!name) { msg("Informe o nome do produto (campo abaixo) para gerar a legenda.", "err"); $("spProduct").focus(); return; }
-    var hooks = ["Olha esse achado: " + name + " 👀", "Você precisa conhecer: " + name + " ✨", name + " — veja em ação 🔥"];
-    var hook = hooks[Math.floor(Math.random() * hooks.length)];
-    $("spCaption").value = hook + "\n" + (n ? "Ideal para quem curte " + n.toLowerCase() + ". " : "") + "Praticidade e estilo no seu dia a dia.\n👉 Toque no link da bio para saber mais.";
-    var tags = [name.split(/\s+/).slice(0, 2).join(""), n, "achadinhos"].map(slug).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).slice(0, 3);
-    $("spTags").value = tags.map(function (t) { return "#" + t; }).join(" ");
-    msg("Legenda SEO gerada localmente (sem custo). Revise antes de publicar.", "ok");
+  // Termos proibidos/arriscados (anti-ban TikTok Shop): preço, desconto, escassez falsa, promessas enganosas, "link na bio".
+  var BANNED = /R\$\s?\d[\d.,]*|\d+\s?%|(^|[^\p{L}\p{N}])(desconto|descontos|promo[cç][aã]o|oferta|ofertas|cupom|gr[aá]tis|frete|[uú]ltimas? unidades?|estoque|garantid[oa]|milagr\w*|cura|curar|imperd[ií]vel|compre j[aá]|link na bio|black friday|pre[cç]o|pre[cç]os|barat\w*)(?![\p{L}\p{N}])/giu;
+  function clean(t) { return String(t || "").replace(BANNED, "$1").replace(/[ \t]{2,}/g, " ").replace(/\s+([.,!?])/g, "$1").trim(); }
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function uniq(a) { var seen = {}; return a.filter(function (x) { var k = x.toLowerCase(); if (!x || seen[k]) return false; seen[k] = 1; return true; }); }
+  // Contexto: nome do produto (campo do estúdio/painel, ou nome do arquivo), nicho detectado e roteiro/narração já existentes (somente leitura).
+  function seoContext() {
+    var m = state.media, name = clean(val("spProduct") || val("inlineProductName"));
+    if (!name && m && m.name) name = clean(m.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/\d{6,}/g, ""));
+    if (!name) name = "Achado do dia";
+    var script = clean(val("inlineVoiceScript") || val("labVoiceScript") || val("studioVoiceScript")).replace(/\s+/g, " ");
+    var sent = (script.match(/[^.!?]+[.!?]?/g) || []).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 12; }).slice(0, 2).join(" ").slice(0, 220);
+    return { name: name.slice(0, 60), niche: clean(niche()), script: sent };
+  }
+  function buildSeo() {
+    var c = seoContext(), n = c.niche, name = c.name, low = n.toLowerCase();
+    var title = pick([name + ": veja em detalhes", "Conheça " + name, name + " em ação", name + " — review rápido"]).slice(0, 100);
+    var hook = pick(["Olha esse achado: " + name + " 👀", "Você precisa conhecer: " + name + " ✨", name + " — veja em ação 🔥"]);
+    var body = c.script || ((n ? "Ideal para quem curte " + low + ". " : "") + "Praticidade e estilo no seu dia a dia.");
+    var desc = clean(hook + "\n" + body + "\n👉 Salve este vídeo e veja mais detalhes no perfil.");
+    var words = name.split(/\s+/).filter(function (w) { return w.length >= 4; }).slice(0, 3).map(function (w) { return w.toLowerCase(); });
+    var kws = uniq([name.toLowerCase()].concat(words, n ? [low, "dicas de " + low, name.toLowerCase() + " " + low] : [], ["review " + name.toLowerCase(), "achadinhos", "produto útil", "dicas de compras", "novidades"])).filter(function (k) { return k.length >= 2 && k.length <= 40; }).slice(0, 12);
+    // Exatamente 3 hashtags, do MENOR para o MAIOR volume (produto → nicho → amplo), sem spam (#fyp/#viral).
+    var tags = uniq([slug(name.split(/\s+/).slice(0, 2).join("")), slug(n), "achadinhos", "comprinhas", "dicasdecompras"].filter(Boolean)).slice(0, 3);
+    return { title: title, desc: desc, kws: kws.join(", "), tags: tags.map(function (t) { return "#" + t; }).join(" ") };
+  }
+  var SEO_IDS = ["spTitle", "spCaption", "spKeywords", "spTags"];
+  // force=true (botão): sobrescreve tudo. force=false (automático): só preenche campos que o usuário ainda não editou.
+  function genSeo(force) {
+    try {
+      var r = buildSeo(), map = { spTitle: r.title, spCaption: r.desc, spKeywords: r.kws, spTags: r.tags };
+      SEO_IDS.forEach(function (id) { var e = $(id); if (!e) return; if (force === true) e.removeAttribute("data-dirty"); if (e.getAttribute("data-dirty") !== "1") e.value = map[id]; });
+      msg(force === true ? "SEO completo regerado (sem custo). Edite qualquer campo antes de confirmar." : "SEO gerado automaticamente (sem custo). Edite livremente antes de confirmar.", "ok");
+    } catch (e) { msg("Não foi possível gerar o SEO agora; preencha os campos manualmente.", "err"); }
   }
 
   // ---------- cartões das redes ----------
@@ -174,7 +207,7 @@
       var btn = conn ? h("button", { text: "Desconectar", onclick: function () { disconnect(p.id); } }) : h("button", { text: "Conectar", disabled: cfg ? null : "", onclick: function () { connect(p.id); } });
       if (cfg) btn.removeAttribute("disabled");
       grid.appendChild(h("div", { class: "sp-card" + (chk.checked ? " on" : "") }, [
-        h("strong", { text: p.icon + " " + p.name }), h("small", { text: p.sub }), h("span", { class: "sp-badge " + badge[1], text: badge[0] }),
+        h("strong", { style: "display:flex;align-items:center;gap:8px" }, [h("span", { class: "sp-ico", html: ICONS[p.id] }), p.name]), h("small", { text: p.sub }), h("span", { class: "sp-badge " + badge[1], text: badge[0] }),
         h("label", {}, [chk, " Publicar aqui" + (okType ? "" : " (indisponível p/ este tipo)")]), btn
       ]));
     });
@@ -205,7 +238,7 @@
     var ready;
     if (m.pub) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(m.pub); }
     else { msg("Enviando mídia para nuvem de publicação..."); ready = uploadLocal(m).then(function (u) { m.pub = u; msg(schedule ? "Mídia enviada. Agendando…" : "Mídia enviada. Publicando…"); renderMedia(); return u; }); }
-    ready.then(function (pubUrl) { return api({ action: "publish-or-schedule", platforms: plats, mediaUrl: pubUrl, mediaType: m.type, caption: val("spCaption"), hashtags: hashtagList(), scheduledFor: when || "now" }); })
+    ready.then(function (pubUrl) { return api({ action: "publish-or-schedule", platforms: plats, mediaUrl: pubUrl, mediaType: m.type, title: val("spTitle"), description: val("spCaption"), caption: val("spCaption"), keywords: val("spKeywords"), hashtags: hashtagList(), scheduledFor: when || "now" }); })
       .then(function (d) {
         var lines = d.results.map(function (r) { return r.platform + ": " + ({ published: "publicado ✅", pending: "agendado ⏰", ready_manual: "pacote pronto 📦", failed: "falhou ❌" }[r.status] || r.status) + (r.message ? " — " + r.message : ""); });
         var manual = d.results.some(function (r) { return r.status === "ready_manual"; });
@@ -259,16 +292,20 @@
       '<div class="sp-row"><button type="button" id="spUseVideo">🎬 Último vídeo da Superprodução</button><button type="button" id="spUseCreative">🎨 Último criativo do Creative Studio</button><label>📁 <input type="file" id="spFile" accept="video/*,image/*"></label></div>' +
       '<div class="sp-row"><input type="url" id="spUrl" placeholder="https://… URL pública da mídia" style="flex:1;min-width:220px"><button type="button" id="spUseUrl">Usar URL</button></div>' +
       '<div class="sp-media" id="spMedia"></div><div class="sp-grid" id="spCards"></div>' +
-      '<div class="sp-row"><input type="text" id="spProduct" placeholder="Nome do produto (opcional se já preenchido no estúdio)" style="flex:1;min-width:220px"><button type="button" id="spSeo">✨ Gerar Legenda SEO + Hashtags</button><button type="button" id="spCopy">📋 Copiar legenda</button></div>' +
-      '<textarea id="spCaption" maxlength="2200" placeholder="Legenda"></textarea><div class="sp-row" style="margin-top:8px"><input type="text" id="spTags" placeholder="#hashtag1 #hashtag2 #hashtag3" style="flex:1;min-width:220px"></div>' +
+      '<div class="sp-row"><input type="text" id="spProduct" placeholder="Nome do produto (opcional se já preenchido no estúdio)" style="flex:1;min-width:220px"><button type="button" id="spSeo">✨ Regerar SEO Completo</button><button type="button" id="spCopy">📋 Copiar tudo</button></div>' +
+      '<label class="sp-lbl" for="spTitle">Título SEO <small>(YouTube e cabeçalho · máx. 100)</small></label><input type="text" id="spTitle" maxlength="100" placeholder="Título SEO" style="width:100%;box-sizing:border-box">' +
+      '<label class="sp-lbl" for="spCaption">Descrição Otimizada <small>(gancho, benefícios e CTA)</small></label><textarea id="spCaption" maxlength="2200" placeholder="Descrição Otimizada"></textarea>' +
+      '<label class="sp-lbl" for="spKeywords">Palavras-chave SEO <small>(separadas por vírgula)</small></label><input type="text" id="spKeywords" placeholder="palavra 1, palavra 2, palavra 3" style="width:100%;box-sizing:border-box">' +
+      '<label class="sp-lbl" for="spTags">Hashtags Otimizadas <small>(3 hashtags, do menor ao maior alcance)</small></label><div class="sp-row"><input type="text" id="spTags" placeholder="#hashtag1 #hashtag2 #hashtag3" style="flex:1;min-width:220px"></div>' +
       '<div class="sp-row"><select id="spMode"><option value="now">Publicar agora</option><option value="schedule">Agendar data/hora</option></select><input type="datetime-local" id="spWhen" disabled><button type="button" class="sp-main" id="spGo">📲 Confirmar</button></div>' +
       '<div class="sp-msg" id="spMsg" hidden style="white-space:pre-line"></div>' +
       '<div class="sp-bar" style="margin-top:14px"><h3>🗂️ Fila de Publicações</h3><button type="button" id="spRefresh">↻ Atualizar</button></div><div id="spQueue"></div>';
     nav.insertAdjacentElement("afterend", panel);
     $("spBack").onclick = close; tab.onclick = open;
     $("spUseVideo").onclick = useVideo; $("spUseCreative").onclick = useCreative; $("spFile").onchange = useFile; $("spUseUrl").onclick = useUrl;
-    $("spSeo").onclick = genSeo; $("spMode").onchange = toggleWhen; $("spGo").onclick = submit; $("spRefresh").onclick = refresh;
-    $("spCopy").onclick = function () { var t = val("spCaption") + (val("spTags") ? "\n\n" + val("spTags") : ""); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg("Legenda copiada.", "ok"); }, function () { $("spCaption").select(); msg("Selecione e copie manualmente (Ctrl+C).", "err"); }); };
+    $("spSeo").onclick = function () { genSeo(true); };
+    SEO_IDS.forEach(function (id) { $(id).addEventListener("input", function () { this.setAttribute("data-dirty", "1"); }); }); $("spMode").onchange = toggleWhen; $("spGo").onclick = submit; $("spRefresh").onclick = refresh;
+    $("spCopy").onclick = function () { var t = [val("spTitle"), val("spCaption"), val("spKeywords") && "Palavras-chave: " + val("spKeywords"), val("spTags")].filter(Boolean).join("\n\n"); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg("SEO copiado (título, descrição, palavras-chave e hashtags).", "ok"); }, function () { $("spCaption").select(); msg("Selecione e copie manualmente (Ctrl+C).", "err"); }); };
     // Qualquer outra aba da barra apenas fecha este painel; o handler original dela continua intacto.
     nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && state.opened) close(); }, true);
     renderMedia(); toggleWhen();
