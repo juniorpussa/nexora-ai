@@ -15,7 +15,7 @@ body { background: transparent !important; font-family: var(--nx-font-ui); posit
 
 /* ---------- 1) Atmosfera: aurora volumétrica + grade em perspectiva ---------- */
 .nx-cin-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--nx-obsidian); contain: strict; }
-.nx-cin-bg i { position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; filter: blur(90px); opacity: .34; will-change: transform; }
+.nx-cin-bg i { position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; opacity: .34; will-change: transform; }
 .nx-cin-bg .a1 { background: radial-gradient(circle, var(--nx-violet), transparent 62%); left: -18vmax; top: -22vmax; animation: nxDriftA 38s ease-in-out infinite alternate; }
 .nx-cin-bg .a2 { background: radial-gradient(circle, var(--nx-cyan), transparent 62%); right: -24vmax; top: 8vh; opacity: .22; animation: nxDriftB 46s ease-in-out infinite alternate; }
 .nx-cin-bg .a3 { background: radial-gradient(circle, var(--nx-gold), transparent 64%); left: 28vw; bottom: -42vmax; opacity: .13; animation: nxDriftC 52s ease-in-out infinite alternate; }
@@ -119,7 +119,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 @media (max-width: 760px) {
   .nx-hero { padding: 18px 16px; border-radius: 20px; }
   .nx-flow { grid-template-columns: 1fr; } .nx-flow-arrow { transform: rotate(90deg); justify-self: center; animation: none; }
-  .nx-cin-bg i { filter: blur(60px); } .nx-cin-bg .grid { display: none; }
+  .nx-cin-bg .grid { display: none; }
   .mode-switch { border-radius: 18px; }
   .card, .nx-glass { -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); }
 }
@@ -154,7 +154,7 @@ html.nx-clean header.navbar { display: none !important; }              /* cabeç
   -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); box-shadow: 0 1px 0 rgba(255, 255, 255, .2) inset, 0 40px 100px rgba(5, 6, 10, .65), 0 0 80px rgba(124, 58, 237, .2); }
 html.nx-landing-on #nxLanding { display: block; }
 .nx-land-logo { position: relative; width: 84px; height: 84px; margin: 0 auto 18px; display: grid; place-items: center; border-radius: 50%; }
-.nx-land-logo::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(from 0deg, #7c3aed, #06b6d4, #a78bfa, #7c3aed); filter: blur(.4px); animation: nxSpin 6s linear infinite;
+.nx-land-logo::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(from 0deg, #7c3aed, #06b6d4, #a78bfa, #7c3aed); animation: nxSpin 6s linear infinite;
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
 .nx-land-logo::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(circle, rgba(124, 58, 237, .45), transparent 68%); z-index: -1; }
 .nx-land-logo svg { width: 62px; height: 62px; }
@@ -514,7 +514,7 @@ body { color: var(--n-platinum); }
 
 /* --- Tipografia cinética (CSS) + champanhe como assinatura premium --- */
 .nx-fold1 .nx-land-title { animation: nxKin 1.2s var(--ease) both; }
-@keyframes nxKin { from { opacity: 0; letter-spacing: .12em; filter: blur(14px); transform: translateY(14px); } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes nxKin { from { opacity: .001; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .nx-fold1 .nx-land-title .nx-serif { background: linear-gradient(100deg, #26dff5 0%, #327bff 30%, #815cff 60%, #d6b87a 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; animation: nxSheen 7s ease-in-out infinite alternate; }
 @keyframes nxSheen { to { background-position: 100% 0; } }
 .nx-land-brand { color: var(--n-champagne); }
@@ -563,6 +563,14 @@ button:disabled, .btn-generate:disabled { cursor: not-allowed; }
 .nx-cmp-layer img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* --- Performance: render sob demanda das dobras abaixo da primeira --- */
-.nx-fold2, .nx-fold3, .nx-fold4, .nx-footer, .nx-cred { content-visibility: auto; contain-intrinsic-size: auto 520px; }
+.nx-fold2, .nx-fold3, .nx-fold4, .nx-footer { content-visibility: auto; contain-intrinsic-size: auto 520px; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; animation-timing-function: var(--ease); }
 @media (prefers-reduced-motion: reduce) { .nx-fold1 .nx-land-title, .nx-fold1 .nx-land-title .nx-serif, .nx-toast, .nx-sstep { animation: none !important; transition: none !important; } .nx-story { height: auto; } .nx-story-sticky { position: static; } .nx-sstep { opacity: 1; transform: none; } }
+
+/* ---- Estabilidade de layout (CLS): enquanto a landing não foi montada, o conteúdo do estúdio fica oculto (nada visível se desloca) ---- */
+html.nx-pre.nx-landing-on:not(.nx-lp-ready) main.shell > * { display: none !important; }
+html.nx-pre.nx-landing-on:not(.nx-lp-ready) main.shell { min-height: 100vh; }
+
+/* ---- Desempenho (INP): superfícies grandes e estáticas não usam backdrop-filter (o fundo sob elas é a aurora quase preta; o desfoque reprocessava a página inteira a cada quadro). Barra superior, modais, paleta e popovers mantêm o vidro ---- */
+.card, .nx-glass, #nxLanding, .nx-fold, .nx-bcard, .nx-story-sticky, .nx-hero { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.nx-cmdk { background: rgba(4, 5, 10, .74); -webkit-backdrop-filter: none; backdrop-filter: none; }  /* overlay de tela cheia sem desfoque (custo de INP) */

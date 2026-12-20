@@ -122,7 +122,7 @@
       '<div class="nx-hero-cta"><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">Começar Agora</button><button type="button" class="nx-btn-glass" id="nxLandDemo">Ver Demo de 15s</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
       '</div><div class="nx-mock" aria-hidden="true"><div class="nx-mock-bar"><i></i><i></i><i></i></div><div class="nx-mock-body"><div class="nx-mock-side"><b></b><b></b><b></b><b></b></div><div class="nx-mock-phone"><span class="nx-mock-play"></span></div><div class="nx-mock-panel"><b></b><b></b><b class="s"></b><u></u></div></div><div class="nx-mock-tl"><i></i><i></i><i></i></div></div>' +
       '<div class="nx-viewer" id="nxViewer" role="img" aria-label="Estúdio 3D interativo"><canvas id="nxViewerCanvas"></canvas><div class="nx-viewer-hint">Arraste para girar</div></div></section>' +
-      '<section class="nx-cred" aria-label="NEXORA.AI"><div><b class="nx-mono">1080×1920 Full HD · 30 FPS</b></div><div><b>12 formatos publicitários</b></div><div><b>Higienização fiel do produto</b></div><div><b>Publicação em 4 redes</b></div></section>' +
+      '<section class="nx-cred" aria-label="NEXORA.AI"><div><b class="nx-mono">1080×1920 Full HD · 30 FPS</b></div><div><b>20 formatos publicitários</b></div><div><b>Higienização fiel do produto</b></div><div><b>Publicação em 4 redes</b></div></section>' +
       '<section class="nx-story" id="nxStory" aria-label="Do produto à campanha"><div class="nx-story-sticky"><h3 class="nx-fold-title">Do produto à campanha</h3><div class="nx-story-steps">' +
       '<div class="nx-sstep"><span class="n">01</span><b>Fotografia Original</b><small>Seu produto, exatamente como ele é.</small></div>' +
       '<div class="nx-sstep"><span class="n">02</span><b>Inteligência Artificial</b><small>Higieniza, roteiriza e dirige a cena.</small></div>' +
@@ -157,7 +157,7 @@
     L.querySelector("#nxLandDemo").addEventListener("click", function () { var c = doc.getElementById("nxCmpSection"); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); });
     L.querySelector("#nxLandClose").addEventListener("click", function () { vt(function () { forced = false; applyLanding(); }); var sw = doc.querySelector(".layout"); if (sw && sw.scrollIntoView) sw.scrollIntoView({ block: "start" }); });
     compare(L); story(L); showcase(L); tabsInit(L); bento(L); viewer(L); thumbbar(); tilt(L.querySelector(".nx-mock"));
-    logged = loggedHint(); applyLanding();
+    logged = loggedHint(); applyLanding(); doc.documentElement.classList.add("nx-lp-ready");
     watchSession() || retry(watchSession, 300, 40);
     // botão "Apresentação" ao lado da logo + clique na logo reabrem a landing
     retry(function () {
