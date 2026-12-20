@@ -104,6 +104,16 @@
     ["Copiar Tudo", "Copy All", "Copiar Todo"],
     ["Regenerar SEO", "Regenerate SEO", "Regenerar SEO"],
     // avançado
+    // Hero cinematográfico (nexora-cinema-skin.js)
+    ["✦ ESTÚDIO AUDIOVISUAL DE IA • PADRÃO MUNDIAL", "✦ AI AUDIOVISUAL STUDIO • WORLD-CLASS STANDARD", "✦ ESTUDIO AUDIOVISUAL DE IA • ESTÁNDAR MUNDIAL"],
+    ["Transforme uma simples foto em um Comercial Cinematográfico Viral em segundos.", "Turn a simple photo into a Viral Cinematic Commercial in seconds.", "Transforma una simple foto en un Comercial Cinematográfico Viral en segundos."],
+    ["🎬 Vídeo 9:16 com Narração & Trilha", "🎬 9:16 Video with Narration & Soundtrack", "🎬 Video 9:16 con Narración y Banda Sonora"],
+    ["🎨 Criativos Estáticos de Alta Conversão", "🎨 High-Conversion Static Creatives", "🎨 Creativos Estáticos de Alta Conversión"],
+    ["📲 Publicação Automática em 4 Redes", "📲 Automatic Publishing on 4 Networks", "📲 Publicación Automática en 4 Redes"],
+    ["Foto Simples", "Simple Photo", "Foto Simple"], ["Um clique de upload", "One-click upload", "Subida en un clic"],
+    ["Roteiro + Cena 3D", "Script + 3D Scene", "Guion + Escena 3D"], ["Direção de arte por IA", "AI art direction", "Dirección de arte por IA"],
+    ["Comercial Pronto", "Commercial Ready", "Comercial Listo"], ["Pronto para publicar", "Ready to publish", "Listo para publicar"],
+    ["Minimizar", "Minimize", "Minimizar"], ["Expandir", "Expand", "Expandir"],
     ["Configurações Avançadas (padrão já ativo)", "Advanced Settings (already on by default)", "Configuración Avanzada (ya activa por defecto)"],
     ["Seguro para anúncios:", "Ad-safe:", "Seguro para anuncios:"],
     ["sem preço na fala, produto sempre em destaque.", "no price in the speech, product always in the spotlight.", "sin precio en el habla, producto siempre destacado."],
