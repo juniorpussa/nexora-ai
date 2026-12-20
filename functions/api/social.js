@@ -113,12 +113,12 @@ async function exchangeCode(env, platform, code) {
     const t2 = await getJson(q({ grant_type: "fb_exchange_token", client_id: (env.META_APP_ID||"").trim(), client_secret: (env.META_APP_SECRET||"").trim(), fb_exchange_token: t1.access_token }));
     const user = t2?.access_token || t1.access_token;
     const pages = await getJson(GRAPH + "/me/accounts?" + new URLSearchParams({ fields: "id,name,access_token,instagram_business_account{id,username}", access_token: user }));
-    const list = Array.isArray(pages?.data) ? pages.data.filter((p) => p?.id && p?.access_token) : [];
+    let list = Array.isArray(pages?.data) ? pages.data.filter((p) => p?.id) : []; if (!list.length) { const biz = await getJson(GRAPH + "/me/businesses?" + new URLSearchParams({ fields: "owned_pages{id,name,access_token,instagram_business_account{id,username}}", access_token: user })); for (const b of (biz?.data || [])) { for (const op of (b?.owned_pages?.data || [])) { if (op?.id) list.push(op); } } }
     if (!list.length) throw fe("PAGINA_NAO_ENCONTRADA");
     const page = list.find((p) => p.instagram_business_account?.id) || list[0];
-    const rows = [{ platform: "facebook", account_name: String(page.name || "").slice(0, 120), account_id: String(page.id), access_token: page.access_token, refresh_token: null, expires_at: null }];
+    const rows = [{ platform: "facebook", account_name: String(page.name || "").slice(0, 120), account_id: String(page.id), access_token: page.access_token || user, refresh_token: null, expires_at: null }];
     const ig = page.instagram_business_account;
-    if (ig?.id) rows.push({ platform: "instagram", account_name: String(ig.username || page.name || "").slice(0, 120), account_id: String(ig.id), access_token: page.access_token, refresh_token: null, expires_at: null });
+    if (ig?.id) rows.push({ platform: "instagram", account_name: String(ig.username || page.name || "").slice(0, 120), account_id: String(ig.id), access_token: page.access_token || user, refresh_token: null, expires_at: null });
     return rows;
   }
   const t = await postForm("https://open.tiktokapis.com/v2/oauth/token/", { client_key: (env.TIKTOK_CLIENT_KEY||"").trim(), client_secret: (env.TIKTOK_CLIENT_SECRET||"").trim(), code, grant_type: "authorization_code", redirect_uri: ru });
