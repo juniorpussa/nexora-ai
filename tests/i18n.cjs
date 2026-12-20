@@ -170,7 +170,7 @@ test("zero custo/zero rede: i18n.js é local e isolado; está carregado no final
   assert(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|import\()/.test(SRC.replace(/\/\/.*$/gm, "")), "nenhuma chamada de rede");
   assert(!/\/api\//.test(SRC.replace(/\/\/.*$/gm, "")));
   assert(/^\/\/ NEXORA\.AI -> i18n/.test(SRC) && SRC.includes("(function (root) {") && SRC.trimEnd().endsWith("this));"), "IIFE isolada");
-  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=7"></script>';
+  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=8"></script>';
   assert(idx.includes(tag)); assert(idx.indexOf(tag) > idx.indexOf("media-library.js") && idx.indexOf(tag) > idx.lastIndexOf("</script>", idx.indexOf(tag) - 1) - 1 && idx.indexOf(tag) < idx.lastIndexOf("</body>"), "no final do body, depois dos demais scripts");
 });
 
@@ -226,7 +226,7 @@ test("Creative Studio: página principal propaga o idioma aos iframes e o HTML c
   b.win.location = { origin: "https://nexora.test" }; b.win.nxI18n.set("es");
   assert.equal(JSON.stringify(sent), JSON.stringify([[{ type: "nx-lang", lang: "es" }, "https://nexora.test"]]));
   const ci = fs.readFileSync(__dirname + "/../creative-intelligence.html", "utf8");
-  assert(ci.includes('<script src="/i18n.js?v=7"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
+  assert(ci.includes('<script src="/i18n.js?v=8"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
 });
 
 // ---------- Superprodução: recuperação, tempos, Diretor IA, Homologação ----------
@@ -307,4 +307,18 @@ test("Landing imersiva: todos os textos (extraídos do JS) em EN/ES e comportame
   assert.equal(translate("Acessar Estúdio", "en"), "Access Studio");
   assert.equal(translate("Voz & Narração", "en"), "Voice & Narration");
   assert(/openAuthModal/.test(js) && /nx-landing-on/.test(js) && /sb-\.\+-auth-token/.test(js));
+});
+
+test("Indicação viral + Blueprint: textos do widget/celebração traduzidos, sem métricas inventadas e sem API paga", () => {
+  const js = fs.readFileSync(__dirname + "/../nexora-cinema-skin.js", "utf8");
+  for (const t of ["🎁 Indicar", "🎉 Seu resultado está pronto!", "Gostou? Indique a NEXORA.AI para quem vende online.", "🎁 Indique a NEXORA.AI", "Compartilhe com um amigo em 1 clique.", "Copiar link de convite", "Mais redes…", "Link copiado!", "Começar Agora", "Arraste para girar"]) {
+    assert.notEqual(translate(t, "en"), t, "EN: " + t); assert.notEqual(translate(t, "es"), t, "ES: " + t);
+    assert(js.includes(t.replace(/^[^\p{L}]+/u, "")), "texto presente no JS: " + t);
+  }
+  const m = /var SHARE_TEXT = "([^"]+)"/.exec(js); assert(m); assert.notEqual(translate(m[1], "en"), m[1]); assert.notEqual(translate(m[1], "es"), m[1]);
+  assert(/wa\.me/.test(js) && /clipboard/.test(js) && /prefers-reduced-motion/.test(js + fs.readFileSync(__dirname + "/../nexora-cinema-skin.css", "utf8")));
+  assert(!/\b\d+\s?%|ROAS|CTR|depoimento/i.test(js.split("function landing()")[1].split("bento(L)")[0].replace(/offset="\d+%"/g, "")), "sem métricas/depoimentos inventados na landing");
+  const css = fs.readFileSync(__dirname + "/../nexora-cinema-skin.css", "utf8");
+  for (const c of ["#090a0f", "#3b82f6", "#00f0ff", "#7c3aed", "#10b981", "--nx-beam", "max-width: 768px", "env(safe-area-inset-bottom)"]) assert(css.includes(c), c);
+  assert(js.length + css.length < 100 * 1024, "camada visual < 100 KB");
 });

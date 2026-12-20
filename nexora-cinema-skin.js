@@ -104,27 +104,32 @@
     var main = doc.querySelector("main.shell, main"); if (!main) return;
     var L = doc.createElement("section"); L.id = "nxLanding"; L.setAttribute("aria-label", "NEXORA.AI");
     L.innerHTML =
-      '<div class="nx-land-logo"><svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><defs><linearGradient id="nxLandGrad" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#7C3AED"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs>' +
+      '<section class="nx-fold nx-fold1"><div class="nx-fold1-copy">' +
+      '<div class="nx-land-logo"><svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><defs><linearGradient id="nxLandGrad" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#7C3AED"/><stop offset="100%" stop-color="#00F0FF"/></linearGradient></defs>' +
       '<rect x="2" y="2" width="40" height="40" rx="12" fill="#0B1324" stroke="url(#nxLandGrad)" stroke-width="2.2"/><path d="M13 30V14L23.5 26.5V14" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nxLandGrad)"/></svg></div>' +
       '<div class="nx-land-brand">NEXORA.AI</div>' +
-      '<h2 class="nx-land-title">Transforme produtos em campanhas. Da foto de produto à campanha completa.</h2>' +
-      '<p class="nx-land-sub">Envie uma foto e receba vídeo, criativos e publicação — tudo em um só estúdio.</p>' +
+      '<h2 class="nx-land-title">Sua foto vira campanha em segundos.</h2>' +
+      '<p class="nx-land-sub">Vídeo, criativos e publicação em um só estúdio.</p>' +
       '<div><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">Acessar Estúdio</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
-      '<div class="nx-land-stage">' +
-      '<div class="nx-land-node"><span class="ico">📸</span><b>Foto de Produto</b><small>Envie uma única foto</small></div><span class="nx-land-arrow" aria-hidden="true">➜</span>' +
-      '<div class="nx-land-node"><div class="nx-film" aria-hidden="true"><i></i><i></i><i></i></div><b>Rolo de Filme • Cenas 3D</b><small>Roteiro, voz, trilha e cenas</small></div><span class="nx-land-arrow" aria-hidden="true">➜</span>' +
-      '<div class="nx-land-node"><span class="ico">🎞️</span><b>Comercial Pronto + Publicação em 4 Redes</b><small>YouTube • Instagram • TikTok • Facebook</small></div>' +
-      '</div>' +
-      '<div class="nx-land-pillars">' +
-      '<div class="nx-pillar"><span class="ico">🎬</span><h3>Cinema Engine</h3><em>Vídeos 9:16</em><p>Comerciais verticais com narração, trilha, legendas e cenas 3D adaptadas ao nicho do produto.</p></div>' +
-      '<div class="nx-pillar"><span class="ico">🎨</span><h3>Creative Studio</h3><em>Criativos &amp; Thumbnails</em><p>Imagens publicitárias em vários formatos, com textos e chamadas totalmente editáveis.</p></div>' +
-      '<div class="nx-pillar"><span class="ico">📲</span><h3>Publicação &amp; Agendamento</h3><em>4 Redes</em><p>Publique ou agende em YouTube, Instagram, TikTok e Facebook sem sair do estúdio.</p></div>' +
-      '</div>';
+      '<div class="nx-seals"><span class="nx-emerald-badge">⚡ Entrega Rápida</span><span class="nx-emerald-badge">🎬 Vídeo 9:16 Full HD</span><span class="nx-emerald-badge">📲 Publicação em 4 Redes</span></div>' +
+      '</div><div class="nx-viewer" id="nxViewer" role="img" aria-label="Estúdio 3D interativo"><canvas id="nxViewerCanvas"></canvas><div class="nx-viewer-hint">Arraste para girar</div></div></section>' +
+      '<section class="nx-fold nx-fold2"><h3 class="nx-fold-title">Tudo o que sua campanha precisa</h3><div class="nx-bento">' +
+      '<div class="nx-bcard b1"><span class="ico">⚡</span><h3>Entrega Rápida em Segundos</h3><em>Do upload ao resultado</em><p>Envie uma foto e acompanhe a criação. Sem edição manual, sem ferramentas separadas.</p></div>' +
+      '<div class="nx-bcard b2"><span class="ico">🎬</span><h3>Cinema Engine</h3><em>9:16 + Narração</em><p>Comerciais verticais com voz em português, trilha, legendas e cenas 3D adaptadas ao nicho.</p></div>' +
+      '<div class="nx-bcard b3"><span class="ico">🎨</span><h3>Creative Studio</h3><em>+ Biblioteca Inteligente</em><p>Criativos e thumbnails editáveis, salvos automaticamente na sua biblioteca.</p></div>' +
+      '<div class="nx-bcard b4"><span class="ico">📲</span><h3>Publicação &amp; Agendamento</h3><em>4 Redes</em><p>Publique ou agende em YouTube, Instagram, TikTok e Facebook sem sair do estúdio.</p></div>' +
+      '</div></section>' +
+      '<section class="nx-fold nx-fold3"><h3 class="nx-fold-title">Veja a transformação</h3><div class="nx-sim" id="nxSim" aria-hidden="true">' +
+      '<div class="nx-sim-step on"><span class="ico">📸</span><b>Foto Simples</b><small>Um único upload</small></div><span class="nx-land-arrow">➜</span>' +
+      '<div class="nx-sim-step"><span class="ico">🎞️</span><b>Roteiro + Cena 3D</b><small>Direção de arte por IA</small></div><span class="nx-land-arrow">➜</span>' +
+      '<div class="nx-sim-step"><span class="ico">🚀</span><b>Comercial + Postagem</b><small>Pronto para publicar</small></div>' +
+      '<div class="nx-sim-bar"><i></i></div></div>' +
+      '<div class="nx-land-final"><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta2">Começar Agora</button></div></section>';
     main.insertBefore(L, main.firstChild);
     L.querySelector("#nxLandCta").addEventListener("click", openStudio);
+    L.querySelector("#nxLandCta2").addEventListener("click", openStudio);
     L.querySelector("#nxLandClose").addEventListener("click", function () { forced = false; applyLanding(); var sw = doc.querySelector(".mode-switch"); if (sw && sw.scrollIntoView) sw.scrollIntoView({ block: "start" }); });
-    Array.prototype.forEach.call(L.querySelectorAll(".nx-land-node"), tilt);
-    Array.prototype.forEach.call(L.querySelectorAll(".nx-pillar"), function (c) { if (!fine || reduce) return; c.addEventListener("pointermove", function (e) { var r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px"); }, { passive: true }); });
+    bento(L); simulator(L); viewer(L); thumbbar();
     logged = loggedHint(); applyLanding();
     watchSession() || retry(watchSession, 300, 40);
     // botão "Apresentação" ao lado da logo + clique na logo reabrem a landing
@@ -134,6 +139,157 @@
       return true;
     }, 300, 40);
   }
-  function init() { try { fonts(); background(); spotlight(); hero(); landing(); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
+  // ---- Bento: spotlight + paralaxe multicamadas (ícone desloca mais que o cartão) ----
+  function bento(L) {
+    if (!fine || reduce) return;
+    Array.prototype.forEach.call(L.querySelectorAll(".nx-bcard"), function (c) {
+      c.addEventListener("pointermove", function (e) {
+        var r = c.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - .5, ny = (e.clientY - r.top) / r.height - .5;
+        c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px");
+        c.style.setProperty("--px", (nx * 14).toFixed(1) + "px"); c.style.setProperty("--py", (ny * 14).toFixed(1) + "px");
+      }, { passive: true });
+      c.addEventListener("pointerleave", function () { c.style.setProperty("--mx", "-999px"); c.style.setProperty("--my", "-999px"); c.style.setProperty("--px", "0px"); c.style.setProperty("--py", "0px"); });
+    });
+  }
+  // ---- Dobra 3: simulador visual silencioso em loop (pausa fora da tela) ----
+  function simulator(L) {
+    var box = L.querySelector("#nxSim"); if (!box) return;
+    var steps = box.querySelectorAll(".nx-sim-step"), bar = box.querySelector(".nx-sim-bar i"), i = 0, timer = 0;
+    function show(n) { Array.prototype.forEach.call(steps, function (s, k) { s.classList.toggle("on", k <= n && (reduce || k === n)); }); if (bar) bar.style.width = ((n + 1) / steps.length * 100) + "%"; }
+    show(0); if (reduce) { show(steps.length - 1); return; }
+    function run() { if (!timer) timer = setInterval(function () { i = (i + 1) % steps.length; show(i); }, 2600); }
+    function stop() { clearInterval(timer); timer = 0; }
+    if (window.IntersectionObserver) new IntersectionObserver(function (en) { en[0].isIntersecting ? run() : stop(); }, { threshold: .2 }).observe(box); else run();
+  }
+  // ---- Etapa 2: visualizador 3D interativo em Canvas 2D (projeção em perspectiva própria, ~3 KB, sem assets de rede) ----
+  function viewer(L) {
+    var box = L.querySelector("#nxViewer"), cv = L.querySelector("#nxViewerCanvas"); if (!box || !cv || !cv.getContext) return;
+    var ctx = cv.getContext("2d"), W = 1, H = 1, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var base = .7, pitch = -.3, vel = reduce ? 0 : .0035, cx = 0, cy = 0, tcx = 0, tcy = 0, drag = false, lx = 0, ly = 0, raf = 0, vis = true, t0 = performance.now();
+    var CUBE = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]];
+    var FACES = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]];
+    var COL = [["124,58,237", "59,130,246"], ["59,130,246", "0,240,255"], ["124,58,237", "0,240,255"], ["59,130,246", "124,58,237"], ["0,240,255", "59,130,246"], ["124,58,237", "59,130,246"]];
+    var TOP = [], BOT = [], k;
+    for (k = 0; k < 3; k++) { var a = k * 2.0944 + .5236; TOP.push([Math.cos(a) * 2.5, -2.1, Math.sin(a) * 2.5]); BOT.push([Math.cos(a) * 2.5, 1.9, Math.sin(a) * 2.5]); }
+    function size() { var r = box.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    function rot(p, yaw, pit) { var x = p[0], y = p[1], z = p[2], c = Math.cos(yaw), s = Math.sin(yaw), x1 = x * c + z * s, z1 = -x * s + z * c, cp = Math.cos(pit), sp = Math.sin(pit); return [x1, y * cp - z1 * sp, y * sp + z1 * cp]; }
+    function proj(p) { var d = 7, f = d / (d + p[2]), sc = Math.min(W, H) / 6.6; return [W / 2 + p[0] * f * sc, H / 2 + 14 + p[1] * f * sc, f]; }
+    function draw(now) {
+      var t = (now - t0) / 1000, yaw = base + cx * .7, pit = pitch + cy * .35, fy = reduce ? 0 : Math.sin(t * 1.6) * .22 - .25, spin = reduce ? .4 : t * .6, i, j;
+      ctx.clearRect(0, 0, W, H); ctx.lineWidth = 1.2; ctx.lineJoin = "round";
+      var T = TOP.map(function (p) { return proj(rot(p, yaw, pit)); }), B = BOT.map(function (p) { return proj(rot(p, yaw, pit)); });
+      // piso: anéis concêntricos (plataforma do estúdio)
+      for (i = 1; i <= 3; i++) { ctx.beginPath(); for (j = 0; j <= 48; j++) { var q = proj(rot([Math.cos(j / 48 * 6.2832) * i * .95, 1.9, Math.sin(j / 48 * 6.2832) * i * .95], yaw, pit)); j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = "rgba(59,130,246," + (.34 - i * .07) + ")"; ctx.stroke(); }
+      // prisma (estrutura do estúdio)
+      ctx.strokeStyle = "rgba(124,58,237,.85)"; ctx.beginPath(); for (i = 0; i < 3; i++) { ctx.moveTo(T[i][0], T[i][1]); ctx.lineTo(T[(i + 1) % 3][0], T[(i + 1) % 3][1]); ctx.moveTo(B[i][0], B[i][1]); ctx.lineTo(B[(i + 1) % 3][0], B[(i + 1) % 3][1]); } ctx.stroke();
+      ctx.strokeStyle = "rgba(0,240,255,.55)"; ctx.beginPath(); for (i = 0; i < 3; i++) { ctx.moveTo(T[i][0], T[i][1]); ctx.lineTo(B[i][0], B[i][1]); } ctx.stroke();
+      // produto flutuante (cubo girando sobre si mesmo; faces ordenadas por profundidade)
+      var V = CUBE.map(function (p) { var r1 = rot([p[0] * .7, p[1] * .7 + fy, p[2] * .7], spin, 0); return rot(r1, yaw, pit); }), P = V.map(proj);
+      var order = FACES.map(function (f, n) { return { n: n, z: (V[f[0]][2] + V[f[1]][2] + V[f[2]][2] + V[f[3]][2]) / 4 }; }).sort(function (a, b) { return b.z - a.z; });
+      order.forEach(function (o) {
+        var f = FACES[o.n], g = ctx.createLinearGradient(P[f[0]][0], P[f[0]][1], P[f[2]][0], P[f[2]][1]);
+        g.addColorStop(0, "rgba(" + COL[o.n][0] + ",.62)"); g.addColorStop(1, "rgba(" + COL[o.n][1] + ",.5)");
+        ctx.beginPath(); ctx.moveTo(P[f[0]][0], P[f[0]][1]); for (j = 1; j < 4; j++) ctx.lineTo(P[f[j]][0], P[f[j]][1]); ctx.closePath(); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.stroke();
+      });
+      // feixes volumétricos dos vértices do prisma até o produto
+      var c = proj(rot([0, fy, 0], yaw, pit)); ctx.globalCompositeOperation = "lighter";
+      for (i = 0; i < 3; i++) {
+        var g2 = ctx.createLinearGradient(T[i][0], T[i][1], c[0], c[1]); g2.addColorStop(0, "rgba(0,240,255,.0)"); g2.addColorStop(.35, "rgba(59,130,246,.20)"); g2.addColorStop(1, "rgba(124,58,237,.30)");
+        var a1 = proj(rot([Math.cos(i * 2.0944 + .5236 - .5) * .9, fy + .5, Math.sin(i * 2.0944 + .5236 - .5) * .9], yaw, pit)), a2 = proj(rot([Math.cos(i * 2.0944 + .5236 + .5) * .9, fy + .5, Math.sin(i * 2.0944 + .5236 + .5) * .9], yaw, pit));
+        ctx.beginPath(); ctx.moveTo(T[i][0], T[i][1]); ctx.lineTo(a1[0], a1[1]); ctx.lineTo(a2[0], a2[1]); ctx.closePath(); ctx.fillStyle = g2; ctx.fill();
+      }
+      var halo = ctx.createRadialGradient(c[0], c[1], 2, c[0], c[1], Math.min(W, H) * .32); halo.addColorStop(0, "rgba(16,185,129,.22)"); halo.addColorStop(1, "rgba(16,185,129,0)"); ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    function frame(now) {
+      raf = 0; if (!drag) { base += vel; vel += ((reduce ? 0 : .0035) - vel) * .03; }
+      cx += (tcx - cx) * .08; cy += (tcy - cy) * .08; draw(now);
+      if (vis && !document.hidden && !reduce) raf = requestAnimationFrame(frame);
+    }
+    function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+    size(); draw(performance.now());
+    if (window.ResizeObserver) new ResizeObserver(function () { size(); draw(performance.now()); }).observe(box); else window.addEventListener("resize", function () { size(); draw(performance.now()); });
+    if (window.IntersectionObserver) new IntersectionObserver(function (en) { vis = en[0].isIntersecting; if (vis) kick(); }, { threshold: .05 }).observe(box);
+    doc.addEventListener("visibilitychange", function () { if (!doc.hidden) kick(); });
+    box.addEventListener("pointerdown", function (e) { drag = true; lx = e.clientX; ly = e.clientY; try { box.setPointerCapture(e.pointerId); } catch (x) {} });
+    box.addEventListener("pointermove", function (e) {
+      var r = box.getBoundingClientRect(); tcx = (e.clientX - r.left) / r.width - .5; tcy = (e.clientY - r.top) / r.height - .5; // reage ao cursor
+      if (drag) { var dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY; base += dx * .012; pitch = Math.max(-.95, Math.min(.35, pitch + dy * .008)); vel = dx * .0007; if (reduce) draw(performance.now()); }
+    });
+    function end() { drag = false; }
+    box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end); box.addEventListener("pointerleave", function () { tcx = 0; tcy = 0; end(); });
+    kick();
+  }
+  // ---- Etapa 3: Magnetic CTA (atração leve ao aproximar o cursor) + Barra de Ação fixa no mobile (Thumb Zone) ----
+  function magnetic() {
+    if (!fine || reduce) return;
+    var raf = 0, ev = null;
+    doc.addEventListener("pointermove", function (e) { ev = e; if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
+    function tick() {
+      raf = 0; if (!ev) return;
+      Array.prototype.forEach.call(doc.querySelectorAll(".nx-cin-cta, .btn-generate"), function (b) {
+        var r = b.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > window.innerHeight) return;
+        var dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - (r.top + r.height / 2), near = Math.abs(dx) < r.width / 2 + 90 && Math.abs(dy) < r.height / 2 + 90, f = r.width > 320 ? .06 : .22;
+        if (near) { b.style.setProperty("--tx", Math.max(-9, Math.min(9, dx * f)).toFixed(1) + "px"); b.style.setProperty("--ty", Math.max(-7, Math.min(7, dy * f)).toFixed(1) + "px"); }
+        else if (b.style.getPropertyValue("--tx")) { b.style.removeProperty("--tx"); b.style.removeProperty("--ty"); }
+      });
+    }
+  }
+  function thumbbar() {
+    if (doc.getElementById("nxThumbBar")) return;
+    var t = doc.createElement("div"); t.id = "nxThumbBar"; t.className = "nx-thumbbar";
+    t.innerHTML = '<button type="button" class="btn-generate nx-cin-cta">Começar Agora</button>';
+    t.querySelector("button").addEventListener("click", openStudio); doc.body.appendChild(t);
+  }
+  // ---- Etapa 4: Motor de Indicação Viral (widget discreto no topo + celebração após concluir vídeo/publicação) ----
+  var SHARE_TEXT = "Conheça a NEXORA.AI: transforme uma foto de produto em vídeo, criativos e publicação em um só estúdio.";
+  function shareUrl() { return (location.origin || "") + "/"; }
+  function shareMsg() { var l = window.nxI18n && window.nxI18n.lang; return window.nxI18n && l && l !== "pt" ? window.nxI18n.translate(SHARE_TEXT, l) : SHARE_TEXT; }
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt);
+    return new Promise(function (ok, no) { try { var t = doc.createElement("textarea"); t.value = txt; t.style.cssText = "position:fixed;opacity:0"; doc.body.appendChild(t); t.select(); doc.execCommand("copy"); t.remove(); ok(); } catch (e) { no(e); } });
+  }
+  function sharePop(celebrate) {
+    var id = celebrate ? "nxSharePopCel" : "nxSharePop", p = doc.getElementById(id);
+    if (!p) {
+      p = doc.createElement("div"); p.id = id; p.className = "nx-share-pop" + (celebrate ? " celebrate" : ""); p.setAttribute("role", "dialog");
+      p.innerHTML = '<button type="button" class="nx-share-x" aria-label="Fechar">×</button>' +
+        (celebrate ? '<h4>🎉 Seu resultado está pronto!</h4><p>Gostou? Indique a NEXORA.AI para quem vende online.</p>' : '<h4>🎁 Indique a NEXORA.AI</h4><p>Compartilhe com um amigo em 1 clique.</p>') +
+        '<div class="nx-share-row"><button type="button" class="wa" data-s="wa">WhatsApp</button><button type="button" data-s="tg">Telegram</button><button type="button" data-s="copy">Copiar link de convite</button>' + (navigator.share ? '<button type="button" data-s="native">Mais redes…</button>' : "") + "</div>";
+      p.addEventListener("click", function (e) {
+        var b = e.target.closest && e.target.closest("button"); if (!b) return;
+        if (b.classList.contains("nx-share-x")) { p.classList.remove("open"); return; }
+        var s = b.getAttribute("data-s"), u = shareUrl(), m = shareMsg();
+        if (s === "wa") window.open("https://wa.me/?text=" + encodeURIComponent(m + " " + u), "_blank", "noopener");
+        else if (s === "tg") window.open("https://t.me/share/url?url=" + encodeURIComponent(u) + "&text=" + encodeURIComponent(m), "_blank", "noopener");
+        else if (s === "native") { try { navigator.share({ title: "NEXORA.AI", text: m, url: u }); } catch (x) {} }
+        else if (s === "copy") { var old = b.textContent; copyText(u).then(function () { b.textContent = "Link copiado!"; setTimeout(function () { b.textContent = old; }, 1800); }, function () { b.textContent = u; }); }
+      });
+      doc.body.appendChild(p);
+    }
+    return p;
+  }
+  function shareButton() {
+    var left = doc.querySelector(".nx-exec-left"); if (!left) return false;
+    if (left.querySelector(".nx-share-btn")) return true;
+    var b = doc.createElement("button"); b.type = "button"; b.className = "nx-share-btn"; b.textContent = "🎁 Indicar";
+    b.addEventListener("click", function () { var p = sharePop(false); if (p.classList.contains("open")) { p.classList.remove("open"); return; } var r = b.getBoundingClientRect(); p.style.left = Math.max(12, Math.min(r.left, window.innerWidth - 352)) + "px"; p.style.top = (r.bottom + 8) + "px"; p.classList.add("open"); });
+    left.appendChild(b); return true;
+  }
+  function celebrate() {
+    try { var last = Number(localStorage.getItem("nxCinShareAt") || 0); if (Date.now() - last < 10 * 60 * 1000) return; localStorage.setItem("nxCinShareAt", String(Date.now())); } catch (e) {}
+    var p = sharePop(true); setTimeout(function () { p.classList.add("open"); }, 1200);
+  }
+  function watchDone() { // observa só a chegada do botão final de download do MP4 ou da confirmação "publicado ✅" — leitura passiva, sem tocar nos motores
+    if (!window.MutationObserver) return;
+    new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) {
+        var n = ms[i].addedNodes[j];
+        if (n.nodeType === 1 && (n.id === "btnDlVideo" || (n.querySelector && n.querySelector("#btnDlVideo")))) { celebrate(); return; }
+        if (n.nodeType === 3 && n.nodeValue && n.nodeValue.length < 400 && n.nodeValue.indexOf("publicado ✅") >= 0) { celebrate(); return; }
+      }
+    }).observe(doc.body, { childList: true, subtree: true });
+  }
+  function init() { try { fonts(); background(); spotlight(); hero(); landing(); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
 })();
