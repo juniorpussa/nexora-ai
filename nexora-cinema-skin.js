@@ -9,7 +9,7 @@
   function fonts() { // Google Fonts sem bloquear a renderização
     if (doc.getElementById("nxCinFonts")) return;
     var l = doc.createElement("link"); l.id = "nxCinFonts"; l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap";
+    l.href = "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap";
     doc.head.appendChild(l);
   }
   function background() {
@@ -108,7 +108,7 @@
       '<div class="nx-land-logo"><svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><defs><linearGradient id="nxLandGrad" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#7C3AED"/><stop offset="100%" stop-color="#00F0FF"/></linearGradient></defs>' +
       '<rect x="2" y="2" width="40" height="40" rx="12" fill="#0B1324" stroke="url(#nxLandGrad)" stroke-width="2.2"/><path d="M13 30V14L23.5 26.5V14" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nxLandGrad)"/></svg></div>' +
       '<div class="nx-land-brand">NEXORA.AI</div>' +
-      '<h2 class="nx-land-title">Sua foto vira campanha em segundos.</h2>' +
+      '<h2 class="nx-land-title">Transforme Produtos em <em class="nx-serif">Realidades Cinematográficas.</em></h2>' +
       '<p class="nx-land-sub">Vídeo, criativos e publicação em um só estúdio.</p>' +
       '<div><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">Acessar Estúdio</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
       '<div class="nx-seals"><span class="nx-emerald-badge">⚡ Entrega Rápida</span><span class="nx-emerald-badge">🎬 Vídeo 9:16 Full HD</span><span class="nx-emerald-badge">📲 Publicação em 4 Redes</span></div>' +
@@ -162,47 +162,63 @@
     if (window.IntersectionObserver) new IntersectionObserver(function (en) { en[0].isIntersecting ? run() : stop(); }, { threshold: .2 }).observe(box); else run();
   }
   // ---- Etapa 2: visualizador 3D interativo em Canvas 2D (projeção em perspectiva própria, ~3 KB, sem assets de rede) ----
-  // ---- Cristal iridescente em WebGL (ray-marching em GLSL; sem libs/assets). Retorna false se o WebGL não estiver disponível → cai no visualizador Canvas 2D ----
+  // ---- "Prism & Obsidian": cluster de cristais prismáticos com refração + dispersão cromática, em shader WebGL (ray-marching GLSL; sem libs/assets).
+  // Retorna false se o WebGL não estiver disponível → cai no visualizador Canvas 2D. Renderiza em resolução reduzida (cristais são suaves) para manter 60fps.
   var GL_VERT = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }";
   var GL_FRAG = [
     "precision highp float;",
-    "uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uSpin; uniform float uPitch; uniform float uKick;",
+    "uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uSpin; uniform float uKick;",
     "mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }",
-    "float map(vec3 p){",
-    "  p.xz *= rot(uSpin + uMouse.x*.9);",
-    "  p.yz *= rot(uPitch + uMouse.y*.6 + sin(uTime*.4)*.1);",
-    "  float o = (abs(p.x)+abs(p.y)+abs(p.z)-1.55)*.57735;",
-    "  float s = length(p)-1.42;",
-    "  float q = (max(abs(p.x),max(abs(p.y),abs(p.z)))-1.05);",
-    "  return max(max(o, s), q*.9) - .045;",
+    "float crystal(vec3 p, vec3 c, float sc, float ph, float sp){",
+    "  p -= c; p.xz *= rot(uSpin*sp + ph + uTime*.11*sp + uMouse.x*.55); p.yz *= rot(.4 + ph*.4 + uMouse.y*.45);",
+    "  p /= sc; p.y *= .6;",
+    "  float o = (abs(p.x)+abs(p.y)+abs(p.z)-1.)*.57735;",
+    "  float h = max(abs(p.z), abs(p.x)*.866 + abs(p.z)*.5) - .62;",
+    "  return max(o, h) * sc * .8;",
     "}",
-    "vec3 nrm(vec3 p){ vec2 e=vec2(.0015,0.); return normalize(vec3(map(p+e.xyy)-map(p-e.xyy), map(p+e.yxy)-map(p-e.yxy), map(p+e.yyx)-map(p-e.yyx))); }",
+    "float map(vec3 p){",
+    "  float d = crystal(p, vec3(1.1,.1,0.), 1.25, 0., 1.);",
+    "  d = min(d, crystal(p, vec3(2.7,-.6,-.8), .8, 2.1, -1.3));",
+    "  d = min(d, crystal(p, vec3(-.1,.85,-1.4), .55, 4., 1.7));",
+    "  d = min(d, crystal(p, vec3(2.1,1.15,.4), .38, 1., -.8));",
+    "  d = min(d, crystal(p, vec3(.3,-.95,.8), .42, 5., 1.1));",
+    "  return d;",
+    "}",
+    "vec3 nrm(vec3 p){ vec2 e=vec2(.002,0.); return normalize(vec3(map(p+e.xyy)-map(p-e.xyy), map(p+e.yxy)-map(p-e.yxy), map(p+e.yyx)-map(p-e.yyx))); }",
+    "vec3 CY = vec3(0.,.941,1.), BL = vec3(.231,.510,.965), VI = vec3(.486,.227,.929);",
+    "vec3 env(vec3 d){",
+    "  vec3 L1 = normalize(vec3(-.6,.7,.5)), L2 = normalize(vec3(.8,-.3,.6));",
+    "  float b = .5 + .5*sin(d.y*6. + d.x*4. + uTime*.25);",
+    "  return vec3(.008,.012,.035) + CY*pow(max(dot(d,L1),0.),7.)*1.5 + VI*pow(max(dot(d,L2),0.),5.)*1.3 + BL*b*b*.5 + vec3(1.)*pow(max(dot(d,L1),0.),60.)*.8;",
+    "}",
     "void main(){",
     "  vec2 uv = (gl_FragCoord.xy - .5*uRes) / min(uRes.x, uRes.y);",
-    "  vec3 ro = vec3(0.,0.,4.4), rd = normalize(vec3(uv, -1.7));",
+    "  bool portrait = uRes.x < uRes.y*1.1;",
+    "  vec3 ro = vec3(uMouse.x*.35 + (portrait ? 1.2 : 0.), uMouse.y*.25, 5.8), rd = normalize(vec3(uv, -1.5));",
     "  float t = 0., d = 1., glow = 0.; bool hit = false;",
-    "  for(int i=0;i<72;i++){ vec3 p = ro + rd*t; d = map(p); glow += .0022/(.035 + d*d); if(d < .0015){ hit = true; break; } t += d*.92; if(t > 9.) break; }",
-    "  vec3 blue = vec3(.231,.510,.965), violet = vec3(.486,.227,.929), col; float a;",
+    "  for(int i=0;i<64;i++){ vec3 p = ro + rd*t; d = map(p); glow += .0016/(.05 + d*d); if(d < .002){ hit = true; break; } t += d*.95; if(t > 14.) break; }",
+    "  vec3 col; float a;",
+    "  vec2 vb = uv - vec2(portrait ? 0. : .38, .05);",
+    "  vec3 vol = VI*.07*exp(-length(vb)*1.5) + CY*.035*exp(-length(vb - vec2(-.3,.2))*2.2);",
     "  if(hit){",
-    "    vec3 p = ro + rd*t, n = nrm(p), v = -rd, r = reflect(rd, n);",
-    "    float fres = pow(1. - max(dot(n, v), 0.), 2.4);",
-    "    vec3 L1 = normalize(vec3(-1., .9, 1.2) + vec3(uMouse*1.8, 0.)), L2 = normalize(vec3(1.1, -.5, .9) - vec3(uMouse*1.2, 0.));",
-    "    float s1 = pow(max(dot(r, L1), 0.), 22.), s2 = pow(max(dot(r, L2), 0.), 16.);",
-    "    vec3 irid = .5 + .5*cos(6.2831*(fres*1.15 + vec3(0., .33, .67) + uTime*.04 + dot(n, vec3(.3,.5,.2))));",
-    "    irid = mix(irid, mix(blue, violet, .5+.5*sin(dot(n, vec3(2.,1.,3.))+uTime*.5)), .55);",
-    "    col = vec3(.015,.02,.045) + irid*(.22 + fres*.95) + blue*s1*1.7 + violet*s2*1.5 + vec3(.9,.95,1.)*pow(s1, 3.)*.6;",
-    "    col += (blue+violet)*.12*uKick; a = .96;",
+    "    vec3 p = ro + rd*t, n = nrm(p), rl = reflect(rd, n);",
+    "    float fres = pow(1. - max(dot(n, -rd), 0.), 2.6);",
+    "    vec3 rr = refract(rd, n, 1./1.38), rg = refract(rd, n, 1./1.46), rb = refract(rd, n, 1./1.55);",
+    "    col = vec3(env(rr).r, env(rg).g, env(rb).b) * 1.2;",
+    "    col = mix(col, env(rl), fres*.7 + .1);",
+    "    col += CY*pow(fres, 3.)*.7 + (BL+VI)*.1*uKick;",
+    "    a = .97;",
     "  } else {",
-    "    col = (blue*.55 + violet*.35) * clamp(glow, 0., 1.4);",
+    "    col = (CY*.35 + BL*.4 + VI*.35) * clamp(glow, 0., 1.2) * .6 + vol;",
     "    a = clamp(max(col.r, max(col.g, col.b)), 0., 1.);",
     "  }",
     "  gl_FragColor = vec4(col, a);",
     "}"
   ].join("\n");
   function viewerGL(L) {
-    var box = L.querySelector("#nxViewer"), old = L.querySelector("#nxViewerCanvas"); if (!box || !old) return false;
+    var box = L.querySelector("#nxViewer"), old = L.querySelector("#nxViewerCanvas"), host = L.querySelector(".nx-fold1") || box; if (!box || !old) return false;
     var cv = doc.createElement("canvas"), gl = null;
-    try { gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: true }); } catch (e) {}
+    try { gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false }); } catch (e) {}
     if (!gl) return false;
     function mk(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; }
     var vs = mk(gl.VERTEX_SHADER, GL_VERT), fs = mk(gl.FRAGMENT_SHADER, GL_FRAG); if (!vs || !fs) return false;
@@ -211,33 +227,34 @@
     gl.useProgram(prog);
     var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     var loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    var U = function (n) { return gl.getUniformLocation(prog, n); }, uRes = U("uRes"), uTime = U("uTime"), uMouse = U("uMouse"), uSpin = U("uSpin"), uPitch = U("uPitch"), uKick = U("uKick");
+    var U = function (n) { return gl.getUniformLocation(prog, n); }, uRes = U("uRes"), uTime = U("uTime"), uMouse = U("uMouse"), uSpin = U("uSpin"), uKick = U("uKick");
     cv.id = "nxViewerCanvas"; cv.setAttribute("aria-hidden", "true"); old.parentNode.replaceChild(cv, old);
-    var dpr = Math.min(window.devicePixelRatio || 1, 1.6), spin = .7, vel = reduce ? 0 : .0035, pitch = .45, mx = 0, my = 0, tmx = 0, tmy = 0, kickV = 0;
-    var drag = false, lx = 0, ly = 0, raf = 0, vis = true, t0 = performance.now(), last = t0, lastY = window.pageYOffset || 0, sv = 0;
-    function size() { var r = box.getBoundingClientRect(); cv.width = Math.max(2, Math.round(r.width * dpr)); cv.height = Math.max(2, Math.round(r.height * dpr)); gl.viewport(0, 0, cv.width, cv.height); }
+    var q = Math.min(window.devicePixelRatio || 1, 1.5) * .7, spin = .6, vel = reduce ? 0 : .0035, mx = 0, my = 0, tmx = 0, tmy = 0, kickV = 0;
+    var drag = false, lx = 0, raf = 0, vis = true, t0 = performance.now(), lastY = window.pageYOffset || 0, sv = 0;
+    function size() { var r = box.getBoundingClientRect(); cv.width = Math.max(2, Math.round(r.width * q)); cv.height = Math.max(2, Math.round(r.height * q)); gl.viewport(0, 0, cv.width, cv.height); }
     function draw(now) {
       var y = window.pageYOffset || 0; sv = sv * .85 + (y - lastY) * .15; lastY = y; // velocidade de rolagem suavizada
       kickV += (Math.min(1, Math.abs(sv) / 30) - kickV) * .1;
       if (!drag && !reduce) { spin += vel + kickV * .05 * (sv < 0 ? -1 : 1); vel += (.0035 - vel) * .03; }
       mx += (tmx - mx) * .07; my += (tmy - my) * .07;
-      gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uTime, (now - t0) / 1000); gl.uniform2f(uMouse, mx, my); gl.uniform1f(uSpin, spin); gl.uniform1f(uPitch, pitch); gl.uniform1f(uKick, kickV);
+      gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uTime, (now - t0) / 1000); gl.uniform2f(uMouse, mx, my); gl.uniform1f(uSpin, spin); gl.uniform1f(uKick, kickV);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function frame(now) { raf = 0; draw(now); if (vis && !doc.hidden && !reduce) raf = requestAnimationFrame(frame); }
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }
     size(); draw(performance.now());
     if (window.ResizeObserver) new ResizeObserver(function () { size(); draw(performance.now()); }).observe(box); else window.addEventListener("resize", function () { size(); draw(performance.now()); });
-    if (window.IntersectionObserver) new IntersectionObserver(function (en) { vis = en[0].isIntersecting; if (vis) kick(); }, { threshold: .05 }).observe(box);
+    if (window.IntersectionObserver) new IntersectionObserver(function (en) { vis = en[0].isIntersecting; if (vis) kick(); }, { threshold: .05 }).observe(host);
     doc.addEventListener("visibilitychange", function () { if (!doc.hidden) kick(); });
     cv.addEventListener("webglcontextlost", function (e) { e.preventDefault(); });
-    box.addEventListener("pointerdown", function (e) { drag = true; lx = e.clientX; ly = e.clientY; try { box.setPointerCapture(e.pointerId); } catch (x) {} });
-    box.addEventListener("pointermove", function (e) {
-      var r = box.getBoundingClientRect(); tmx = ((e.clientX - r.left) / r.width - .5) * 2; tmy = -((e.clientY - r.top) / r.height - .5) * 2; // reage ao cursor
-      if (drag) { var dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY; spin += dx * .012; pitch = Math.max(-.6, Math.min(1.1, pitch + dy * .008)); vel = dx * .0007; if (reduce) draw(performance.now()); }
+    // interação na dobra inteira (o texto fica por cima do canvas): cursor/toque reagem; arrastar fora de botões gira os cristais
+    host.addEventListener("pointerdown", function (e) { if (e.target.closest && e.target.closest("button,a")) return; drag = true; lx = e.clientX; });
+    host.addEventListener("pointermove", function (e) {
+      var r = host.getBoundingClientRect(); tmx = ((e.clientX - r.left) / r.width - .5) * 2; tmy = -((e.clientY - r.top) / r.height - .5) * 2;
+      if (drag) { var dx = e.clientX - lx; lx = e.clientX; spin += dx * .012; vel = dx * .0007; if (reduce) draw(performance.now()); }
     });
     function end() { drag = false; }
-    box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end); box.addEventListener("pointerleave", function () { tmx = 0; tmy = 0; end(); });
+    host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end); host.addEventListener("pointerleave", function () { tmx = 0; tmy = 0; end(); });
     kick(); return true;
   }
   function viewer(L) {
@@ -369,6 +386,15 @@
       }
     }).observe(doc.body, { childList: true, subtree: true });
   }
-  function init() { try { fonts(); background(); spotlight(); hero(); landing(); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
+  // ---- Estúdio: moldura de monitor + timeline decorativa (só visual, aria-hidden) abaixo do preview 9:16 ----
+  function studioChrome() {
+    var st = doc.getElementById("stage"); if (!st || !st.parentNode) return false;
+    if (st.parentNode.querySelector(".nx-timeline")) return true;
+    var tl = doc.createElement("div"); tl.className = "nx-timeline"; tl.setAttribute("aria-hidden", "true");
+    var ticks = ""; for (var i = 0; i < 40; i++) ticks += "<i" + (i % 5 === 0 ? ' class="m"' : "") + "></i>";
+    tl.innerHTML = '<div class="nx-tl-track">' + ticks + '<span class="nx-tl-head"></span></div><div class="nx-tl-clips"><b></b><b></b><b></b><b></b></div>';
+    st.parentNode.insertBefore(tl, st.nextSibling); st.parentNode.classList.add("nx-monitor"); return true;
+  }
+  function init() { try { fonts(); background(); spotlight(); hero(); landing(); studioChrome() || retry(studioChrome, 400, 25); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
 })();

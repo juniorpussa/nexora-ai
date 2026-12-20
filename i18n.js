@@ -104,6 +104,8 @@
     ["Copiar Tudo", "Copy All", "Copiar Todo"],
     ["Regenerar SEO", "Regenerate SEO", "Regenerar SEO"],
     // avançado
+    // Prism & Obsidian: headline editorial (dois nós de texto: normal + serifado)
+    ["Transforme Produtos em", "Turn Products into", "Transforma Productos en"], ["Realidades Cinematográficas.", "Cinematic Realities.", "Realidades Cinematográficas."],
     // Blueprint: landing em 3 dobras, simulador, indicação viral
     ["Sua foto vira campanha em segundos.", "Your photo becomes a campaign in seconds.", "Tu foto se convierte en campaña en segundos."],
     ["Vídeo, criativos e publicação em um só estúdio.", "Video, creatives and publishing in a single studio.", "Video, creativos y publicación en un solo estudio."],

@@ -288,3 +288,66 @@ html { background: #090a0f; } .nx-cin-bg { background: #090a0f; }
   html.nx-landing-on body { padding-bottom: 76px; }
 }
 @media (prefers-reduced-motion: reduce) { .btn-generate::before, .nx-cin-cta::before { animation: none !important; } .nx-bcard, .nx-sim-step { transition: none !important; } .nx-share-pop.open { animation: none; } }
+
+/* ======================= PRISM & OBSIDIAN (referências "Shaping Digital Realities" + suíte audiovisual) ======================= */
+html, .nx-cin-bg { background: #04050a; }
+.nx-cin-bg .a1 { opacity: .22; } .nx-cin-bg .a2 { opacity: .15; }
+.nx-serif { font-family: "Instrument Serif", "Playfair Display", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -.01em; }
+
+/* --- Dobra 1: hero em tela cheia com os cristais atrás do texto --- */
+.nx-fold1 { display: flex; align-items: center; min-height: clamp(520px, 82vh, 780px); padding: clamp(28px, 6vw, 84px); touch-action: pan-y;
+  background: radial-gradient(900px 520px at 78% 45%, rgba(0, 240, 255, .10), transparent 70%), radial-gradient(800px 480px at 10% 0%, rgba(124, 58, 237, .20), transparent 70%), #04050a; }
+.nx-fold1 .nx-viewer { position: absolute; inset: 0; width: 100%; max-height: none; aspect-ratio: auto; border-radius: inherit; background: none; z-index: 0; pointer-events: none; }
+.nx-fold1 .nx-viewer canvas { width: 100%; height: 100%; image-rendering: auto; }
+.nx-fold1 .nx-viewer-hint { bottom: 16px; }
+.nx-fold1-copy { position: relative; z-index: 1; max-width: min(640px, 100%); }
+.nx-fold1 .nx-land-title { font: 600 clamp(36px, 6vw, 76px)/1.02 var(--nx-font-display); letter-spacing: -.035em; background: linear-gradient(180deg, #fff 0%, #cbd5e1 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.nx-fold1 .nx-land-title .nx-serif { font-size: 1.12em; background: linear-gradient(100deg, #67e8f9 0%, #93c5fd 45%, #c4b5fd 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.nx-fold1 .nx-land-sub { max-width: 480px; font-size: clamp(15px, 1.6vw, 18px); }
+.nx-fold1 .nx-land-logo { width: 64px; height: 64px; } .nx-fold1 .nx-land-logo svg { width: 46px; height: 46px; }
+.nx-fold2 { margin-top: -6px; }
+
+/* --- Header de estúdio ultra-fino --- */
+#nxExecTopBar { backdrop-filter: blur(20px) saturate(160%) !important; -webkit-backdrop-filter: blur(20px) saturate(160%) !important; background: rgba(4, 5, 10, .62) !important; border-bottom: 1px solid rgba(255, 255, 255, .08) !important; }
+#nxExecTopBar .nx-exec-inner { padding-top: 5px !important; padding-bottom: 5px !important; min-height: 0 !important; }
+#nxExecTopBar .nx-credits-pill { border-radius: 999px !important; background: rgba(255, 255, 255, .05) !important; border: 1px solid rgba(255, 255, 255, .14) !important; border-top-color: rgba(255, 255, 255, .28) !important; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+#nxExecTopBar .nx-nav-btn { border-radius: 999px !important; padding-top: 5px !important; padding-bottom: 5px !important; }
+.nx-exec-left .brand-logo { filter: drop-shadow(0 0 10px rgba(0, 240, 255, .65)) drop-shadow(0 0 18px rgba(124, 58, 237, .5)); }
+.mode-switch { top: 52px; }
+
+/* --- Navegação de módulos como Suite Dock (ferramentas) --- */
+.mode-switch { gap: 6px; padding: 6px; border-radius: 20px; background: rgba(8, 10, 18, .6); }
+.mode-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 8px 6px !important; text-align: center; }
+.mode-btn small { display: none !important; }                       /* só o nome da ferramenta; subtítulos explicativos saem da tela */
+.mode-btn strong { font-size: 13px; color: #cbd5e1; }
+.mode-btn.active strong { color: #fff; text-shadow: 0 0 14px rgba(0, 240, 255, .7); }
+.mode-btn.active { background: linear-gradient(160deg, rgba(0, 240, 255, .16), rgba(124, 58, 237, .28)) !important; border-color: rgba(0, 240, 255, .45) !important; box-shadow: 0 0 0 1px rgba(124, 58, 237, .35), 0 0 28px rgba(0, 240, 255, .25), 0 0 40px rgba(124, 58, 237, .35); }
+
+/* --- Palco central: Monitor de preview 9:16 com moldura cinematográfica + timeline decorativa --- */
+.layout { grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); }
+.preview-col > .card.nx-monitor { padding: 14px !important; border-radius: 30px !important; background: linear-gradient(180deg, #0b0d14, #05060b) !important; border: 1px solid rgba(255, 255, 255, .10) !important; border-top-color: rgba(255, 255, 255, .22) !important;
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, .02), 0 0 90px rgba(0, 240, 255, .10), 0 0 140px rgba(124, 58, 237, .14), 0 40px 90px rgba(0, 0, 0, .65), inset 0 0 40px rgba(0, 0, 0, .6) !important; }
+.nx-monitor .step-header { padding: 2px 6px 10px; margin: 0; } .nx-monitor .step-header .step-meta { display: none; }
+.nx-monitor .preview-stage { border-radius: 18px; border: 1px solid rgba(255, 255, 255, .08); background: radial-gradient(circle at 50% 0%, rgba(0, 240, 255, .08), transparent 55%), #03040a; box-shadow: inset 0 0 60px rgba(0, 0, 0, .75), 0 0 40px rgba(0, 240, 255, .08); }
+.nx-timeline { margin: 12px 4px 4px; padding: 10px 10px 8px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .08); }
+.nx-tl-track { position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: 18px; }
+.nx-tl-track i { width: 1px; height: 6px; background: rgba(148, 163, 184, .45); } .nx-tl-track i.m { height: 12px; background: rgba(148, 163, 184, .8); }
+.nx-tl-head { position: absolute; top: -2px; bottom: -2px; left: 0; width: 2px; background: #00f0ff; box-shadow: 0 0 10px #00f0ff; animation: nxPlay 9s linear infinite; }
+.nx-tl-head::before { content: ""; position: absolute; top: -3px; left: -4px; border: 5px solid transparent; border-top-color: #00f0ff; }
+@keyframes nxPlay { from { left: 0; } to { left: 100%; } }
+.nx-tl-clips { display: grid; grid-template-columns: 3fr 2fr 4fr 2fr; gap: 3px; margin-top: 8px; }
+.nx-tl-clips b { height: 12px; border-radius: 4px; background: linear-gradient(90deg, rgba(59, 130, 246, .55), rgba(124, 58, 237, .55)); border: 1px solid rgba(255, 255, 255, .15); }
+.nx-tl-clips b:nth-child(2) { background: linear-gradient(90deg, rgba(0, 240, 255, .45), rgba(59, 130, 246, .5)); } .nx-tl-clips b:nth-child(4) { background: linear-gradient(90deg, rgba(16, 185, 129, .5), rgba(0, 240, 255, .4)); }
+
+/* --- Painel Inspetor minimalista: sem textos explicativos --- */
+.studio-col .step-header .step-meta, .studio-col .nx-tcard small, .studio-col .nx-sub-hint, .studio-col .nx-shots-opt, .studio-col .nx-niche-banner small { display: none !important; }
+.studio-col .card { padding: 18px 20px; }
+
+@media (max-width: 768px) {
+  .nx-fold1 { min-height: 560px; align-items: flex-end; padding-bottom: 96px; }
+  .nx-fold1 .nx-viewer { opacity: .9; }
+  .nx-fold1 .nx-land-title { font-size: clamp(34px, 11vw, 48px); }
+  .layout { grid-template-columns: 1fr; }
+  .mode-btn { min-height: 46px; } .mode-btn strong { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .nx-tl-head { animation: none; left: 35%; } }
