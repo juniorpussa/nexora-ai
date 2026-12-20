@@ -170,7 +170,7 @@ test("zero custo/zero rede: i18n.js é local e isolado; está carregado no final
   assert(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|import\()/.test(SRC.replace(/\/\/.*$/gm, "")), "nenhuma chamada de rede");
   assert(!/\/api\//.test(SRC.replace(/\/\/.*$/gm, "")));
   assert(/^\/\/ NEXORA\.AI -> i18n/.test(SRC) && SRC.includes("(function (root) {") && SRC.trimEnd().endsWith("this));"), "IIFE isolada");
-  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=2"></script>';
+  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=3"></script>';
   assert(idx.includes(tag)); assert(idx.indexOf(tag) > idx.indexOf("media-library.js") && idx.indexOf(tag) > idx.lastIndexOf("</script>", idx.indexOf(tag) - 1) - 1 && idx.indexOf(tag) < idx.lastIndexOf("</body>"), "no final do body, depois dos demais scripts");
 });
 
@@ -226,5 +226,58 @@ test("Creative Studio: página principal propaga o idioma aos iframes e o HTML c
   b.win.location = { origin: "https://nexora.test" }; b.win.nxI18n.set("es");
   assert.equal(JSON.stringify(sent), JSON.stringify([[{ type: "nx-lang", lang: "es" }, "https://nexora.test"]]));
   const ci = fs.readFileSync(__dirname + "/../creative-intelligence.html", "utf8");
-  assert(ci.includes('<script src="/i18n.js?v=2"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
+  assert(ci.includes('<script src="/i18n.js?v=3"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
+});
+
+// ---------- Superprodução: recuperação, tempos, Diretor IA, Homologação ----------
+test("Superprodução: recuperação de produção, tempos reais e telemetria (EN/ES, caixa alta preservada)", () => {
+  const c = [
+    ["♻ RECUPERAÇÃO DE PRODUÇÃO", "♻ PRODUCTION RECOVERY", "♻ RECUPERACIÓN DE PRODUCCIÓN"],
+    ["(consulta gratuita — nada é gerado nem cobrado sem a sua confirmação)", "(free lookup — nothing is generated or charged without your confirmation)", "(consulta gratuita — nada se genera ni se cobra sin tu confirmación)"],
+    ["Nenhuma produção interrompida nos últimos 7 dias.", "No interrupted production in the last 7 days.", "Ninguna producción interrumpida en los últimos 7 días."],
+    ["✎ REEDITAR COMERCIAL EXISTENTE (sem regerar clipes)", "✎ RE-EDIT EXISTING COMMERCIAL (without regenerating clips)", "✎ REEDITAR COMERCIAL EXISTENTE (sin regenerar clips)"],
+    ["Retomar produção interrompida", "Resume interrupted production", "Reanudar producción interrumpida"],
+    ["🎬 FINALIZAR MONTAGEM MP4", "🎬 FINALIZE MP4 ASSEMBLY", "🎬 FINALIZAR MONTAJE MP4"],
+    ["Criar novo comercial original", "Create new original commercial", "Crear nuevo comercial original"],
+    ["Tempo real de produção", "Real production time", "Tiempo real de producción"],
+    ["Higienização", "Sanitization", "Higienización"], ["Clipes avaliados", "Clips evaluated", "Clips evaluados"],
+    ["Habilitar / desabilitar", "Enable / disable", "Habilitar / deshabilitar"]
+  ];
+  for (const [pt, en, es] of c) { assert.equal(translate(pt, "en"), en); assert.equal(translate(pt, "es"), es); }
+  assert.equal(translate("Clipes auditados: 8 ok • 0 reprovados • 1 regenerados", "en"), "Clips audited: 8 ok • 0 rejected • 1 regenerated");
+});
+
+test("Superprodução: cards do Diretor IA, prévia e plano inicial", () => {
+  const c = [
+    ["CENAS DO VÍDEO (105 UNIVERSOS 3D • MUDA A PRÉVIA 4S AO VIVO)", "VIDEO SCENES (105 3D UNIVERSES • CHANGES THE 4S PREVIEW LIVE)", "ESCENAS DEL VIDEO (105 UNIVERSOS 3D • CAMBIA LA VISTA PREVIA DE 4S EN VIVO)"],
+    ["Diretor IA: Estilo, Cenário & Soundtrack", "AI Director: Style, Scene & Soundtrack", "Director IA: Estilo, Escenario y Banda Sonora"],
+    ["Adaptação por Nicho Ativa", "Niche Adaptation Active", "Adaptación por Nicho Activa"],
+    ["🎬 Estilo de Comercial (10 Modelos)", "🎬 Commercial Style (10 Models)", "🎬 Estilo de Comercial (10 Modelos)"],
+    ["ESTILO DE COMERCIAL (16 MODELOS)", "COMMERCIAL STYLE (16 MODELS)", "ESTILO DE COMERCIAL (16 MODELOS)"],
+    ["SOUNDTRACK (200 TRILHAS LIVRES • POR CATEGORIA)", "SOUNDTRACK (200 FREE TRACKS • BY CATEGORY)", "BANDA SONORA (200 PISTAS LIBRES • POR CATEGORÍA)"],
+    ["Edição Avançada & Placa Final / WhatsApp (Opcional)", "Advanced Editing & End Card / WhatsApp (Optional)", "Edición Avanzada y Placa Final / WhatsApp (Opcional)"],
+    ["Configurar", "Configure", "Configurar"], ["Escolha arquivos", "Choose files", "Elegir archivos"],
+    ["Câmera e ritmo:", "Camera and pacing:", "Cámara y ritmo:"], ["Cenas no palco (Melhor Opção IA):", "Scenes on stage (AI Best Option):", "Escenas en el escenario (Mejor Opción IA):"],
+    ["Trilha adaptada:", "Adapted track:", "Pista adaptada:"],
+    ["Clique em 'Escolher Cena 360°' se quiser testar outros cenários no nicho.", "Click 'Choose 360° Scene' if you want to test other scenes in the niche.", "Haz clic en 'Elegir Escena 360°' si quieres probar otros escenarios en el nicho."],
+    ["Pacote Inicial", "Starter Plan", "Plan Inicial"], ["Pacote Inicial — 60 Créditos", "Starter Plan — 60 Credits", "Plan Inicial — 60 Créditos"]
+  ];
+  for (const [pt, en, es] of c) { assert.equal(translate(pt, "en"), en, pt); assert.equal(translate(pt, "es"), es, pt); }
+  assert.equal(translate("🎵 Trilha adaptada: ", "en"), "🎵 Adapted track: ");
+});
+
+test("Superprodução: painel Homologação V5.0 completo", () => {
+  const c = [
+    ["🧪 HOMOLOGAÇÃO V5.0 — 3 Testes Isolados", "🧪 V5.0 VALIDATION — 3 Isolated Tests"],
+    ["TESTES DE HOMOLOGAÇÃO V5.0 — o render final já está liberado", "V5.0 VALIDATION TESTS — the final render is already unlocked"],
+    ["TESTE 01 — Produto Original Protegido (≤ $0,50)", "TEST 01 — Original Product Protected (≤ $0.50)"],
+    ["TESTE 02 — Ação Esportiva Real (≤ $0,70)", "TEST 02 — Real Sports Action (≤ $0.70)"],
+    ["TESTE 03 — Transição Imersiva/Inédita", "TEST 03 — Immersive/Unprecedented Transition"],
+    ["TESTE 04 — Mockup Premium A+B+C", "TEST 04 — Premium Mockup A+B+C"],
+    ["TESTE 01 — Personagem em movimento", "TEST 01 — Moving character"], ["TESTE 02 — Produto em movimento", "TEST 02 — Moving product"],
+    ["TESTE 03 — Cortes e transições", "TEST 03 — Cuts and transitions"], ["TESTE 04 — Direção musical", "TEST 04 — Music direction"],
+    ["TESTE 05 — Locução publicitária", "TEST 05 — Advertising voiceover"]
+  ];
+  for (const [pt, en] of c) { assert.equal(translate(pt, "en"), en, pt); assert.notEqual(translate(pt, "es"), pt, pt); }
+  assert.equal(translate("TESTE 05 — Locução publicitária", "es"), "PRUEBA 05 — Locución publicitaria");
 });

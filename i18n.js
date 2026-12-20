@@ -582,7 +582,105 @@
     ["Falha ao salvar automaticamente na biblioteca:", "Failed to save automatically to the library:", "Error al guardar automáticamente en la biblioteca:"],
     ["Procurando mídias na tela…", "Looking for media on screen…", "Buscando medios en pantalla…"],
     ["Nenhuma imagem ou vídeo gerado foi encontrado na tela agora. Gere/abra a mídia e tente de novo.", "No generated image or video was found on screen right now. Generate/open the media and try again.", "No se encontró ninguna imagen o video generado en pantalla ahora. Genera/abre el medio e inténtalo de nuevo."],
-    ["Remover Fundo", "Remove Background", "Quitar Fondo"]
+    ["Remover Fundo", "Remove Background", "Quitar Fondo"],
+    // Superprodução: recuperação, tempos reais e telemetria
+    ["♻ RECUPERAÇÃO DE PRODUÇÃO", "♻ PRODUCTION RECOVERY", "♻ RECUPERACIÓN DE PRODUCCIÓN"],
+    ["RECUPERAÇÃO DE PRODUÇÃO", "PRODUCTION RECOVERY", "RECUPERACIÓN DE PRODUCCIÓN"],
+    ["(consulta gratuita — nada é gerado nem cobrado sem a sua confirmação)", "(free lookup — nothing is generated or charged without your confirmation)", "(consulta gratuita — nada se genera ni se cobra sin tu confirmación)"],
+    ["Nenhuma produção interrompida nos últimos 7 dias.", "No interrupted production in the last 7 days.", "Ninguna producción interrumpida en los últimos 7 días."],
+    ["Verificando produções interrompidas…", "Checking for interrupted productions…", "Verificando producciones interrumpidas…"],
+    ["Produção recuperada: MP4 montado e exportado.", "Production recovered: MP4 assembled and exported.", "Producción recuperada: MP4 montado y exportado."],
+    ["A retomada foi encerrada.", "The resume has ended.", "La reanudación ha finalizado."],
+    ["REEDITAR COMERCIAL EXISTENTE", "RE-EDIT EXISTING COMMERCIAL", "REEDITAR COMERCIAL EXISTENTE"],
+    ["REEDITAR COMERCIAL EXISTENTE (sem regerar clipes)", "RE-EDIT EXISTING COMMERCIAL (without regenerating clips)", "REEDITAR COMERCIAL EXISTENTE (sin regenerar clips)"],
+    ["REEDITAR COMERCIAL EXISTENTE (sem regenerar clipes)", "RE-EDIT EXISTING COMMERCIAL (without regenerating clips)", "REEDITAR COMERCIAL EXISTENTE (sin regenerar clips)"],
+    ["— escolha a produção (todos os clipes disponíveis):", "— choose the production (all clips available):", "— elige la producción (todos los clips disponibles):"],
+    ["Retomar produção interrompida", "Resume interrupted production", "Reanudar producción interrumpida"],
+    ["♻ Retomar produção interrompida", "♻ Resume interrupted production", "♻ Reanudar producción interrumpida"],
+    ["FINALIZAR MONTAGEM MP4", "FINALIZE MP4 ASSEMBLY", "FINALIZAR MONTAJE MP4"],
+    ["Arme a retomada primeiro", "Arm the resume first", "Prepara primero la reanudación"],
+    ["Criar novo comercial original", "Create new original commercial", "Crear nuevo comercial original"],
+    ["Novo comercial original: nenhum clipe antigo será reutilizado.", "New original commercial: no old clip will be reused.", "Nuevo comercial original: no se reutilizará ningún clip anterior."],
+    ["▶ RETOMAR SOMENTE ETAPAS PENDENTES", "▶ RESUME PENDING STEPS ONLY", "▶ REANUDAR SOLO ETAPAS PENDIENTES"],
+    ["Nada é cobrado até você confirmar.", "Nothing is charged until you confirm.", "No se cobra nada hasta que confirmes."],
+    ["Tempo real de produção", "Real production time", "Tiempo real de producción"],
+    ["Tempos reais da produção", "Real production times", "Tiempos reales de producción"],
+    ["⏱ Tempos reais da produção", "⏱ Real production times", "⏱ Tiempos reales de producción"],
+    ["Higienização", "Sanitization", "Higienización"], ["Geração paralela", "Parallel generation", "Generación paralela"],
+    ["Montagem", "Assembly", "Montaje"], ["Montagem MP4", "MP4 Assembly", "Montaje MP4"], ["Narração", "Narration", "Narración"],
+    ["Locução", "Voiceover", "Locución"], ["Mixagem", "Mixing", "Mezcla"], ["Legenda", "Caption", "Subtítulo"],
+    ["Exportação", "Export", "Exportación"], ["Auditoria final", "Final audit", "Auditoría final"],
+    ["Clipes avaliados", "Clips evaluated", "Clips evaluados"], ["Clipes auditados:", "Clips audited:", "Clips auditados:"],
+    ["ok", "ok", "ok"], ["reprovados", "rejected", "rechazados"], ["regenerados", "regenerated", "regenerados"],
+    ["Fila fal.ai:", "fal.ai queue:", "Cola fal.ai:"], ["simultâneos", "simultaneous", "simultáneos"],
+    ["Habilitar / desabilitar", "Enable / disable", "Habilitar / deshabilitar"], ["Habilitar", "Enable", "Habilitar"], ["Desabilitar", "Disable", "Deshabilitar"],
+    // Diretor IA / cards dinâmicos
+    ["Diretor IA: Estilo, Cenário & Trilha Sonora", "AI Director: Style, Scene & Soundtrack", "Director IA: Estilo, Escenario y Banda Sonora"],
+    ["Diretor IA: Estilo, Cenário & Soundtrack", "AI Director: Style, Scene & Soundtrack", "Director IA: Estilo, Escenario y Banda Sonora"],
+    ["Adaptação por Nicho Ativa", "Niche Adaptation Active", "Adaptación por Nicho Activa"],
+    ["Cenário, ritmo, cortes e música moldados ao seu produto", "Scene, pacing, cuts and music tailored to your product", "Escenario, ritmo, cortes y música adaptados a tu producto"],
+    ["Diretor IA:", "AI Director:", "Director IA:"],
+    ["Estilo de Comercial (10 Modelos)", "Commercial Style (10 Models)", "Estilo de Comercial (10 Modelos)"],
+    ["Soundtrack (200 Trilhas Livres • por Categoria)", "Soundtrack (200 Free Tracks • by Category)", "Banda Sonora (200 Pistas Libres • por Categoría)"],
+    ["Estilo de Comercial (16 Modelos)", "Commercial Style (16 Models)", "Estilo de Comercial (16 Modelos)"],
+    ["Trilha Sonora (200 Trilhas Livres • por Categoria)", "Soundtrack (200 Free Tracks • by Category)", "Banda Sonora (200 Pistas Libres • por Categoría)"],
+    ["Cenário do Vídeo (105 Universos 3D • Muda a Prévia 4s ao vivo)", "Video Scene (105 3D Universes • Changes the 4s Preview Live)", "Escenario del Video (105 Universos 3D • Cambia la Vista Previa de 4s en vivo)"],
+    ["Cenas do Vídeo (105 Universos 3D • Muda a Prévia 4s ao vivo)", "Video Scenes (105 3D Universes • Changes the 4s Preview Live)", "Escenas del Video (105 Universos 3D • Cambia la Vista Previa de 4s en vivo)"],
+    ["Melhor Opção", "Best Option", "Mejor Opción"], ["✓ Melhor Opção", "✓ Best Option", "✓ Mejor Opción"], ["⭐ Melhor Opção", "⭐ Best Option", "⭐ Mejor Opción"],
+    ["🎯 Escolher Manual", "🎯 Choose Manually", "🎯 Elegir Manual"], ["🎧 Escolher Estilo", "🎧 Choose Style", "🎧 Elegir Estilo"], ["🎨 Escolher Cenário (105)", "🎨 Choose Scene (105)", "🎨 Elegir Escenario (105)"],
+    ["✓ IA escolheu:", "✓ AI chose:", "✓ La IA eligió:"], ["🎨 Cenário manual ativo:", "🎨 Manual scene active:", "🎨 Escenario manual activo:"],
+    ["Escolha travada pela IA conforme o nicho do seu produto.", "Choice locked by the AI according to your product's niche.", "Elección bloqueada por la IA según el nicho de tu producto."],
+    ["💿 Trilha Local Grátis (pasta tracks/ • escolhida pelo nicho • R$ 0,00)", "💿 Free Local Track (tracks/ folder • chosen by niche • R$ 0.00)", "💿 Pista Local Gratis (carpeta tracks/ • elegida por nicho • R$ 0,00)"],
+    ["🔇 Sem Música (Somente Voz / Efeitos)", "🔇 No Music (Voice / Effects Only)", "🔇 Sin Música (Solo Voz / Efectos)"],
+    ["🔊 Ouvir Trilha", "🔊 Listen to Track", "🔊 Escuchar Pista"], ["📁 Subir Meu MP3 (0 cr)", "📁 Upload My MP3 (0 cr)", "📁 Subir Mi MP3 (0 cr)"], ["✕ Remover MP3", "✕ Remove MP3", "✕ Quitar MP3"],
+    ["Clique em \"🔊 Ouvir Trilha\" para testar o ritmo em 0 segundos (0 créditos).", "Click \"🔊 Listen to Track\" to test the rhythm in 0 seconds (0 credits).", "Haz clic en \"🔊 Escuchar Pista\" para probar el ritmo en 0 segundos (0 créditos)."],
+    ["A IA escolheu o cenário ideal para o seu produto. Clique em \"Escolher Cenário (105)\" para testar outros universos na prévia abaixo.", "The AI chose the ideal scene for your product. Click \"Choose Scene (105)\" to test other universes in the preview below.", "La IA eligió el escenario ideal para tu producto. Haz clic en \"Elegir Escenario (105)\" para probar otros universos en la vista previa de abajo."],
+    ["Escolha qualquer um dos 105 Universos na lista logo abaixo — a prévia de 4 segundos muda ao vivo!", "Pick any of the 105 Universes in the list right below — the 4-second preview changes live!", "Elige cualquiera de los 105 Universos de la lista de abajo: ¡la vista previa de 4 segundos cambia en vivo!"],
+    ["Clique em 'Escolher Cena 360°' se quiser testar outros cenários no nicho.", "Click 'Choose 360° Scene' if you want to test other scenes in the niche.", "Haz clic en 'Elegir Escena 360°' si quieres probar otros escenarios en el nicho."],
+    ["▶ Prévia Animada 4s • 3 Ângulos • 0 Créditos", "▶ Animated 4s Preview • 3 Angles • 0 Credits", "▶ Vista Previa Animada 4s • 3 Ángulos • 0 Créditos"],
+    ["🔇 Ativar Som", "🔇 Turn Sound On", "🔇 Activar Sonido"],
+    ["Troca de ângulos em tempo real com o seu produto em destaque — mude o cenário acima para ver a prévia se adaptar na hora!", "Real-time angle changes with your product in the spotlight — change the scene above to see the preview adapt instantly!", "Cambio de ángulos en tiempo real con tu producto destacado: ¡cambia el escenario de arriba para ver la vista previa adaptarse al instante!"],
+    ["🌍 Cenário na prévia (Melhor Opção IA):", "🌍 Scene in preview (AI Best Option):", "🌍 Escenario en la vista previa (Mejor Opción IA):"],
+    ["🌍 Cenário na prévia (Manual):", "🌍 Scene in preview (Manual):", "🌍 Escenario en la vista previa (Manual):"],
+    ["Câmera e ritmo:", "Camera and pacing:", "Cámara y ritmo:"], ["Cenas no palco (Melhor Opção IA):", "Scenes on stage (AI Best Option):", "Escenas en el escenario (Mejor Opción IA):"],
+    ["🎵 Trilha adaptada:", "🎵 Adapted track:", "🎵 Pista adaptada:"], ["Trilha adaptada:", "Adapted track:", "Pista adaptada:"],
+    ["Nicho:", "Niche:", "Nicho:"], ["Ritmo:", "Pacing:", "Ritmo:"],
+    ["Sem música", "No music", "Sin música"], ["MP3 Local Grátis (R$ 0,00)", "Free Local MP3 (R$ 0.00)", "MP3 Local Gratis (R$ 0,00)"], ["IA Rápida (~12s)", "Fast AI (~12s)", "IA Rápida (~12s)"],
+    ["Suave & Natural (~1,9s/corte)", "Smooth & Natural (~1.9s/cut)", "Suave y Natural (~1,9s/corte)"], ["Dinâmico & Cadenciado (~1,6s/corte)", "Dynamic & Cadenced (~1.6s/cut)", "Dinámico y Cadenciado (~1,6s/corte)"],
+    ["Edição Avançada & Placa Final / WhatsApp (Opcional)", "Advanced Editing & End Card / WhatsApp (Optional)", "Edición Avanzada y Placa Final / WhatsApp (Opcional)"],
+    ["Configurar", "Configure", "Configurar"], ["Configure", "Configure", "Configurar"],
+    ["Escolha arquivos", "Choose files", "Elegir archivos"],
+    ["Pacote Inicial", "Starter Plan", "Plan Inicial"], ["Plano Criador Pro", "Creator Pro Plan", "Plan Creador Pro"], ["Plano Escala", "Scale Plan", "Plan Escala"],
+    ["Pacote Inicial — 60 Créditos", "Starter Plan — 60 Credits", "Plan Inicial — 60 Créditos"], ["Plano Criador Pro — 180 Créditos", "Creator Pro Plan — 180 Credits", "Plan Creador Pro — 180 Créditos"], ["Plano Escala — 450 Créditos", "Scale Plan — 450 Credits", "Plan Escala — 450 Créditos"],
+    // Homologação V5.0
+    ["🧪 HOMOLOGAÇÃO V5.0 — 3 Testes Isolados", "🧪 V5.0 VALIDATION — 3 Isolated Tests", "🧪 HOMOLOGACIÓN V5.0 — 3 Pruebas Aisladas"],
+    ["HOMOLOGAÇÃO V5.0 — 3 Testes Isolados", "V5.0 VALIDATION — 3 Isolated Tests", "HOMOLOGACIÓN V5.0 — 3 Pruebas Aisladas"],
+    ["Não gera comercial completo e não mexe no fluxo atual. Cada teste tem teto de custo travado no servidor (token assinado) e", "Does not generate a full commercial and does not touch the current flow. Each test has a cost cap locked on the server (signed token) and", "No genera un comercial completo ni toca el flujo actual. Cada prueba tiene un tope de costo bloqueado en el servidor (token firmado) y"],
+    ["não debita créditos do usuário", "does not debit user credits", "no debita créditos del usuario"],
+    ["Restrito aos e-mails de", "Restricted to the e-mails in", "Restringido a los correos de"],
+    ["✅ 5 TESTES DE HOMOLOGAÇÃO V5.5 — o render final já está liberado", "✅ 5 V5.5 VALIDATION TESTS — the final render is already unlocked", "✅ 5 PRUEBAS DE HOMOLOGACIÓN V5.5 — el render final ya está liberado"],
+    ["TESTES DE HOMOLOGAÇÃO V5.0 — o render final já está liberado", "V5.0 VALIDATION TESTS — the final render is already unlocked", "PRUEBAS DE HOMOLOGACIÓN V5.0 — el render final ya está liberado"],
+    ["5 TESTES DE HOMOLOGAÇÃO V5.0 — o render final já está liberado", "5 V5.0 VALIDATION TESTS — the final render is already unlocked", "5 PRUEBAS DE HOMOLOGACIÓN V5.0 — el render final ya está liberado"],
+    ["TESTE 01 — Produto Original Protegido (≤ $0,50)", "TEST 01 — Original Product Protected (≤ $0.50)", "PRUEBA 01 — Producto Original Protegido (≤ $0,50)"],
+    ["TESTE 02 — Ação Esportiva Real (≤ $0,70)", "TEST 02 — Real Sports Action (≤ $0.70)", "PRUEBA 02 — Acción Deportiva Real (≤ $0,70)"],
+    ["TESTE 03 — Transição Imersiva (≤ $0,85)", "TEST 03 — Immersive Transition (≤ $0.85)", "PRUEBA 03 — Transición Inmersiva (≤ $0,85)"],
+    ["TESTE 03 — Transição Imersiva/Inédita (≤ $0,85)", "TEST 03 — Immersive/Unprecedented Transition (≤ $0.85)", "PRUEBA 03 — Transición Inmersiva/Inédita (≤ $0,85)"],
+    ["TESTE 04 — Mockup Premium A×B×C (≤ $0,42, só imagens)", "TEST 04 — Premium Mockup A×B×C (≤ $0.42, images only)", "PRUEBA 04 — Mockup Premium A×B×C (≤ $0,42, solo imágenes)"],
+    ["TESTE 03 — Transição Imersiva/Inédita", "TEST 03 — Immersive/Unprecedented Transition", "PRUEBA 03 — Transición Inmersiva/Inédita"],
+    ["TESTE 04 — Mockup Premium A+B+C", "TEST 04 — Premium Mockup A+B+C", "PRUEBA 04 — Mockup Premium A+B+C"],
+    ["TESTE 01 — Personagem em movimento", "TEST 01 — Moving character", "PRUEBA 01 — Personaje en movimiento"],
+    ["TESTE 02 — Produto em movimento", "TEST 02 — Moving product", "PRUEBA 02 — Producto en movimiento"],
+    ["TESTE 03 — Cortes e transições", "TEST 03 — Cuts and transitions", "PRUEBA 03 — Cortes y transiciones"],
+    ["TESTE 04 — Direção musical", "TEST 04 — Music direction", "PRUEBA 04 — Dirección musical"],
+    ["TESTE 05 — Locução publicitária", "TEST 05 — Advertising voiceover", "PRUEBA 05 — Locución publicitaria"],
+    ["Produto Original Protegido", "Original Product Protected", "Producto Original Protegido"], ["Ação Esportiva Real", "Real Sports Action", "Acción Deportiva Real"],
+    ["Transição Imersiva/Inédita", "Immersive/Unprecedented Transition", "Transición Inmersiva/Inédita"], ["Mockup Premium A+B+C", "Premium Mockup A+B+C", "Mockup Premium A+B+C"],
+    ["Remoção de mão (T1)", "Hand removal (T1)", "Eliminación de mano (T1)"], ["Vídeo T1 / T2", "Video T1 / T2", "Video T1 / T2"], ["Transição T3", "Transition T3", "Transición T3"],
+    ["Mockup ATUAL do app (opcional, para o lado A)", "CURRENT app mockup (optional, for side A)", "Mockup ACTUAL de la app (opcional, para el lado A)"],
+    ["Cancelar", "Cancel", "Cancelar"],
+    ["Validações individuais V5.2 (antes do render completo)", "Individual validations V5.2 (before the full render)", "Validaciones individuales V5.2 (antes del render completo)"],
+    ["VALIDAR Locução + Roteiro + Trilha + Whooshes (15s)", "VALIDATE Voiceover + Script + Soundtrack + Whooshes (15s)", "VALIDAR Locución + Guion + Banda Sonora + Whooshes (15s)"],
+    ["VALIDAR Multi-Planos & Movimento Hero (sem créditos)", "VALIDATE Multi-Shots & Hero Motion (no credits)", "VALIDAR Multiplanos y Movimiento Hero (sin créditos)"]
   ];
 
   // ---------- glossário (palavras/frases PT -> EN/ES) para textos dinâmicos fora do dicionário ----------
@@ -619,7 +717,7 @@
     ["remover fundo", "remove background", "quitar fondo"], ["fundo removido", "background removed", "fondo quitado"], ["remover", "remove", "quitar"], ["enviar", "upload", "subir"],
     ["escolher", "choose", "elegir"], ["escolha", "choose", "elige"], ["adicionar", "add", "añadir"], ["criar", "create", "crear"], ["importar", "import", "importar"],
     ["aplicar", "apply", "aplicar"], ["limpar", "clear", "borrar"], ["usar", "use", "usar"], ["abrir", "open", "abrir"], ["agora", "now", "ahora"], ["aqui", "here", "aquí"], ["ou", "or", "o"],
-    ["tela", "screen", "pantalla"], ["segundos", "seconds", "segundos"], ["minutos", "minutes", "minutos"]
+    ["reprovados", "rejected", "rechazados"], ["reprovado", "rejected", "rechazado"], ["regenerados", "regenerated", "regenerados"], ["regenerado", "regenerated", "regenerado"], ["tela", "screen", "pantalla"], ["segundos", "seconds", "segundos"], ["minutos", "minutes", "minutos"]
   ];
   var LABEL = { pt: "pt-BR", en: "en", es: "es" };
   var IDX = { pt: 0, en: 1, es: 2 };
@@ -665,9 +763,9 @@
   }
   function tr(body, lang) {
     var i = IDX[lang], row = DICT[normKey(body)];
-    if (row) return row[i];
+    if (row) return caps(body, row[i]);
     var p = split(body), r2 = p.core && DICT[normKey(p.core)];
-    if (r2) return p.pre + r2[i] + p.post;
+    if (r2) return p.pre + caps(p.core, r2[i]) + p.post;
     var r3 = p.core && p.post && DICT[normKey(p.core + p.post)]; // ex.: "Título:" (pontuação final faz parte da chave)
     if (r3) return p.pre + r3[i];
     // linhas compostas por vários trechos separados por quebra de linha
@@ -683,6 +781,8 @@
     }
     return p.pre + finish(gloss(p.core, lang), lang) + p.post;
   }
+  // texto original TODO EM MAIÚSCULAS (ex.: "RECUPERAÇÃO DE PRODUÇÃO" casando com a linha do dicionário) mantém a caixa alta na tradução
+  function caps(from, to) { return from.length > 3 && /\p{L}/u.test(from) && from === from.toUpperCase() && from !== from.toLowerCase() ? to.toUpperCase() : to; }
   function finish(g, lang) { return lang === "en" ? g.replace(/(\d) a (\d)/g, "$1 to $2") : g; }
   function seg(s, lang) {
     var core = s.trim(); if (!core) return s;
