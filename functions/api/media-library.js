@@ -1,0 +1,142 @@
+// NEXORA — módulo isolado "Minha Biblioteca": lista, registra (upload binário ou URL pública) e exclui mídias do usuário.
+// Não toca nos motores aprovados (Superprodução, Creative Studio, Checkout). Escrita só com service role, sempre filtrando por user_id.
+const BUCKET = "nexora-social-media";
+const MAX_BYTES = 50 * 1024 * 1024;
+const TYPES = { "image/png": ["image", "png"], "image/jpeg": ["image", "jpg"], "image/webp": ["image", "webp"], "video/mp4": ["video", "mp4"] };
+const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const COLS = "id,media_type,source_module,title,file_url,storage_path,mime_type,width,height,created_at";
+
+const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+const fail = (code, status, extra) => json({ ok: false, code, ...(extra || {}) }, status);
+const sbH = (env, extra) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) });
+const sbUrl = (env, path) => `${env.SUPABASE_URL}/rest/v1/${path}`;
+const redact = (t) => String(t || "").replace(/(apikey|Bearer|service_role)["'=:\s]+[A-Za-z0-9._~+\/-]{8,}/gi, "$1=***").replace(/\s+/g, " ").trim().slice(0, 300);
+const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+const dim = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 && n <= 20000 ? n : null; };
+
+function isPublicHttps(v) {
+  try {
+    const u = new URL(String(v || ""));
+    const h = u.hostname.toLowerCase();
+    return u.protocol === "https:" && !u.username && !u.password && !u.port && h.includes(".") && !/^(localhost|.*\.local|.*\.internal)$/.test(h) && !/^[\d.]+$/.test(h) && !h.startsWith("[");
+  } catch (_) { return false; }
+}
+async function authUser(env, request) {
+  const tok = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!tok || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return null;
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${tok}` } }).catch(() => null);
+  if (!r?.ok) return null;
+  const u = await r.json().catch(() => null);
+  return u && UUID_RX.test(String(u.id || "")) ? u : null;
+}
+// Erro real do Supabase (nunca mascarado), sem segredos.
+async function dbError(r, err) {
+  if (!r) return redact("Falha de rede ao falar com o Supabase: " + (err?.message || err || ""));
+  const raw = await r.text().catch(() => ""); let j = null; try { j = JSON.parse(raw); } catch (_) {}
+  return redact(`HTTP ${r.status}` + (j ? ` ${j.code || ""} ${j.message || ""} ${j.details || ""} ${j.hint || ""}` : " " + raw));
+}
+
+async function actList(env, user, url) {
+  const type = url.searchParams.get("type") || "all";
+  if (!["all", "video", "image"].includes(type)) return fail("TIPO_INVALIDO", 400);
+  const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get("limit") || "60", 10) || 60));
+  const offset = Math.max(0, parseInt(url.searchParams.get("offset") || "0", 10) || 0);
+  const q = clean(url.searchParams.get("q"), 80).replace(/[%*,()\\]/g, " ").trim();
+  let qs = `user_id=eq.${user.id}&select=${COLS}&order=created_at.desc&limit=${limit}&offset=${offset}`;
+  if (type !== "all") qs += `&media_type=eq.${type}`;
+  if (q) qs += `&or=(title.ilike.*${encodeURIComponent(q)}*,source_module.ilike.*${encodeURIComponent(q)}*)`;
+  const r = await fetch(sbUrl(env, `user_media_library?${qs}`), { headers: sbH(env, { Prefer: "count=exact" }) }).catch((e) => ({ _err: e }));
+  if (!r || r._err || !r.ok) return fail("LISTAR_FALHOU", 502, { message: "Não foi possível listar a biblioteca. Motivo: " + await dbError(r?._err ? null : r, r?._err) });
+  const items = await r.json().catch(() => []);
+  const total = Number(/\/(\d+)$/.exec(r.headers.get("content-range") || "")?.[1]);
+  return json({ ok: true, items: Array.isArray(items) ? items : [], total: Number.isFinite(total) ? total : (Array.isArray(items) ? items.length : 0), limit, offset });
+}
+
+async function sha256Hex(buf) {
+  const d = await crypto.subtle.digest("SHA-256", buf);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function findByUrl(env, uid, fileUrl) {
+  const r = await fetch(sbUrl(env, `user_media_library?user_id=eq.${uid}&file_url=eq.${encodeURIComponent(fileUrl)}&select=${COLS}&limit=1`), { headers: sbH(env) }).catch(() => null);
+  return r?.ok ? (await r.json().catch(() => []))?.[0] || null : null;
+}
+// Registra a linha evitando duplicata (mesma file_url do mesmo usuário): devolve a existente, sem criar outra.
+async function register(env, uid, row) {
+  const dup = await findByUrl(env, uid, row.file_url);
+  if (dup) return { item: dup, duplicate: true };
+  const r = await fetch(sbUrl(env, "user_media_library"), { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ ...row, user_id: uid }) }).catch((e) => ({ _err: e }));
+  if (r?.ok) { const it = (await r.json().catch(() => []))?.[0]; if (it?.id) return { item: it, duplicate: false }; }
+  const again = await findByUrl(env, uid, row.file_url); // corrida: outra requisição inseriu antes (índice único)
+  if (again) return { item: again, duplicate: true };
+  return { error: await dbError(r?._err ? null : r, r?._err) };
+}
+
+async function actCreate(env, user, request) {
+  const ct = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  let meta, bytes = null, mime = "";
+  if (ct === "application/json") {
+    const t = await request.text().catch(() => "");
+    if (t.length > 16 * 1024) return fail("PAYLOAD_GRANDE", 413);
+    try { meta = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
+    if (!isPublicHttps(meta?.fileUrl)) return fail("URL_PUBLICA_INVALIDA", 400, { message: "Informe uma URL pública https da mídia." });
+    const mt = meta.mediaType === "video" ? "video" : meta.mediaType === "image" ? "image" : "";
+    if (!mt) return fail("TIPO_DE_MIDIA_INVALIDO", 400);
+    const row = { media_type: mt, source_module: clean(meta.sourceModule, 60) || null, title: clean(meta.title, 160) || null, file_url: String(meta.fileUrl).slice(0, 2000), storage_path: null, mime_type: clean(meta.mimeType, 60) || null, width: dim(meta.width), height: dim(meta.height) };
+    const out = await register(env, user.id, row);
+    return out.error ? fail("SALVAR_FALHOU", 502, { message: "Não foi possível salvar na biblioteca. Motivo: " + out.error }) : json({ ok: true, duplicate: out.duplicate, item: out.item });
+  }
+  const spec = TYPES[ct];
+  if (!spec) return fail("TIPO_DE_ARQUIVO_INVALIDO", 415, { message: "Envie PNG, JPG, WebP ou MP4." });
+  if (Number(request.headers.get("content-length") || 0) > MAX_BYTES) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
+  bytes = await request.arrayBuffer(); mime = ct;
+  if (!bytes.byteLength) return fail("ARQUIVO_VAZIO", 400);
+  if (bytes.byteLength > MAX_BYTES) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
+  const hdr = (k) => { try { return decodeURIComponent(request.headers.get(k) || ""); } catch (_) { return ""; } };
+  // Caminho determinístico pelo hash do conteúdo: o mesmo arquivo nunca é gravado/registrado duas vezes.
+  const path = `library/${user.id}/${await sha256Hex(bytes)}.${spec[1]}`;
+  const fileUrl = `${env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
+  const dup = await findByUrl(env, user.id, fileUrl);
+  if (dup) return json({ ok: true, duplicate: true, item: dup });
+  const up = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": mime, "x-upsert": "true" }, body: bytes }).catch((e) => ({ _err: e }));
+  if (!up || up._err || !up.ok) return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível enviar a mídia ao Storage. Motivo: " + await dbError(up?._err ? null : up, up?._err) });
+  const row = { media_type: spec[0], source_module: clean(hdr("x-source-module"), 60) || null, title: clean(hdr("x-title"), 160) || null, file_url: fileUrl, storage_path: path, mime_type: mime, width: dim(hdr("x-width")), height: dim(hdr("x-height")) };
+  const out = await register(env, user.id, row);
+  if (out.error) return fail("SALVAR_FALHOU", 502, { message: "Não foi possível salvar na biblioteca. Motivo: " + out.error });
+  return json({ ok: true, duplicate: out.duplicate, item: out.item });
+}
+
+async function actDelete(env, user, url) {
+  const id = String(url.searchParams.get("id") || "");
+  if (!UUID_RX.test(id)) return fail("ID_INVALIDO", 400);
+  const r = await fetch(sbUrl(env, `user_media_library?id=eq.${id}&user_id=eq.${user.id}&select=id,storage_path`), { headers: sbH(env) }).catch(() => null);
+  const row = r?.ok ? (await r.json().catch(() => []))?.[0] : null;
+  if (!row) return fail("NAO_ENCONTRADO", 404);
+  const d = await fetch(sbUrl(env, `user_media_library?id=eq.${id}&user_id=eq.${user.id}`), { method: "DELETE", headers: sbH(env) }).catch((e) => ({ _err: e }));
+  if (!d || d._err || !d.ok) return fail("EXCLUIR_FALHOU", 502, { message: "Não foi possível excluir. Motivo: " + await dbError(d?._err ? null : d, d?._err) });
+  let storageDeleted = false;
+  // Só apaga o arquivo se pertence ao usuário (prefixo library/<uid>/) e nenhum outro item o referencia.
+  if (row.storage_path && String(row.storage_path).startsWith(`library/${user.id}/`)) {
+    const rest = await fetch(sbUrl(env, `user_media_library?storage_path=eq.${encodeURIComponent(row.storage_path)}&select=id&limit=1`), { headers: sbH(env) }).catch(() => null);
+    const still = rest?.ok ? (await rest.json().catch(() => [])) : [];
+    if (!still.length) {
+      const s = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${row.storage_path}`, { method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` } }).catch(() => null);
+      storageDeleted = !!s?.ok;
+    }
+  }
+  return json({ ok: true, deleted: id, storageDeleted });
+}
+
+export async function onRequestOptions() { return new Response(null, { status: 204 }); }
+async function handle({ request, env }) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return fail("SERVIDOR_NAO_CONFIGURADO", 503);
+  try {
+    const user = await authUser(env, request);
+    if (!user) return fail("NAO_AUTENTICADO", 401);
+    const url = new URL(request.url);
+    if (request.method === "GET") return await actList(env, user, url);
+    if (request.method === "POST") return await actCreate(env, user, request);
+    if (request.method === "DELETE") return await actDelete(env, user, url);
+    return fail("METODO_INVALIDO", 405);
+  } catch (e) { return fail("ERRO_INTERNO", 500, { message: redact(e?.message) }); }
+}
+export const onRequestGet = handle, onRequestPost = handle, onRequestDelete = handle;

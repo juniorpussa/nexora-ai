@@ -317,7 +317,15 @@
       try { panel.scrollIntoView({ block: "start" }); } catch (e) {}
       try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
     }
-    window.__nxSocialPublisher = { open: open, close: close };
+    // API para outros módulos (ex.: Minha Biblioteca): abre a aba com a mídia já pronta (URL pública) e dispara o SEO automático.
+    window.__nxSocialPublisher = { open: open, close: close, useMedia: function (m) {
+      if (!m || !/^https:\/\//.test(m.url || "")) return false;
+      open();
+      if (m.title && $("spProduct")) $("spProduct").value = String(m.title).slice(0, 80);
+      SEO_IDS.forEach(function (id) { var e = $(id); if (e) e.removeAttribute("data-dirty"); });
+      setMedia({ type: m.type === "image" ? "image" : "video", src: m.url, source: m.source || "Minha Biblioteca", pub: m.url, name: m.title || "" });
+      return true;
+    } };
   }
   function open() {
     if (state.opened) return; state.opened = true;
