@@ -82,7 +82,7 @@
     ACESSO_NEGADO: "Você cancelou a autorização na rede.", INSTAGRAM_PROFISSIONAL_NAO_ENCONTRADO: "Nenhuma conta Instagram Profissional vinculada a uma Página foi encontrada.", PAGINA_NAO_ENCONTRADA: "Nenhuma Página do Facebook encontrada nesta conta.",
     TROCA_DE_TOKEN_FALHOU: "A rede recusou a troca do código por token.", SALVAR_CONEXAO_FALHOU: "Autorizado, mas o banco recusou salvar a conexão.", CONTA_NAO_ENCONTRADA: "A autorização voltou sem a conta desta rede.", ERRO_INTERNO: "Erro interno ao concluir a conexão.", CODE_AUSENTE: "A rede não devolveu o código de autorização."
   };
-  var errMsg = function (c) { return ERR[c] || c || "Erro inesperado."; };
+  var errMsg = function (c, detail) { return (detail && /Motivo:/.test(detail)) ? detail : (ERR[c] || c || "Erro inesperado."); };
   function banner(text, kind) {
     var b = $("spBanner"); if (!b) return;
     b.textContent = text || ""; b.className = "sp-msg" + (kind ? " " + kind : ""); b.hidden = !text;
@@ -212,7 +212,7 @@
         msg(lines.join("\n") + (manual ? "\nUse “Baixar mídia” e “Copiar legenda” para publicar manualmente." : ""), d.results.every(function (r) { return r.status !== "failed"; }) ? "ok" : "err");
         refresh();
       })
-      .catch(function (e) { msg(errMsg(e.code || e.message), "err"); })
+      .catch(function (e) { msg(errMsg(e.code || e.message, e.message), "err"); })
       .then(function () { state.busy = false; $("spGo").disabled = false; });
   }
   function renderQueue() {

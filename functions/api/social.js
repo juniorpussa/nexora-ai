@@ -338,7 +338,7 @@ async function actUpload(env, user, request) {
   name = name.replace(/\.[^.]*$/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "media";
   const path = `${user.id}/${Date.now()}-${name}.${ext}`;
   const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${MEDIA_BUCKET}/${path}`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": ct, "x-upsert": "false" }, body: buf }).catch(() => null);
-  if (!r?.ok) return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível enviar a mídia. Confirme que o SQL social_publisher.sql (bucket) foi aplicado." });
+  if (!r?.ok) { const raw = r ? await r.text().catch(() => "") : "falha de rede"; return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível enviar a mídia. Confirme que o SQL social_publisher.sql (bucket) foi aplicado. Motivo: " + redact(`HTTP ${r?.status || 0} ${raw}`).slice(0, 300) }); }
   const url = `${env.SUPABASE_URL}/storage/v1/object/public/${MEDIA_BUCKET}/${path}`;
   if (!isPublicHttps(url)) return fail("URL_PUBLICA_INVALIDA", 502);
   return json({ ok: true, url, path, bytes: buf.byteLength });
@@ -366,9 +366,19 @@ async function actPublish(env, user, body) {
   const results = [];
   for (const platform of platforms) {
     const row = { user_id: user.id, platform, media_type: mediaType, media_url: mediaUrl, caption, hashtags, scheduled_for: immediate ? new Date().toISOString() : new Date(when).toISOString(), status: "pending", claimed_at: immediate ? new Date().toISOString() : null };
-    const ins = await fetch(sbUrl(env, "scheduled_posts"), { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify(row) }).catch(() => null);
-    const saved = ins?.ok ? (await ins.json().catch(() => []))?.[0] : null;
-    if (!saved?.id) { results.push({ platform, status: "failed", message: "Não foi possível salvar o post." }); continue; }
+    const ins = await fetch(sbUrl(env, "scheduled_posts"), { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify(row) }).catch((e) => ({ ok: false, status: 0, _err: e }));
+    const insBody = ins?.ok ? await ins.json().catch(() => []) : null;
+    const saved = Array.isArray(insBody) ? insBody[0] : null;
+    if (!saved?.id) {
+      // Nunca mascarar: expõe o motivo real devolvido pelo Supabase (código PostgREST/Postgres, mensagem, hint), sem segredos.
+      let detail = "";
+      if (ins?._err) detail = "Falha de rede ao falar com o Supabase: " + (ins._err.message || ins._err);
+      else if (ins && !ins.ok) { const raw = await ins.text().catch(() => ""); let j = null; try { j = JSON.parse(raw); } catch (_) {} detail = `HTTP ${ins.status}` + (j ? ` ${j.code || ""} ${j.message || ""} ${j.details || ""} ${j.hint || ""}` : " " + raw); }
+      else detail = "O Supabase respondeu OK, mas sem a linha criada.";
+      detail = redact(detail).slice(0, 400);
+      console.error("[social] insert scheduled_posts falhou:", detail);
+      results.push({ platform, status: "failed", message: "Não foi possível salvar o post. Motivo: " + detail }); continue;
+    }
     if (!immediate) { results.push({ platform, status: "pending", postId: saved.id, scheduledFor: row.scheduled_for }); continue; }
     const res = await dispatchPost(env, saved);
     await finishPost(env, saved.id, user.id, res);

@@ -61,6 +61,10 @@ drop policy if exists scheduled_posts_owner_delete on public.scheduled_posts;
 create policy scheduled_posts_owner_delete on public.scheduled_posts
   for delete to authenticated using (auth.uid() = user_id);
 
+-- Servidor (service role) precisa de acesso total; garante mesmo se os privilégios padrão do projeto foram alterados.
+grant all on table public.social_connections to service_role;
+grant all on table public.scheduled_posts    to service_role;
+
 -- Bucket público para mídia local enviada pelo módulo (Instagram/TikTok/Facebook precisam baixar por https).
 -- Escrita somente via service role (servidor); leitura pública.
 insert into storage.buckets (id, name, public) values ('nexora-social-media', 'nexora-social-media', true) on conflict do nothing;
