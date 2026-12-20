@@ -25,7 +25,7 @@ const redact = (t) => String(t || "").replace(/(access_token|refresh_token|clien
 const group = (p) => (p === "instagram" || p === "facebook" ? "meta" : p);
 const configured = (env, p) => KEYS[p].every((k) => String(env[k] || "").trim());
 const baseUrl = (env) => String(env.SOCIAL_BASE_URL || BASE_DEFAULT).replace(/\/+$/, "");
-const redirectUri = (env, p) => `${baseUrl(env)}/api/social?action=oauth-callback&platform=${p}`;
+const redirectUri = (env, p) => `${baseUrl(env)}/api/social?action=oauth-callback&platform=${group(p)}`;
 const sbH = (env, extra) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) });
 const sbUrl = (env, path) => `${env.SUPABASE_URL}/rest/v1/${path}`;
 
