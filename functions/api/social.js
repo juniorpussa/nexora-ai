@@ -218,7 +218,7 @@ async function gfetch(url, init) {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(25000) }).catch(() => null);
   const d = await r?.json().catch(() => null);
   const bad = d?.error && String(d.error.code || "").toLowerCase() !== "ok"; // TikTok responde sucesso com error.code === "ok"
-  if (!r?.ok || bad) throw fe("REDE_RECUSOU", "A rede recusou a publicação" + (d?.error?.message ? ": " + String(d.error.message).slice(0, 160) : r ? " (HTTP " + r.status + ")" : "."));
+  if (!r?.ok || bad) throw fe("REDE_RECUSOU", "A rede recusou a publicação" + (d?.error?.message || d?.error?.code ? ": " + [d.error.code && "[" + d.error.code + "]", d.error.message && String(d.error.message).slice(0, 200)].filter(Boolean).join(" ") : r ? " (HTTP " + r.status + ")" : "."));
   return d;
 }
 async function pubYoutube(env, conn, post) {
@@ -290,9 +290,17 @@ async function pubTiktok(env, conn, post) {
   const { bytes } = await downloadMedia(post);
   const size = bytes.byteLength;
   if (size > 64 * 1024 * 1024) throw fe("MIDIA_GRANDE", "Vídeo acima de 64 MB para envio em 1 bloco no TikTok.");
-  // Apps TikTok não auditados só podem postar em modo privado (SELF_ONLY); defina TIKTOK_PRIVACY_LEVEL após a auditoria.
+  // 1) creator_info: privacidade e interações permitidas para esta conta.
+  const ci = (await gfetch("https://open.tiktokapis.com/v2/post/publish/creator_info/query/", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8" }, body: "{}" }))?.data || {};
+  const opts = Array.isArray(ci.privacy_level_options) ? ci.privacy_level_options.map(String) : [];
+  const wanted = String(env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY");
+  // Apps TikTok não auditados só postam em modo privado; usa o desejado se permitido, senão SELF_ONLY, senão a 1ª opção válida.
+  const privacy = opts.includes(wanted) ? wanted : opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0];
+  if (!privacy) throw fe("REDE_RECUSOU", "O TikTok não informou privacy_level_options para esta conta (creator_info).");
+  const title = fullText(post).slice(0, 150);
+  const postInfo = { title, privacy_level: privacy, disable_duet: ci.duet_disabled === true, disable_comment: ci.comment_disabled === true, disable_stitch: ci.stitch_disabled === true };
   const d = await gfetch("https://open.tiktokapis.com/v2/post/publish/video/init/", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8" },
-    body: JSON.stringify({ post_info: { title: fullText(post).slice(0, 2200), privacy_level: String(env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY") }, source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 } }) });
+    body: JSON.stringify({ post_info: postInfo, source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 } }) });
   const uploadUrl = d?.data?.upload_url, publishId = String(d?.data?.publish_id || "");
   if (!uploadUrl) throw fe("REDE_RECUSOU", "O TikTok não devolveu a upload_url.");
   const up = await fetch(uploadUrl, { method: "PUT", signal: AbortSignal.timeout(120000), headers: { "Content-Type": "video/mp4", "Content-Range": `bytes 0-${size - 1}/${size}`, "Content-Length": String(size) }, body: bytes }).catch(() => null);

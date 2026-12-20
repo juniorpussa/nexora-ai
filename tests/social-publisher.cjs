@@ -37,6 +37,8 @@ test.before(() => { global.fetch = async (url, o = {}) => {
   hits.push(u.hostname + u.pathname);
   if (u.hostname === "cdn.example.com") return new Response(new Uint8Array([1, 2, 3, 4, 5]), { status: 200, headers: { "Content-Type": "video/mp4" } });
   if (u.hostname === "graph-video.facebook.com" && u.pathname.endsWith("/PAGE1/videos")) { globalThis.__fbForm = o.body; return json({ id: "FBVID1" }); }
+  if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/creator_info/query/") { globalThis.__ttCI = true; return json({ data: globalThis.__ttCreator || { privacy_level_options: ["PUBLIC_TO_EVERYONE", "SELF_ONLY"], comment_disabled: false, duet_disabled: false, stitch_disabled: true }, error: { code: "ok" } }); }
+  if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/video/init/" && globalThis.__ttFail) return json({ error: { code: "spam_risk", message: "Please review our integration guidelines" } }, 400);
   if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/video/init/") { globalThis.__ttInit = JSON.parse(o.body); return json({ data: { publish_id: "TTPUB1", upload_url: "https://upload.tiktok.example/u/1" }, error: { code: "ok" } }); }
   if (u.hostname === "upload.tiktok.example") { globalThis.__ttPut = { method: m, headers: o.headers, size: o.body.byteLength }; return new Response(null, { status: 201 }); }
   if (u.hostname === "oauth2.googleapis.com" && u.pathname === "/token") return json({ access_token: "yt-access", refresh_token: "yt-refresh", expires_in: 3600 });
@@ -232,6 +234,14 @@ test("Facebook envia o vídeo por upload direto (source) e TikTok usa FILE_UPLOA
   const r = await call(body);
   assert.deepEqual(r.data.results.map((x) => x.status + ":" + x.externalPostId), ["published:FBVID1", "published:TTPUB1"], JSON.stringify(r.data.results));
   assert(globalThis.__fbForm instanceof FormData && globalThis.__fbForm.get("source").size === 5 && !globalThis.__fbForm.has("file_url"));
+  assert(globalThis.__ttCI, "consultou creator_info antes do init");
+  assert.deepEqual(globalThis.__ttInit.post_info, { title: "Oi", privacy_level: "SELF_ONLY", disable_duet: false, disable_comment: false, disable_stitch: true });
+  globalThis.__ttCreator = { privacy_level_options: ["FOLLOWER_OF_CREATOR", "MUTUAL_FOLLOW_FRIENDS"] };
+  await call(body); assert.equal(globalThis.__ttInit.post_info.privacy_level, "FOLLOWER_OF_CREATOR");
+  globalThis.__ttCreator = null; globalThis.__ttFail = true;
+  const bad = (await call({ ...body, platforms: ["tiktok"] })).data.results[0];
+  assert.equal(bad.status, "failed"); assert.match(bad.message, /\[spam_risk\].*integration guidelines/);
+  globalThis.__ttFail = false;
   assert.deepEqual(globalThis.__ttInit.source_info, { source: "FILE_UPLOAD", video_size: 5, chunk_size: 5, total_chunk_count: 1 });
   assert.equal(globalThis.__ttPut.method, "PUT"); assert.equal(globalThis.__ttPut.size, 5);
   assert.equal(globalThis.__ttPut.headers["Content-Type"], "video/mp4"); assert.equal(globalThis.__ttPut.headers["Content-Range"], "bytes 0-4/5");
