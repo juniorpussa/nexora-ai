@@ -34,52 +34,69 @@
   }
 
   // ---------- captura automática (passiva e à prova de falhas) ----------
-  function dims(src, isVideo) {
+  // Seletores REAIS dos resultados (index.html): PNG sem fundo (img.preview-png), imagens 9:16 (img.preview-916),
+  // Hero Frontal / 2º ângulo (#nxAngle1Thumb / #nxAngle2Thumb), produto transparente (#thumbPreview.checker-bg) e vídeo final (#outPlayer).
+  function dims(src) {
     return new Promise(function (resolve) {
-      try {
-        if (isVideo) { resolve({}); return; }
-        var im = new Image();
-        im.onload = function () { resolve({ w: im.naturalWidth, h: im.naturalHeight }); };
-        im.onerror = function () { resolve({}); };
-        im.src = src;
-      } catch (e) { resolve({}); }
+      try { var im = new Image(); im.onload = function () { resolve({ w: im.naturalWidth, h: im.naturalHeight }); }; im.onerror = function () { resolve({}); }; im.src = src; } catch (e) { resolve({}); }
     });
   }
-  function saveBlob(blob, meta) {
-    var type = (blob.type || "").split(";")[0] || (meta.video ? "video/mp4" : "image/png");
-    if (!/^(image\/(png|jpeg|webp)|video\/mp4)$/.test(type)) return Promise.resolve(false);
-    if (!blob.size || blob.size > MAX) return Promise.resolve(false);
+  function productName() { return (($("inlineProductName") || {}).value || "").trim(); }
+  function candidates() {
+    var out = [], nm = productName();
+    function img(el, source, title) {
+      var s = el && el.getAttribute && el.getAttribute("src") || "";
+      if (/^(data:image\/(png|jpeg|webp)|blob:|https:)/.test(s)) out.push({ kind: "image", src: s, source: source, title: title, w: el.naturalWidth, h: el.naturalHeight });
+    }
+    document.querySelectorAll("img.preview-png").forEach(function (e) { img(e, "Remover Fundo", nm ? nm + " (sem fundo)" : "PNG sem fundo"); });
+    document.querySelectorAll("img.preview-916").forEach(function (e) { img(e, "Superprodução", nm ? nm + " (imagem 9:16)" : "Imagem 9:16"); });
+    var a1 = $("nxAngle1Thumb"); if (a1 && a1.style.display !== "none") img(a1, "Superprodução", nm ? nm + " (Hero Frontal)" : "Hero Frontal");
+    var a2 = $("nxAngle2Thumb"); if (a2 && a2.style.display !== "none") img(a2, "Superprodução", nm ? nm + " (2º ângulo)" : "2º ângulo");
+    var tp = $("thumbPreview"); if (tp && tp.classList.contains("checker-bg") && tp.style.display !== "none") img(tp, "Remover Fundo", nm ? nm + " (sem fundo)" : "PNG sem fundo");
+    var hero = window.__nxHeroPngDataUrl; if (typeof hero === "string" && /^data:image\//.test(hero)) out.push({ kind: "image", src: hero, source: "Superprodução", title: nm ? nm + " (Hero Frontal)" : "Hero Frontal" });
+    var v = $("outPlayer"), vs = v && v.getAttribute("src") || "";
+    if (/^(blob:|https:)/.test(vs)) out.push({ kind: "video", src: vs, source: "Superprodução", title: nm || "Vídeo Superprodução", w: v.videoWidth, h: v.videoHeight });
+    return out;
+  }
+  function problem(text) {
+    state.errors = (state.errors || []).concat([text]).slice(-3);
+    try { console.warn("[Minha Biblioteca] " + text); } catch (e) {}
+    banner();
+  }
+  function banner() {
+    var b = $("mlBanner"); if (!b) return;
+    var e = state.errors || [];
+    b.hidden = !e.length; b.textContent = e.length ? "⚠️ Falha ao salvar automaticamente na biblioteca: " + e[e.length - 1] : "";
+    if (e.length) b.appendChild(h("button", { type: "button", text: "✕ Dispensar", style: "margin-left:10px", onclick: function () { state.errors = []; banner(); } }));
+    if (tab) tab.classList.toggle("ml-warn", !!e.length);
+  }
+  function upload(blob, meta) {
+    var type = (blob.type || "").split(";")[0] || (meta.kind === "video" ? "video/mp4" : "image/png");
+    if (!/^(image\/(png|jpeg|webp)|video\/mp4)$/.test(type)) return Promise.reject(new Error("formato não suportado (" + type + ")"));
+    if (!blob.size) return Promise.reject(new Error("arquivo vazio"));
+    if (blob.size > MAX) return Promise.reject(new Error("arquivo acima de 50 MB"));
     var headers = { "Content-Type": type, "x-source-module": encodeURIComponent(meta.source || ""), "x-title": encodeURIComponent(meta.title || "") };
-    if (meta.w) headers["x-width"] = String(meta.w); if (meta.h) headers["x-height"] = String(meta.h);
-    return call("POST", "", { headers: headers, body: blob }).then(function () { return true; });
+    if (meta.w) headers["x-width"] = String(meta.w);
+    if (meta.h) headers["x-height"] = String(meta.h);
+    return call("POST", "", { headers: headers, body: blob });
   }
-  // Fila sequencial: uma captura por vez, sem competir com a geração; erros são engolidos.
-  function enqueue(key, job) {
-    if (seen[key]) return; seen[key] = 1;
-    queue = queue.then(job).then(function (ok) { if (ok && state.opened) load(); }).catch(function () { delete seen[key]; });
-  }
-  function captureImage(src, source, title) {
-    var key = "i:" + source + ":" + src.length + ":" + src.slice(-60);
-    enqueue(key, function () {
-      return fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
-        return dims(src, false).then(function (d) { return saveBlob(b, { source: source, title: title, w: d.w, h: d.h }); });
-      });
+  // Salva um candidato: envia o arquivo; se o navegador não consegue lê-lo (CORS) e ele já está em URL pública https, registra pela URL.
+  function saveCandidate(c) {
+    return fetch(c.src).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); }).then(function (b) {
+      return (c.kind === "image" && !c.w ? dims(c.src) : Promise.resolve({ w: c.w, h: c.h })).then(function (d) { return upload(b, { kind: c.kind, source: c.source, title: c.title, w: c.w || d.w, h: c.h || d.h }); });
+    }, function (readErr) {
+      if (!/^https:/.test(c.src)) throw readErr;
+      return call("POST", "", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileUrl: c.src, mediaType: c.kind, sourceModule: c.source, title: c.title, mimeType: c.kind === "video" ? "video/mp4" : "image/png" }) });
     });
   }
-  function captureVideo(v) {
-    var src = v.getAttribute("src") || "";
-    if (!/^(blob:|https:)/.test(src)) return;
-    var title = (($("inlineProductName") || {}).value || "").trim() || "Vídeo Superprodução";
-    var key = "v:" + src;
-    enqueue(key, function () {
-      return fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
-        return saveBlob(b, { source: "Superprodução", title: title, video: true, w: v.videoWidth, h: v.videoHeight });
-      }).catch(function (e) {
-        // blob inacessível por CORS e já hospedado em URL pública: registra pela URL (fallback sem upload)
-        if (!/^https:/.test(src)) throw e;
-        return call("POST", "", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileUrl: src, mediaType: "video", sourceModule: "Superprodução", title: title, mimeType: "video/mp4" }) }).then(function () { return true; });
-      });
-    });
+  function keyOf(c) { return c.kind + ":" + c.source + ":" + c.src.length + ":" + c.src.slice(-60); }
+  // Fila sequencial automática: uma captura por vez; falha nunca bloqueia a geração e SEMPRE aparece no banner da Biblioteca.
+  function enqueue(c) {
+    var k = keyOf(c), st = seen[k];
+    if (st && (st.ok || Date.now() - st.t < 60000)) return;
+    seen[k] = { t: Date.now(), ok: false };
+    queue = queue.then(function () { return saveCandidate(c); }).then(function () { seen[k] = { t: Date.now(), ok: true }; if (state.opened) load(); })
+      .catch(function (e) { seen[k] = { t: Date.now(), ok: false }; problem((c.title || c.kind) + ": " + (e && e.message || e)); });
   }
   function lastPoster() {
     return new Promise(function (resolve) {
@@ -98,30 +115,61 @@
       } catch (e) { resolve(null); }
     });
   }
+  function creativeCandidate() {
+    return lastPoster().then(function (r) { return r && typeof r.data === "string" && /^(data:image\/|blob:|https:)/.test(r.data) ? { kind: "image", src: r.data, source: "Creative Studio", title: "Criativo Creative Studio", ts: r.ts } : null; }).catch(function () { return null; });
+  }
   function scanCreative() {
     if (!token() || document.hidden) return;
-    lastPoster().then(function (r) {
-      if (!r || !r.ts || typeof r.data !== "string") return;
+    creativeCandidate().then(function (c) {
+      if (!c || !c.ts) return;
       var prev = 0; try { prev = Number(localStorage.getItem("nxMlCiTs") || 0); } catch (e) {}
-      if (r.ts <= prev) return;
-      try { localStorage.setItem("nxMlCiTs", String(r.ts)); } catch (e) {}
-      captureImage(r.data, "Creative Studio", "Criativo Creative Studio");
-    }).catch(function () {});
+      if (c.ts <= prev) return;
+      try { localStorage.setItem("nxMlCiTs", String(c.ts)); } catch (e) {}
+      enqueue(c);
+    });
   }
   function scan() {
     scanTimer = null;
-    try {
-      if (!token()) return;
-      var nm = (($("inlineProductName") || {}).value || "").trim();
-      document.querySelectorAll("img.preview-png").forEach(function (im) {
-        var s = im.getAttribute("src") || ""; if (/^(data:image\/png|blob:)/.test(s)) captureImage(s, "Remover Fundo", nm ? nm + " (sem fundo)" : "PNG sem fundo");
-      });
-      var v = $("outPlayer"); if (v && v.getAttribute("src")) captureVideo(v);
-    } catch (e) {}
+    try { if (!token()) return; candidates().forEach(enqueue); } catch (e) { problem("leitura da tela: " + (e && e.message || e)); }
   }
-  function schedule() { if (!scanTimer) scanTimer = setTimeout(scan, 2000); }
+  function schedule(delay) { if (!scanTimer) scanTimer = setTimeout(scan, delay || 2000); }
+  // Botão manual: força a captura do que está na tela AGORA (ignora o histórico de capturas) e informa o resultado.
+  function saveCurrent() {
+    var btn = $("mlSaveNow"); if (btn) btn.disabled = true;
+    toast("Procurando mídias na tela…");
+    var list = candidates();
+    return creativeCandidate().then(function (c) { if (c) list.push(c); }).then(function () {
+      var uniq = {}; list = list.filter(function (c) { var k = keyOf(c); if (uniq[k]) return false; uniq[k] = 1; return true; });
+      if (!list.length) { toast("Nenhuma imagem ou vídeo gerado foi encontrado na tela agora. Gere/abra a mídia e tente de novo.", "err"); return null; }
+      var ok = 0, dup = 0, errs = [];
+      return list.reduce(function (p, c) {
+        return p.then(function () { return saveCandidate(c); }).then(function (d) { if (d && d.duplicate) dup++; else ok++; seen[keyOf(c)] = { t: Date.now(), ok: true }; })
+          .catch(function (e) { errs.push((c.title || c.kind) + ": " + (e && e.message || e)); });
+      }, Promise.resolve()).then(function () {
+        if (errs.length) problem(errs[0]);
+        var resumo = ok + " salva(s), " + dup + " já estava(m) na biblioteca" + (errs.length ? ", " + errs.length + " com erro (veja o aviso acima)" : "") + ".";
+        return load().then(function () { toast(resumo, errs.length ? "err" : "ok"); }); // load() limpa a mensagem; o resumo é exibido depois
+      });
+    }).catch(function (e) { problem(e && e.message || e); toast("Não foi possível salvar: " + (e && e.message || e), "err"); })
+      .then(function () { if (btn) btn.disabled = false; });
+  }
   function startCapture() {
-    try { new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] }); } catch (e) {}
+    try { new MutationObserver(function () { schedule(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "style", "class"] }); } catch (e) {}
+    // Interceptação LEVE do fetch: só observa (ramo lateral) o término das chamadas de geração e agenda uma varredura. A promessa original é devolvida intacta.
+    try {
+      var orig = window.fetch;
+      if (typeof orig === "function" && !orig.__nxMl) {
+        var wrapped = function (input) {
+          var p = orig.apply(this, arguments);
+          try {
+            var u = typeof input === "string" ? input : (input && input.url) || "";
+            if (/\/api\/(generate|hidden-video|hidden-narration)/.test(u)) p.then(function () { schedule(1500); }, function () {});
+          } catch (e) {}
+          return p;
+        };
+        wrapped.__nxMl = true; window.fetch = wrapped;
+      }
+    } catch (e) {}
     setInterval(scanCreative, 12000); setTimeout(scanCreative, 4000); schedule();
   }
 
@@ -197,6 +245,7 @@
   var CSS = [
     ".nx-ml-tab{background:linear-gradient(155deg,rgba(167,139,250,.20),rgba(11,24,20,.96));border:1.5px solid #a78bfa;border-radius:var(--radius-md,12px);padding:12px 14px;cursor:pointer;text-align:left;color:#ede9fe;display:flex;flex-direction:column;gap:3px;min-height:66px;font:inherit}",
     ".nx-ml-tab strong{font-size:13.5px;font-weight:800;color:#fff}.nx-ml-tab small{font-size:11px;color:#c4b5fd;line-height:1.3}",
+    ".nx-ml-tab.ml-warn{border-color:#f59e0b}",
     ".nx-ml-tab.active{box-shadow:0 0 0 1px rgba(167,139,250,.5),0 8px 24px rgba(167,139,250,.25)}",
     "@media(min-width:1081px){.mode-switch.nx-ml-eight{grid-template-columns:repeat(8,1fr)}}",
     "@media(max-width:750px){.nx-ml-tab{min-width:148px;flex:0 0 auto;scroll-snap-align:start;padding:10px 12px;min-height:58px}}",
@@ -233,10 +282,10 @@
     panel.hidden = true;
     panel.innerHTML =
       '<div class="ml-bar"><div><h3>🗂️ Minha Biblioteca</h3><p class="ml-hint">Tudo o que você gera é salvo aqui automaticamente. Reutilize vídeos e PNGs prontos para economizar créditos.</p></div><button type="button" id="mlBack">← Voltar</button></div>' +
-      '<div class="ml-row"><button type="button" id="mlF_all" class="on">Todos</button><button type="button" id="mlF_video">🎬 Vídeos</button><button type="button" id="mlF_image">🖼️ Imagens PNG</button><input type="text" id="mlSearch" placeholder="🔎 Buscar por nome ou origem…"><button type="button" id="mlRefresh">↻ Atualizar</button><span class="ml-count" id="mlCount"></span></div>' +
-      '<div class="ml-msg" id="mlMsg" hidden></div><div class="ml-grid" id="mlGrid"></div>';
+      '<div class="ml-row"><button type="button" id="mlF_all" class="on">Todos</button><button type="button" id="mlF_video">🎬 Vídeos</button><button type="button" id="mlF_image">🖼️ Imagens PNG</button><input type="text" id="mlSearch" placeholder="🔎 Buscar por nome ou origem…"><button type="button" id="mlRefresh">↻ Atualizar</button><button type="button" id="mlSaveNow" title="Força o salvamento da imagem/vídeo que já está carregado na tela">+ Salvar mídia atual</button><span class="ml-count" id="mlCount"></span></div>' +
+      '<div class="ml-msg err" id="mlBanner" hidden style="font-weight:700"></div><div class="ml-msg" id="mlMsg" hidden></div><div class="ml-grid" id="mlGrid"></div>';
     nav.insertAdjacentElement("afterend", panel);
-    $("mlBack").onclick = close; tab.onclick = open; $("mlRefresh").onclick = load;
+    $("mlBack").onclick = close; tab.onclick = open; $("mlRefresh").onclick = load; $("mlSaveNow").onclick = saveCurrent; banner();
     ["all", "video", "image"].forEach(function (k) { $("mlF_" + k).onclick = function () { setType(k); }; });
     $("mlSearch").addEventListener("input", function () { state.q = this.value.trim(); render(); });
     // Qualquer outra aba apenas fecha este painel; o handler original dela continua intacto.
@@ -253,5 +302,6 @@
     if (!state.opened) return; state.opened = false;
     document.body.classList.remove("nx-ml-open"); panel.hidden = true; tab.classList.remove("active");
   }
+  window.__nxMlInternals = { candidates: candidates, saveCandidate: saveCandidate, enqueue: enqueue, saveCurrent: saveCurrent, state: state, whenIdle: function () { return queue; } }; // usado nos testes locais
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
 })();

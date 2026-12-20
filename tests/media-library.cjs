@@ -133,3 +133,73 @@ test("front-end e migration: aba na barra, filtros, busca, 3 ações, captura pa
   assert(!/\/api\/(generate|checkout|hidden-)/.test(fe), "nenhuma chamada a motores/pagamentos");
   for (const t of ["create table if not exists public.user_media_library", "media_type text not null check (media_type in ('video', 'image'))".replace(/ text /, "  text ").replace(/\s+/g, " "), "user_media_library_user_created", "(user_id, created_at desc)", "enable row level security", "grant all on table public.user_media_library to service_role, authenticated"]) assert(sql.replace(/\s+/g, " ").includes(t), t);
 });
+
+// ---- front-end (executado em VM com DOM/fetch simulados; sem rede, sem IA paga) ----
+function loadFront(domById, domAll, apiHandler) {
+  const vm = require("node:vm"), calls = [];
+  const win = { __nxHeroPngDataUrl: undefined };
+  const store = { "sb-x-auth-token": JSON.stringify({ access_token: "t1" }) };
+  const ctx = {
+    window: win, console: { warn() {}, log() {} }, Blob, URL, Image: function () {}, setTimeout, clearTimeout, setInterval: () => 0, encodeURIComponent, decodeURIComponent, Promise, Date, JSON,
+    localStorage: Object.defineProperties({ ...store }, { getItem: { value: (k) => store[k] ?? null }, setItem: { value: (k, v) => { store[k] = String(v); } }, removeItem: { value: () => {} } }),
+    MutationObserver: function () { this.observe = () => {}; },
+    indexedDB: { open() { const r = {}; setTimeout(() => r.onerror && r.onerror(), 0); return r; } },
+    document: { readyState: "loading", hidden: false, addEventListener() {}, getElementById: (id) => domById[id] || null, querySelectorAll: (sel) => domAll[sel] || [], createElement() { return {}; }, body: {} },
+    fetch: async (url, o = {}) => {
+      if (String(url).startsWith("/api/media-library")) { calls.push({ url, method: o.method, headers: o.headers, body: o.body }); return apiHandler(url, o); }
+      if (/^data:/.test(url)) { const b = Buffer.from(url.split(",")[1], "base64"); return new Response(new Blob([b], { type: url.slice(5, url.indexOf(";")) })); }
+      return new Response(new Blob([Buffer.alloc(5)], { type: "video/mp4" }));
+    }
+  };
+  ctx.window.fetch = ctx.fetch; ctx.window.document = ctx.document; ctx.window.localStorage = ctx.localStorage; ctx.window.indexedDB = ctx.indexedDB; ctx.window.MutationObserver = ctx.MutationObserver;
+  Object.keys(ctx).forEach((k) => { if (!(k in win)) win[k] = ctx[k]; });
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(__dirname + "/../media-library.js", "utf8"), ctx);
+  return { api: ctx.window.__nxMlInternals, calls, win };
+}
+const el = (src, extra = {}) => ({ getAttribute: (k) => (k === "src" ? src : null), style: { display: "block" }, classList: { contains: (c) => (extra.cls || []).includes(c) }, naturalWidth: 720, naturalHeight: 1280, ...extra });
+const PNG_B64 = "data:image/png;base64," + Buffer.from([137, 80, 78, 71, 1, 2, 3]).toString("base64");
+
+test("captura: reconhece os seletores reais (PNG sem fundo, Hero Frontal, 9:16, produto transparente, vídeo final) e envia ao /api/media-library", async () => {
+  const dom = { nxAngle1Thumb: el(PNG_B64), nxAngle2Thumb: el(PNG_B64 + "AA", { style: { display: "none" } }), thumbPreview: el(PNG_B64 + "BB", { cls: ["checker-bg"] }), outPlayer: Object.assign(el("blob:https://x/abc"), { videoWidth: 1080, videoHeight: 1920 }), inlineProductName: { value: "Tênis" } };
+  const all = { "img.preview-png": [el(PNG_B64 + "CC")], "img.preview-916": [el("https://cdn.example.com/i.jpg")] };
+  const { api } = loadFront(dom, all, async () => json({ ok: true, item: {} }));
+  const c = api.candidates();
+  assert.deepEqual(Array.from(c.map((x) => x.source + "|" + x.title + "|" + x.kind)), [
+    "Remover Fundo|Tênis (sem fundo)|image", "Superprodução|Tênis (imagem 9:16)|image", "Superprodução|Tênis (Hero Frontal)|image", "Remover Fundo|Tênis (sem fundo)|image", "Superprodução|Tênis|video"]);
+  assert(!c.some((x) => x.title.includes("2º ângulo")), "elemento oculto é ignorado");
+});
+
+test("captura: envia o PNG com cabeçalhos corretos; erro do servidor (RLS/Storage/tabela) aparece no estado/banner, nunca silencioso", async () => {
+  const dom = { thumbPreview: el(PNG_B64, { cls: ["checker-bg"] }), inlineProductName: { value: "Mochila" } };
+  const ok = loadFront(dom, {}, async () => json({ ok: true, duplicate: false, item: {} }));
+  ok.api.enqueue(ok.api.candidates()[0]); await ok.api.whenIdle();
+  assert.equal(ok.calls.length, 1); assert.equal(ok.calls[0].method, "POST"); assert.equal(ok.calls[0].headers["Content-Type"], "image/png");
+  assert.equal(decodeURIComponent(ok.calls[0].headers["x-source-module"]), "Remover Fundo"); assert.equal(decodeURIComponent(ok.calls[0].headers["x-title"]), "Mochila (sem fundo)");
+  assert.equal(ok.calls[0].headers["Authorization"], "Bearer t1");
+  assert.equal((ok.api.state.errors || []).length, 0);
+  // servidor devolve erro real do Supabase
+  const bad = loadFront(dom, {}, async () => json({ ok: false, code: "SALVAR_FALHOU", message: "Não foi possível salvar na biblioteca. Motivo: HTTP 404 42P01 relation \"public.user_media_library\" does not exist" }, 502));
+  bad.api.enqueue(bad.api.candidates()[0]); await bad.api.whenIdle();
+  assert.equal(bad.api.state.errors.length, 1); assert.match(bad.api.state.errors[0], /Mochila \(sem fundo\).*42P01.*does not exist/);
+  // mesma mídia com falha não é reenviada em loop (backoff de 60s)
+  bad.api.enqueue(bad.api.candidates()[0]); await bad.api.whenIdle(); assert.equal(bad.calls.length, 1);
+});
+
+test("botão '+ Salvar mídia atual': força a captura do que está na tela, informa resultado e avisa quando não há nada", async () => {
+  const toasts = [];
+  const mkEl = (id) => ({ id, disabled: false, textContent: "", className: "", hidden: false, appendChild() {} });
+  const dom = { thumbPreview: el(PNG_B64, { cls: ["checker-bg"] }), mlSaveNow: mkEl("mlSaveNow"), mlMsg: mkEl("mlMsg"), mlGrid: mkEl("mlGrid"), mlCount: mkEl("mlCount") };
+  const f = loadFront(dom, {}, async (url) => (String(url).includes("limit=") ? json({ ok: true, items: [], total: 0 }) : json({ ok: true, duplicate: false, item: {} })));
+  await f.api.saveCurrent(); await new Promise((r) => setTimeout(r, 20));
+  assert.equal(f.calls.filter((c) => c.method === "POST").length, 1); assert.match(dom.mlMsg.textContent, /1 salva\(s\), 0 já/); assert.equal(dom.mlSaveNow.disabled, false);
+  const empty = loadFront({ mlSaveNow: mkEl("mlSaveNow"), mlMsg: mkEl("mlMsg") }, {}, async () => json({ ok: true }));
+  await empty.api.saveCurrent(); await new Promise((r) => setTimeout(r, 20));
+  assert.match(empty.win.document.getElementById("mlMsg").textContent, /Nenhuma imagem ou vídeo gerado/);
+});
+
+test("front-end: observa fetch de geração sem alterar a promessa, tem botão manual e banner de erro", () => {
+  const fe = fs.readFileSync(__dirname + "/../media-library.js", "utf8");
+  for (const t of ["img.preview-png", "img.preview-916", "nxAngle1Thumb", "nxAngle2Thumb", "thumbPreview", "outPlayer", "__nxHeroPngDataUrl", "+ Salvar mídia atual", "mlBanner", "Falha ao salvar automaticamente", "window.fetch = wrapped", "/api\\/(generate|hidden-video"]) assert(fe.includes(t), t);
+  assert(fe.includes("return p;"), "devolve a promessa original intacta");
+});
