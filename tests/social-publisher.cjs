@@ -39,6 +39,12 @@ test.before(() => { global.fetch = async (url, o = {}) => {
   if (u.hostname === "oauth2.googleapis.com") return json({});
   if (u.hostname === "www.googleapis.com" && u.pathname === "/youtube/v3/channels") return json({ items: [{ id: "UC1", snippet: { title: "Canal Teste" } }] });
   if (u.hostname === "graph.facebook.com") {
+    if (globalThis.__biz) { // Facebook Login for Business: fb_exchange_token recusado, me/accounts vazio, Páginas só via debug_token
+      if (u.pathname.endsWith("/oauth/access_token") && u.searchParams.get("grant_type") === "fb_exchange_token") return json({ error: { code: 100, message: "recusado" } }, 400);
+      if (u.pathname.endsWith("/me/accounts")) return json({ data: [] });
+      if (u.pathname.endsWith("/debug_token")) { hits.push("debug:" + u.searchParams.get("access_token")); return json({ data: { granular_scopes: [{ scope: "pages_show_list", target_ids: ["PAGE1"] }] } }); }
+      if (u.pathname.endsWith("/PAGE1")) return json({ id: "PAGE1", name: "Minha Página", access_token: "page-token", instagram_business_account: { id: "IG1", username: "meuinsta" } });
+    }
     if (u.pathname.endsWith("/oauth/access_token")) return json({ access_token: "meta-user-token" });
     if (u.pathname.endsWith("/me/accounts")) return json({ data: [{ id: "PAGE1", name: "Minha Página", access_token: "page-token", instagram_business_account: { id: "IG1", username: "meuinsta" } }] });
     if (u.pathname.endsWith("/IG1/media")) return json({ id: "CREATION1" });
@@ -77,9 +83,9 @@ test("URLs OAuth oficiais: escopos, redirect_uri e state por rede", async () => 
   assert.equal(yt.searchParams.get("client_id"), "yt-id"); assert.equal(yt.searchParams.get("access_type"), "offline");
   for (const p of ["instagram", "facebook"]) {
     const m = (await start(p)).url;
-    assert.equal(m.hostname, "www.facebook.com");
+    assert.equal(m.hostname, "facebook.com");
     assert.equal(m.searchParams.get("scope"), "pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish");
-    assert.equal(m.searchParams.get("redirect_uri"), "https://nexora-ai-czd.pages.dev/api/social?action=oauth-callback&platform=" + p);
+    assert.equal(m.searchParams.get("redirect_uri"), "https://nexora-ai-czd.pages.dev/api/social?action=oauth-callback&platform=meta");
     assert.equal(m.searchParams.get("client_id"), "meta-id");
   }
   const tt = (await start("tiktok")).url;
@@ -127,6 +133,16 @@ test("Meta: um login conecta Página (Facebook) e Instagram Profissional", async
   const r = await get(`action=oauth-callback&platform=instagram&code=abc&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
   assert.equal(r.location, "/?social_connected=instagram");
   assert.deepEqual(tables.social_connections.map((c) => c.platform + ":" + c.account_id + ":" + c.user_id).sort(), ["facebook:PAGE1:" + U2, "instagram:IG1:" + U2]);
+});
+
+test("Meta Login for Business: sem fb_exchange_token e com me/accounts vazio, acha a Página via debug_token/target_ids", async () => {
+  globalThis.__biz = true;
+  try {
+    const s = await start("facebook", "t2");
+    const r = await get(`action=oauth-callback&platform=meta&code=abc&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
+    assert.equal(r.location, "/?social_connected=facebook");
+    assert.ok(hits.includes("debug:meta-id|meta-sec"));
+  } finally { globalThis.__biz = false; }
 });
 
 test("isolamento por usuário: status, desconexão e fila nunca cruzam contas e não expõem tokens", async () => {

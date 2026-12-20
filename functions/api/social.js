@@ -91,6 +91,15 @@ async function postForm(url, params) {
   }
   return d;
 }
+// Como getJson, mas devolve também o erro real do provedor (Meta: error.message/code) para diagnóstico.
+async function getJsonE(url, headers) {
+  let err = "";
+  const r = await fetch(url, { headers, signal: AbortSignal.timeout(15000) }).catch((e) => { err = "rede: " + (e?.message || ""); return null; });
+  if (!r) return { d: null, err };
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d || d.error) { const m = d?.error; return { d: null, err: "HTTP " + r.status + (m ? " " + [m.code, m.type, m.message].filter(Boolean).join(" ") : "") }; }
+  return { d, err: "" };
+}
 async function getJson(url, headers) {
   const r = await fetch(url, { headers, signal: AbortSignal.timeout(15000) }).catch(() => null);
   return r?.ok ? await r.json().catch(() => null) : null;
@@ -108,13 +117,34 @@ async function exchangeCode(env, platform, code) {
   }
   if (g === "meta") {
     const q = (o) => GRAPH + "/oauth/access_token?" + new URLSearchParams(o);
-    const t1 = await getJson(q({ client_id: (env.META_APP_ID||"").trim(), client_secret: (env.META_APP_SECRET||"").trim(), redirect_uri: ru, code }));
-    if (!t1?.access_token) throw fe("TROCA_DE_TOKEN_FALHOU");
-    const t2 = await getJson(q({ grant_type: "fb_exchange_token", client_id: (env.META_APP_ID||"").trim(), client_secret: (env.META_APP_SECRET||"").trim(), fb_exchange_token: t1.access_token }));
-    const user = t2?.access_token || t1.access_token;
-    const pages = await getJson(GRAPH + "/me/accounts?" + new URLSearchParams({ fields: "id,name,access_token,instagram_business_account{id,username}", access_token: user }));
-    let list = Array.isArray(pages?.data) ? pages.data.filter((p) => p?.id) : []; if (!list.length) { const biz = await getJson(GRAPH + "/me/businesses?" + new URLSearchParams({ fields: "owned_pages{id,name,access_token,instagram_business_account{id,username}}", access_token: user })); for (const b of (biz?.data || [])) { for (const op of (b?.owned_pages?.data || [])) { if (op?.id) list.push(op); } } }
-    if (!list.length) throw fe("PAGINA_NAO_ENCONTRADA");
+    const appId = (env.META_APP_ID||"").trim(), appSecret = (env.META_APP_SECRET||"").trim();
+    const t1 = await getJsonE(q({ client_id: appId, client_secret: appSecret, redirect_uri: ru, code }));
+    if (!t1.d?.access_token) throw fe("TROCA_DE_TOKEN_FALHOU", "", redact("Meta " + t1.err));
+    // Login for Business (config_id) pode recusar fb_exchange_token: nesse caso segue com o token curto, sem abortar.
+    const t2 = await getJsonE(q({ grant_type: "fb_exchange_token", client_id: appId, client_secret: appSecret, fb_exchange_token: t1.d.access_token }));
+    const user = t2.d?.access_token || t1.d.access_token;
+    const notes = [], byId = new Map(), add = (p) => { if (p?.id && !byId.has(String(p.id))) byId.set(String(p.id), p); };
+    const F = "id,name,access_token,instagram_business_account{id,username}";
+    const acc = await getJsonE(GRAPH + "/me/accounts?" + new URLSearchParams({ fields: F, access_token: user }));
+    (Array.isArray(acc.d?.data) ? acc.d.data : []).forEach(add); notes.push("me/accounts=" + (acc.d ? (acc.d.data || []).length : acc.err));
+    if (!byId.size) {
+      // debug_token -> granular_scopes -> target_ids: funciona com Facebook Login for Business mesmo com me/accounts vazio.
+      const dbg = await getJsonE(GRAPH + "/debug_token?" + new URLSearchParams({ input_token: user, access_token: appId + "|" + appSecret }));
+      const ids = new Set();
+      for (const gs of (dbg.d?.data?.granular_scopes || [])) for (const id of (gs?.target_ids || [])) ids.add(String(id));
+      notes.push("debug_token=" + (dbg.d ? ids.size + " ids" : dbg.err));
+      for (const id of [...ids].slice(0, 25)) {
+        const pg = await getJsonE(GRAPH + "/" + encodeURIComponent(id) + "?" + new URLSearchParams({ fields: F, access_token: user }));
+        if (pg.d) add(pg.d); else notes.push("page " + id + ": " + pg.err);
+      }
+    }
+    if (!byId.size) {
+      const biz = await getJsonE(GRAPH + "/me/businesses?" + new URLSearchParams({ fields: "owned_pages{" + F + "},client_pages{" + F + "}", access_token: user }));
+      for (const b of (biz.d?.data || [])) for (const k of ["owned_pages", "client_pages"]) for (const op of (b?.[k]?.data || [])) add(op);
+      notes.push("me/businesses=" + (biz.d ? (biz.d.data || []).length : biz.err));
+    }
+    const list = [...byId.values()];
+    if (!list.length) throw fe("PAGINA_NAO_ENCONTRADA", "", redact(notes.join(" | ")));
     const page = list.find((p) => p.instagram_business_account?.id) || list[0];
     const rows = [{ platform: "facebook", account_name: String(page.name || "").slice(0, 120), account_id: String(page.id), access_token: page.access_token || user, refresh_token: null, expires_at: null }];
     const ig = page.instagram_business_account;
@@ -136,13 +166,15 @@ async function saveConnections(env, uid, rows) {
   }
 }
 async function oauthCallback(env, request) {
-  const url = new URL(request.url), platform = url.searchParams.get("platform") || "";
+  const url = new URL(request.url); let platform = url.searchParams.get("platform") || "";
   const back = (q, detail) => new Response(null, { status: 302, headers: { Location: "/?" + q + (detail ? "&social_detail=" + encodeURIComponent(detail) : ""), "Cache-Control": "no-store", "Set-Cookie": "nx_social_n=; Path=/api/social; Max-Age=0; HttpOnly; Secure; SameSite=Lax" } });
-  if (url.searchParams.get("error")) return back("social_error=ACESSO_NEGADO");
+  if (url.searchParams.get("error")) return back("social_error=ACESSO_NEGADO", redact([url.searchParams.get("error"), url.searchParams.get("error_reason"), url.searchParams.get("error_description")].filter(Boolean).join(": ")));
   const st = await verifyState(env, url.searchParams.get("state"));
   // state precisa estar assinado, não expirado, ser da mesma rede e casar com o cookie do navegador que iniciou o fluxo.
-  if (!st || st.p !== platform || !safeEqual(cookieOf(request, "nx_social_n"), st.n)) return back("social_error=STATE_INVALIDO");
+  // Meta usa um único redirect_uri (platform=meta) para Instagram e Facebook; o state guarda a rede escolhida.
+  if (!st || group(st.p) !== group(platform) || !safeEqual(cookieOf(request, "nx_social_n"), st.n)) return back("social_error=STATE_INVALIDO");
   const code = url.searchParams.get("code");
+  platform = st.p;
   if (!code || !configured(env, platform)) return back("social_error=" + (code ? "CHAVE_NAO_CONFIGURADA" : "CODE_AUSENTE"));
   try {
     const rows = await exchangeCode(env, platform, code);

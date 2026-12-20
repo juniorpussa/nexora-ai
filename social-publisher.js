@@ -80,10 +80,15 @@
     AGENDAMENTO_NO_PASSADO: "Escolha uma data/hora de pelo menos 1 minuto no futuro.", MIDIA_PRECISA_DE_URL_PUBLICA: "Para agendar, informe uma URL pública https da mídia.",
     LEGENDA_OBRIGATORIA: "Escreva ou gere a legenda antes de publicar.", REDE_INVALIDA: "Selecione ao menos uma rede.", STATE_INVALIDO: "A conexão expirou ou foi recusada por segurança. Tente conectar novamente.",
     ACESSO_NEGADO: "Você cancelou a autorização na rede.", INSTAGRAM_PROFISSIONAL_NAO_ENCONTRADO: "Nenhuma conta Instagram Profissional vinculada a uma Página foi encontrada.", PAGINA_NAO_ENCONTRADA: "Nenhuma Página do Facebook encontrada nesta conta.",
-    TROCA_DE_TOKEN_FALHOU: "A rede recusou a troca do código por token.", SALVAR_CONEXAO_FALHOU: "Autorizado, mas o banco recusou salvar a conexão.", CODE_AUSENTE: "A rede não devolveu o código de autorização."
+    TROCA_DE_TOKEN_FALHOU: "A rede recusou a troca do código por token.", SALVAR_CONEXAO_FALHOU: "Autorizado, mas o banco recusou salvar a conexão.", CONTA_NAO_ENCONTRADA: "A autorização voltou sem a conta desta rede.", ERRO_INTERNO: "Erro interno ao concluir a conexão.", CODE_AUSENTE: "A rede não devolveu o código de autorização."
   };
   var errMsg = function (c) { return ERR[c] || c || "Erro inesperado."; };
-  function banner(text, kind) { var b = $("spBanner"); if (!b) return; b.textContent = text || ""; b.className = "sp-msg" + (kind ? " " + kind : ""); b.hidden = !text; }
+  function banner(text, kind) {
+    var b = $("spBanner"); if (!b) return;
+    b.textContent = text || ""; b.className = "sp-msg" + (kind ? " " + kind : ""); b.hidden = !text;
+    if (text) b.appendChild(h("button", { type: "button", text: "✕ Fechar", style: "margin-left:10px", onclick: function () { banner(""); try { sessionStorage.removeItem("nxSpBanner"); } catch (e) {} } }));
+    try { if (text) sessionStorage.setItem("nxSpBanner", JSON.stringify([text, kind || ""])); } catch (e) {}
+  }
   function msg(text, kind) { var m = $("spMsg"); if (!m) return; m.textContent = text || ""; m.className = "sp-msg" + (kind ? " " + kind : ""); m.hidden = !text; }
 
   // ---------- mídia herdada (somente leitura) ----------
@@ -258,6 +263,7 @@
     // Qualquer outra aba da barra apenas fecha este painel; o handler original dela continua intacto.
     nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && state.opened) close(); }, true);
     renderMedia(); toggleWhen();
+    try { var sb = JSON.parse(sessionStorage.getItem("nxSpBanner") || "null"); if (sb && !/[?&]social_(connected|error)=/.test(location.search)) { open(); banner(sb[0], sb[1]); } } catch (e) {}
     var q = new URLSearchParams(location.search), ok = q.get("social_connected"), er = q.get("social_error"), det = q.get("social_detail");
     if (ok || er) {
       open();
