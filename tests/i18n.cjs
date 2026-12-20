@@ -322,3 +322,12 @@ test("Indicação viral + Blueprint: textos do widget/celebração traduzidos, s
   for (const c of ["#090a0f", "#3b82f6", "#00f0ff", "#7c3aed", "#10b981", "--nx-beam", "max-width: 768px", "env(safe-area-inset-bottom)"]) assert(css.includes(c), c);
   assert(js.length + css.length < 100 * 1024, "camada visual < 100 KB");
 });
+
+test("Landing: cristal em shader WebGL com fallback Canvas 2D, sem dependências externas e dentro do orçamento", () => {
+  const js = fs.readFileSync(__dirname + "/../nexora-cinema-skin.js", "utf8");
+  assert(/function viewerGL\(/.test(js) && /precision highp float/.test(js) && /uSpin/.test(js) && /uMouse/.test(js) && /uKick/.test(js), "shader + uniforms (giro, mouse, rolagem)");
+  assert(/if \(viewerGL\(L\)\) return;/.test(js) && /function viewer\(L\)/.test(js), "fallback Canvas 2D preservado");
+  assert(!/three\.js|cdn\./i.test(js), "sem libs externas");
+  assert(js.length < 100 * 1024);
+  assert((js.match(/\bfor\(int i=0;i<72;i\+\+\)/g) || []).length === 1, "ray-marching com limite fixo de passos");
+});

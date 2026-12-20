@@ -162,7 +162,86 @@
     if (window.IntersectionObserver) new IntersectionObserver(function (en) { en[0].isIntersecting ? run() : stop(); }, { threshold: .2 }).observe(box); else run();
   }
   // ---- Etapa 2: visualizador 3D interativo em Canvas 2D (projeção em perspectiva própria, ~3 KB, sem assets de rede) ----
+  // ---- Cristal iridescente em WebGL (ray-marching em GLSL; sem libs/assets). Retorna false se o WebGL não estiver disponível → cai no visualizador Canvas 2D ----
+  var GL_VERT = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }";
+  var GL_FRAG = [
+    "precision highp float;",
+    "uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uSpin; uniform float uPitch; uniform float uKick;",
+    "mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }",
+    "float map(vec3 p){",
+    "  p.xz *= rot(uSpin + uMouse.x*.9);",
+    "  p.yz *= rot(uPitch + uMouse.y*.6 + sin(uTime*.4)*.1);",
+    "  float o = (abs(p.x)+abs(p.y)+abs(p.z)-1.55)*.57735;",
+    "  float s = length(p)-1.42;",
+    "  float q = (max(abs(p.x),max(abs(p.y),abs(p.z)))-1.05);",
+    "  return max(max(o, s), q*.9) - .045;",
+    "}",
+    "vec3 nrm(vec3 p){ vec2 e=vec2(.0015,0.); return normalize(vec3(map(p+e.xyy)-map(p-e.xyy), map(p+e.yxy)-map(p-e.yxy), map(p+e.yyx)-map(p-e.yyx))); }",
+    "void main(){",
+    "  vec2 uv = (gl_FragCoord.xy - .5*uRes) / min(uRes.x, uRes.y);",
+    "  vec3 ro = vec3(0.,0.,4.4), rd = normalize(vec3(uv, -1.7));",
+    "  float t = 0., d = 1., glow = 0.; bool hit = false;",
+    "  for(int i=0;i<72;i++){ vec3 p = ro + rd*t; d = map(p); glow += .0022/(.035 + d*d); if(d < .0015){ hit = true; break; } t += d*.92; if(t > 9.) break; }",
+    "  vec3 blue = vec3(.231,.510,.965), violet = vec3(.486,.227,.929), col; float a;",
+    "  if(hit){",
+    "    vec3 p = ro + rd*t, n = nrm(p), v = -rd, r = reflect(rd, n);",
+    "    float fres = pow(1. - max(dot(n, v), 0.), 2.4);",
+    "    vec3 L1 = normalize(vec3(-1., .9, 1.2) + vec3(uMouse*1.8, 0.)), L2 = normalize(vec3(1.1, -.5, .9) - vec3(uMouse*1.2, 0.));",
+    "    float s1 = pow(max(dot(r, L1), 0.), 22.), s2 = pow(max(dot(r, L2), 0.), 16.);",
+    "    vec3 irid = .5 + .5*cos(6.2831*(fres*1.15 + vec3(0., .33, .67) + uTime*.04 + dot(n, vec3(.3,.5,.2))));",
+    "    irid = mix(irid, mix(blue, violet, .5+.5*sin(dot(n, vec3(2.,1.,3.))+uTime*.5)), .55);",
+    "    col = vec3(.015,.02,.045) + irid*(.22 + fres*.95) + blue*s1*1.7 + violet*s2*1.5 + vec3(.9,.95,1.)*pow(s1, 3.)*.6;",
+    "    col += (blue+violet)*.12*uKick; a = .96;",
+    "  } else {",
+    "    col = (blue*.55 + violet*.35) * clamp(glow, 0., 1.4);",
+    "    a = clamp(max(col.r, max(col.g, col.b)), 0., 1.);",
+    "  }",
+    "  gl_FragColor = vec4(col, a);",
+    "}"
+  ].join("\n");
+  function viewerGL(L) {
+    var box = L.querySelector("#nxViewer"), old = L.querySelector("#nxViewerCanvas"); if (!box || !old) return false;
+    var cv = doc.createElement("canvas"), gl = null;
+    try { gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: true }); } catch (e) {}
+    if (!gl) return false;
+    function mk(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; }
+    var vs = mk(gl.VERTEX_SHADER, GL_VERT), fs = mk(gl.FRAGMENT_SHADER, GL_FRAG); if (!vs || !fs) return false;
+    var prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+    gl.useProgram(prog);
+    var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    var U = function (n) { return gl.getUniformLocation(prog, n); }, uRes = U("uRes"), uTime = U("uTime"), uMouse = U("uMouse"), uSpin = U("uSpin"), uPitch = U("uPitch"), uKick = U("uKick");
+    cv.id = "nxViewerCanvas"; cv.setAttribute("aria-hidden", "true"); old.parentNode.replaceChild(cv, old);
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.6), spin = .7, vel = reduce ? 0 : .0035, pitch = .45, mx = 0, my = 0, tmx = 0, tmy = 0, kickV = 0;
+    var drag = false, lx = 0, ly = 0, raf = 0, vis = true, t0 = performance.now(), last = t0, lastY = window.pageYOffset || 0, sv = 0;
+    function size() { var r = box.getBoundingClientRect(); cv.width = Math.max(2, Math.round(r.width * dpr)); cv.height = Math.max(2, Math.round(r.height * dpr)); gl.viewport(0, 0, cv.width, cv.height); }
+    function draw(now) {
+      var y = window.pageYOffset || 0; sv = sv * .85 + (y - lastY) * .15; lastY = y; // velocidade de rolagem suavizada
+      kickV += (Math.min(1, Math.abs(sv) / 30) - kickV) * .1;
+      if (!drag && !reduce) { spin += vel + kickV * .05 * (sv < 0 ? -1 : 1); vel += (.0035 - vel) * .03; }
+      mx += (tmx - mx) * .07; my += (tmy - my) * .07;
+      gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uTime, (now - t0) / 1000); gl.uniform2f(uMouse, mx, my); gl.uniform1f(uSpin, spin); gl.uniform1f(uPitch, pitch); gl.uniform1f(uKick, kickV);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function frame(now) { raf = 0; draw(now); if (vis && !doc.hidden && !reduce) raf = requestAnimationFrame(frame); }
+    function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+    size(); draw(performance.now());
+    if (window.ResizeObserver) new ResizeObserver(function () { size(); draw(performance.now()); }).observe(box); else window.addEventListener("resize", function () { size(); draw(performance.now()); });
+    if (window.IntersectionObserver) new IntersectionObserver(function (en) { vis = en[0].isIntersecting; if (vis) kick(); }, { threshold: .05 }).observe(box);
+    doc.addEventListener("visibilitychange", function () { if (!doc.hidden) kick(); });
+    cv.addEventListener("webglcontextlost", function (e) { e.preventDefault(); });
+    box.addEventListener("pointerdown", function (e) { drag = true; lx = e.clientX; ly = e.clientY; try { box.setPointerCapture(e.pointerId); } catch (x) {} });
+    box.addEventListener("pointermove", function (e) {
+      var r = box.getBoundingClientRect(); tmx = ((e.clientX - r.left) / r.width - .5) * 2; tmy = -((e.clientY - r.top) / r.height - .5) * 2; // reage ao cursor
+      if (drag) { var dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY; spin += dx * .012; pitch = Math.max(-.6, Math.min(1.1, pitch + dy * .008)); vel = dx * .0007; if (reduce) draw(performance.now()); }
+    });
+    function end() { drag = false; }
+    box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end); box.addEventListener("pointerleave", function () { tmx = 0; tmy = 0; end(); });
+    kick(); return true;
+  }
   function viewer(L) {
+    try { if (viewerGL(L)) return; } catch (e) {} // WebGL indisponível/erro: segue com o Canvas 2D abaixo
     var box = L.querySelector("#nxViewer"), cv = L.querySelector("#nxViewerCanvas"); if (!box || !cv || !cv.getContext) return;
     var ctx = cv.getContext("2d"), W = 1, H = 1, dpr = Math.min(window.devicePixelRatio || 1, 2);
     var base = .7, pitch = -.3, vel = reduce ? 0 : .0035, cx = 0, cy = 0, tcx = 0, tcy = 0, drag = false, lx = 0, ly = 0, raf = 0, vis = true, t0 = performance.now();
