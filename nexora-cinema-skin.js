@@ -15,7 +15,8 @@
   function background() {
     if (doc.getElementById("nxCinBg")) return;
     var d = doc.createElement("div"); d.id = "nxCinBg"; d.className = "nx-cin-bg"; d.setAttribute("aria-hidden", "true");
-    d.innerHTML = '<i class="a1"></i><i class="a2"></i><i class="a3"></i><div class="dots"></div><div class="grid"></div>';
+    d.innerHTML = '<i class="a1"></i><i class="a2"></i><i class="a3"></i><div class="dots"></div><div class="grid"></div><div class="flat"></div><div class="spot"></div>';
+    if (fine && !reduce) { var sp = d.querySelector(".spot"), sr = 0, sx = 0, sy = 0; doc.addEventListener("pointermove", function (e) { sx = e.clientX; sy = e.clientY; if (!sr) sr = requestAnimationFrame(function () { sr = 0; sp.style.setProperty("--mx", sx + "px"); sp.style.setProperty("--my", sy + "px"); }); }, { passive: true }); }
     doc.body.insertBefore(d, doc.body.firstChild);
   }
   // Spotlight magnético: um único listener delegado, throttled por rAF (60fps)
