@@ -6,10 +6,10 @@
   var doc = document, reduce = false, fine = true;
   try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; fine = window.matchMedia("(pointer: fine)").matches; } catch (e) {}
 
-  function fonts() { // Google Fonts sem bloquear a renderização
+  function fonts() { // fontes de interface hospedadas no próprio site (fallback caso o <link> do head não exista)
     if (doc.getElementById("nxCinFonts")) return;
     var l = doc.createElement("link"); l.id = "nxCinFonts"; l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap";
+    l.href = "./fonts/ui/ui-fonts.css?v=2";
     doc.head.appendChild(l);
   }
   function background() {

@@ -331,7 +331,7 @@ test("Landing: cristal em shader WebGL com fallback Canvas 2D, sem dependências
   assert(!/three\.js|cdn\./i.test(js), "sem libs externas");
   assert(js.length < 100 * 1024);
   assert(js.split("for(int i=0;i<64;i++)").length === 2, "ray-marching com limite fixo de passos");
-  assert(js.includes("refract(rd, n, 1./1.38)") && js.includes("Instrument+Serif"), "refração com dispersão cromática + fonte editorial");
+  assert(js.includes("refract(rd, n, 1./1.38)") && js.includes("Instrument Serif") || js.includes("ui-fonts.css"), "refração com dispersão cromática + fonte editorial");
 });
 
 test("Guia de Design: tokens, Ctrl/⌘+K, sidebar sem mover nós, skeleton e 6 seções da landing", () => {

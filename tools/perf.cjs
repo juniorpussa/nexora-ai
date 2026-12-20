@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await send("Runtime.evaluate", { expression: "document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));" });
   for (const [x, y] of [[300, 500], [700, 300], [1000, 60]]) { await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 }); await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 }); await sleep(400); }
   await sleep(1000);
-  if (process.env.NX_PROBE) { const pr = await send("Runtime.evaluate", { expression: "JSON.stringify(__t.filter((x,i,a)=>i==0||x.slice(1).join()!=a[i-1].slice(1).join()))", returnByValue: true }); console.log("PROBE", pr.result.result.value); }
+  if (process.env.NX_PROBE) { const pr = await send("Runtime.evaluate", { expression: "JSON.stringify(process_probe=__t)", returnByValue: true }); console.log("PROBE", pr.result.result.value); }
   const r = await send("Runtime.evaluate", { expression: "JSON.stringify(Object.assign({}, __p, {ev2:(__p.evl||[])}, {ttfbDom: Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd), load: Math.round(performance.getEntriesByType('navigation')[0].loadEventEnd)}))", returnByValue: true });
   const p = JSON.parse(r.result.result.value);
   console.log(JSON.stringify({ shifts: p.sh, events: p.ev2, url, viewport: W + "x" + H, mobile: mobile === "1", cpuThrottle: +cpu, LCP_ms: Math.round(p.lcp), CLS: +p.cls.toFixed(4), TBT_ms: Math.round(p.tbt), longTasks: p.lt, INP_aprox_ms: Math.round(p.ev), DOMContentLoaded_ms: p.ttfbDom, load_ms: p.load, transferKB: Math.round(bytes / 1024), requests: reqs }));
