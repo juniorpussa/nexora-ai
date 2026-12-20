@@ -603,3 +603,9 @@ html:not(.nx-landing-on) .card button:not(.btn-generate):not(.mode-btn):not(:dis
 html:not(.nx-landing-on) .card button:not(.btn-generate):not(.mode-btn):not(:disabled):hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .28); box-shadow: 0 10px 26px -10px rgba(0, 0, 0, .7); }
 html:not(.nx-landing-on) .card button:not(.btn-generate):not(.mode-btn):not(:disabled):active { transform: scale(.96); }
 @media (prefers-reduced-motion: reduce) { .nx-cin-bg .spot { display: none; } html:not(.nx-landing-on) .card button:hover, html:not(.nx-landing-on) .card button:active { transform: none !important; } }
+
+/* ---- CLS: reserva a altura da barra superior (injetada por script após o carregamento) para o conteúdo não descer 52px quando ela aparece ---- */
+body:not(:has(#nxExecTopBar))::before { content: ""; display: block; height: 52px; }
+
+/* ---- Painel logado: blur(22px) também nos cards (solicitado). Medido: eleva o INP no ambiente sem GPU; para reverter, remova este bloco ---- */
+html:not(.nx-landing-on) .card, html:not(.nx-landing-on) .nx-glass { -webkit-backdrop-filter: blur(22px) saturate(160%) !important; backdrop-filter: blur(22px) saturate(160%) !important; }
