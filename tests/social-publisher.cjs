@@ -292,3 +292,17 @@ test("front-end: mídia local é enviada automaticamente antes de publicar (sem 
   assert.ok(src.indexOf("uploadLocal(m)") < src.indexOf('action: "publish-or-schedule"'));
   require("node:vm").Script && new (require("node:vm").Script)(src);
 });
+
+test("run-scheduled (cron externo, ?secret=) e run-due (usuário autenticado, só os próprios vencidos)", async () => {
+  assert.equal((await get("action=run-scheduled")).status, 401);
+  assert.equal((await get("action=run-scheduled&secret=errado")).status, 401);
+  const s = await start("facebook"); await get(`action=oauth-callback&platform=facebook&code=c&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
+  const mk = (uid) => tables.scheduled_posts.push({ id: "00000000-0000-0000-0000-" + String(nextId++).padStart(12, "0"), user_id: uid, platform: "facebook", media_type: "video", media_url: "https://cdn.example.com/v.mp4", caption: "Ag", hashtags: [], scheduled_for: new Date(Date.now() - 60e3).toISOString(), status: "pending", claimed_at: null });
+  mk(U1); mk(U2);
+  assert.equal((await call({ action: "run-due" }, { token: "" })).status, 401);
+  const due = await call({ action: "run-due" });
+  assert.equal(due.status, 200); assert.equal(due.data.processed, 1);
+  assert.deepEqual(tables.scheduled_posts.map((p) => p.user_id + ":" + p.status), [U1 + ":published", U2 + ":pending"]);
+  const cron = await get("action=run-scheduled&secret=cron-secret");
+  assert.equal(cron.status, 200); assert.equal(cron.data.processed, 1);
+});

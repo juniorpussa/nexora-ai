@@ -435,25 +435,31 @@ async function actPublish(env, user, body) {
   }
   return json({ ok: true, scheduled: !immediate, results });
 }
-async function actCron(env, request) {
-  const secret = String(env.CRON_SECRET || "");
-  if (!secret) return fail("CRON_NAO_CONFIGURADO", 503);
-  const given = String(request.headers.get("x-cron-secret") || request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!safeEqual(given, secret)) return fail("NAO_AUTORIZADO", 401);
+// Processa posts vencidos (opcionalmente só de um usuário). Reivindicação atômica evita publicação em duplicidade.
+async function runDue(env, userId) {
   const now = new Date().toISOString(), stale = new Date(Date.now() - CLAIM_TTL_MS).toISOString();
-  const r = await fetch(sbUrl(env, `scheduled_posts?status=eq.pending&scheduled_for=lte.${encodeURIComponent(now)}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})&select=id&order=scheduled_for.asc&limit=20`), { headers: sbH(env) }).catch(() => null);
+  const own = userId ? `&user_id=eq.${encodeURIComponent(userId)}` : "";
+  const r = await fetch(sbUrl(env, `scheduled_posts?status=eq.pending&scheduled_for=lte.${encodeURIComponent(now)}${own}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})&select=id&order=scheduled_for.asc&limit=20`), { headers: sbH(env) }).catch(() => null);
   const due = r?.ok ? await r.json().catch(() => []) : [];
   let published = 0, failed = 0, manual = 0, skipped = 0;
   for (const { id } of Array.isArray(due) ? due : []) {
-    // Reivindicação atômica: só um worker consegue mudar claimed_at de uma linha ainda livre/vencida.
-    const c = await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&status=eq.pending&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})`), { method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ claimed_at: new Date().toISOString() }) }).catch(() => null);
+    const c = await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&status=eq.pending${own}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})`), { method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ claimed_at: new Date().toISOString() }) }).catch(() => null);
     const post = c?.ok ? (await c.json().catch(() => []))?.[0] : null;
     if (!post) { skipped++; continue; }
     const res = await dispatchPost(env, post);
     await finishPost(env, post.id, post.user_id, res);
     if (res.status === "published") published++; else if (res.status === "failed") failed++; else manual++;
   }
-  return json({ ok: true, processed: published + failed + manual, published, failed, readyManual: manual, skipped });
+  return { ok: true, processed: published + failed + manual, published, failed, readyManual: manual, skipped };
+}
+// Cron externo (cron-job.org etc.): GET/POST /api/social?action=run-scheduled (alias: cron-dispatch) com CRON_SECRET em
+// x-cron-secret, Authorization: Bearer ou ?secret= . Sem CRON_SECRET configurado o endpoint fica desligado (503); comparação em tempo constante.
+async function actCron(env, request) {
+  const secret = String(env.CRON_SECRET || "");
+  if (!secret) return fail("CRON_NAO_CONFIGURADO", 503);
+  const given = String(request.headers.get("x-cron-secret") || request.headers.get("authorization") || new URL(request.url).searchParams.get("secret") || "").replace(/^Bearer\s+/i, "");
+  if (!safeEqual(given, secret)) return fail("NAO_AUTORIZADO", 401);
+  return json(await runDue(env, null));
 }
 
 export async function onRequestOptions() { return new Response(null, { status: 204 }); }
@@ -463,7 +469,7 @@ async function handle({ request, env }) {
   if (request.method === "GET") {
     const a = url.searchParams.get("action");
     if (a === "oauth-callback") return oauthCallback(env, request);
-    if (a === "cron-dispatch") return actCron(env, request);
+    if (a === "cron-dispatch" || a === "run-scheduled") return actCron(env, request);
     return fail("ACAO_INVALIDA", 400);
   }
   if (request.method !== "POST") return fail("METODO_INVALIDO", 405);
@@ -477,11 +483,12 @@ async function handle({ request, env }) {
   let body;
   try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
   const action = String(body?.action || "");
-  if (action === "cron-dispatch") return actCron(env, request);
-  if (!["status", "oauth-start", "disconnect", "publish-or-schedule"].includes(action)) return fail("ACAO_INVALIDA", 400);
+  if (action === "cron-dispatch" || action === "run-scheduled") return actCron(env, request);
+  if (!["status", "oauth-start", "disconnect", "publish-or-schedule", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
+    if (action === "run-due") return json(await runDue(env, user.id)); // só os vencidos do próprio usuário autenticado
     if (action === "status") return await actStatus(env, user);
     if (action === "oauth-start") return await actOauthStart(env, user, body);
     if (action === "disconnect") return await actDisconnect(env, user, body);

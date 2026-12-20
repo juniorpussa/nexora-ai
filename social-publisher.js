@@ -226,12 +226,21 @@
     });
     box.appendChild(h("table", { class: "sp-q" }, [h("thead", {}, [h("tr", {}, ["Rede", "Status", "Quando", "Detalhes"].map(function (t) { return h("th", { text: t }); }))]), tb]));
   }
-  function refresh() {
+  function loadStatus() {
     return api({ action: "status" }).then(function (d) {
       state.cfg = d.configured || {}; state.conns = {};
       (d.connections || []).forEach(function (c) { if (c.status === "connected") state.conns[c.platform] = c; });
       state.queue = d.queue || []; renderCards(); renderQueue();
     }).catch(function (e) { renderCards(); renderQueue(); if (e.code !== "NAO_AUTENTICADO") msg(errMsg(e.code || e.message), "err"); else msg(errMsg(e.code), "err"); });
+  }
+  // Processa os agendados vencidos do usuário (falha silenciosa) e só então lista a fila; o botão nunca fica preso.
+  function refresh() {
+    var btn = $("spRefresh");
+    if (btn) btn.disabled = true;
+    return Promise.resolve().then(function () { return api({ action: "run-due" }).catch(function () {}); })
+      .then(loadStatus)
+      .catch(function () {})
+      .then(function () { if (btn) btn.disabled = false; });
   }
 
   // ---------- painel ----------
