@@ -25,7 +25,8 @@ const redact = (t) => String(t || "").replace(/(access_token|refresh_token|clien
 const group = (p) => (p === "instagram" || p === "facebook" ? "meta" : p);
 const configured = (env, p) => KEYS[p].every((k) => String(env[k] || "").trim());
 const baseUrl = (env) => String(env.SOCIAL_BASE_URL || BASE_DEFAULT).replace(/\/+$/, "");
-const redirectUri = (env, p) => `${baseUrl(env)}/api/social?action=oauth-callback&platform=${group(p)}`;
+// TikTok proíbe query params na Redirect URI: usa /api/tiktok-callback, que redireciona (302) para o callback principal.
+const redirectUri = (env, p) => p === "tiktok" ? `${baseUrl(env)}/api/tiktok-callback` : `${baseUrl(env)}/api/social?action=oauth-callback&platform=${group(p)}`;
 const sbH = (env, extra) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) });
 const sbUrl = (env, path) => `${env.SUPABASE_URL}/rest/v1/${path}`;
 
