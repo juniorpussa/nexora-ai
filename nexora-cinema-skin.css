@@ -609,3 +609,6 @@ body:not(:has(#nxExecTopBar))::before { content: ""; display: block; height: 52p
 
 /* ---- Painel logado: blur(22px) também nos cards (solicitado). Medido: eleva o INP no ambiente sem GPU; para reverter, remova este bloco ---- */
 html:not(.nx-landing-on) .card, html:not(.nx-landing-on) .nx-glass { -webkit-backdrop-filter: blur(22px) saturate(160%) !important; backdrop-filter: blur(22px) saturate(160%) !important; }
+
+/* ---- CLS: a barra "Produtos Salvos" já é ocultada por regra tardia do index.html (<style id="nx-v111-5-style">, só aplicada após a primeira pintura); aqui a mesma regra vale desde o início ---- */
+#nxProductVaultBar { display: none !important; }
