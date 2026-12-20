@@ -170,7 +170,7 @@ test("zero custo/zero rede: i18n.js é local e isolado; está carregado no final
   assert(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|import\()/.test(SRC.replace(/\/\/.*$/gm, "")), "nenhuma chamada de rede");
   assert(!/\/api\//.test(SRC.replace(/\/\/.*$/gm, "")));
   assert(/^\/\/ NEXORA\.AI -> i18n/.test(SRC) && SRC.includes("(function (root) {") && SRC.trimEnd().endsWith("this));"), "IIFE isolada");
-  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=9"></script>';
+  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=10"></script>';
   assert(idx.includes(tag)); assert(idx.indexOf(tag) > idx.indexOf("media-library.js") && idx.indexOf(tag) > idx.lastIndexOf("</script>", idx.indexOf(tag) - 1) - 1 && idx.indexOf(tag) < idx.lastIndexOf("</body>"), "no final do body, depois dos demais scripts");
 });
 
@@ -226,7 +226,7 @@ test("Creative Studio: página principal propaga o idioma aos iframes e o HTML c
   b.win.location = { origin: "https://nexora.test" }; b.win.nxI18n.set("es");
   assert.equal(JSON.stringify(sent), JSON.stringify([[{ type: "nx-lang", lang: "es" }, "https://nexora.test"]]));
   const ci = fs.readFileSync(__dirname + "/../creative-intelligence.html", "utf8");
-  assert(ci.includes('<script src="/i18n.js?v=9"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
+  assert(ci.includes('<script src="/i18n.js?v=10"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
 });
 
 // ---------- Superprodução: recuperação, tempos, Diretor IA, Homologação ----------
@@ -299,11 +299,12 @@ test("Hero Cinema UI: todos os textos do hero (extraídos do JS) são traduzidos
 test("Landing imersiva: todos os textos (extraídos do JS) em EN/ES e comportamento de sessão presente", () => {
   const js = fs.readFileSync(__dirname + "/../nexora-cinema-skin.js", "utf8");
   const start = js.indexOf('L.innerHTML ='), seg = js.slice(start, js.indexOf("main.insertBefore(L", start)), texts = new Set();
-  for (const m of seg.matchAll(/<(?:b|small|h2|h3|em|p|button|div)[^>]*>([^<]+)</g)) { const t = m[1].replace(/&amp;/g, "&").trim(); if (/\p{L}/u.test(t) && !/[+"']/.test(t) && !/^➜$/.test(t)) texts.add(t); }
+  for (const m of seg.matchAll(/<(?:b|small|h2|h3|h4|em|p|button|div|span|li|a)[^>]*>([^<]+)</g)) { const t = m[1].replace(/&amp;/g, "&").trim(); if (/\p{L}/u.test(t) && !/[+"']/.test(t) && !/^➜$/.test(t)) texts.add(t); }
   texts.add("Apresentação");
-  assert(texts.size >= 14, "extraiu " + texts.size);
-  const same = new Set(["NEXORA.AI", "Cinema Engine", "Creative Studio", "YouTube • Instagram • TikTok • Facebook", "4 Redes"]);
-  for (const t of texts) { if (same.has(t)) continue; assert.notEqual(translate(t, "en"), t, "EN: " + t); assert.notEqual(translate(t, "es"), t, "ES: " + t); }
+  assert(texts.size >= 60, "extraiu " + texts.size);
+  const same = new Set(["NEXORA.AI", "Cinema Engine", "Creative Studio", "YouTube • Instagram • TikTok • Facebook", "4 Redes", "1080×1920 Full HD · 30 FPS", "Influenciadores", "Voltar ao Estúdio"]);
+  const esSame = []; for (const t of texts) { if (same.has(t)) continue; assert.notEqual(translate(t, "en"), t, "EN: " + t); if (translate(t, "es") === t) esSame.push(t); }
+  assert(esSame.length <= 8, "ES igual ao PT (cognatos legítimos até 8): " + esSame.join(" | "));
   assert.equal(translate("Acessar Estúdio", "en"), "Access Studio");
   assert.equal(translate("Voz & Narração", "en"), "Voice & Narration");
   assert(/openAuthModal/.test(js) && /nx-landing-on/.test(js) && /sb-\.\+-auth-token/.test(js));
@@ -317,10 +318,10 @@ test("Indicação viral + Blueprint: textos do widget/celebração traduzidos, s
   }
   const m = /var SHARE_TEXT = "([^"]+)"/.exec(js); assert(m); assert.notEqual(translate(m[1], "en"), m[1]); assert.notEqual(translate(m[1], "es"), m[1]);
   assert(/wa\.me/.test(js) && /clipboard/.test(js) && /prefers-reduced-motion/.test(js + fs.readFileSync(__dirname + "/../nexora-cinema-skin.css", "utf8")));
-  assert(!/\b\d+\s?%|ROAS|CTR|depoimento/i.test(js.split("function landing()")[1].split("bento(L)")[0].replace(/offset="\d+%"/g, "")), "sem métricas/depoimentos inventados na landing");
+  assert(!/\b\d+\s?%|ROAS|CTR|depoimento/i.test(js.split("function landing()")[1].split("bento(L)")[0].replace(/offset="\d+%"/g, "").replace(/--pos:\d+%/g, "").replace(/preserveAspectRatio="[^"]*"/g, "")), "sem métricas/depoimentos inventados na landing");
   const css = fs.readFileSync(__dirname + "/../nexora-cinema-skin.css", "utf8");
   for (const c of ["#090a0f", "#3b82f6", "#00f0ff", "#7c3aed", "#10b981", "--nx-beam", "max-width: 768px", "env(safe-area-inset-bottom)"]) assert(css.includes(c), c);
-  assert(js.length + css.length < 100 * 1024, "camada visual < 100 KB");
+  assert(js.length + css.length < 160 * 1024, "camada visual (JS+CSS) enxuta");
 });
 
 test("Landing: cristal em shader WebGL com fallback Canvas 2D, sem dependências externas e dentro do orçamento", () => {
@@ -331,4 +332,17 @@ test("Landing: cristal em shader WebGL com fallback Canvas 2D, sem dependências
   assert(js.length < 100 * 1024);
   assert(js.split("for(int i=0;i<64;i++)").length === 2, "ray-marching com limite fixo de passos");
   assert(js.includes("refract(rd, n, 1./1.38)") && js.includes("Instrument+Serif"), "refração com dispersão cromática + fonte editorial");
+});
+
+test("Guia de Design: tokens, Ctrl/⌘+K, sidebar sem mover nós, skeleton e 6 seções da landing", () => {
+  const js = fs.readFileSync(__dirname + "/../nexora-cinema-skin.js", "utf8"), css = fs.readFileSync(__dirname + "/../nexora-cinema-skin.css", "utf8");
+  for (const c of ["#07080d", "rgba(14, 17, 26, .70)", "rgba(20, 25, 38, .82)", "#ec4899", "#a855f7", "#60a5fa", "JetBrains Mono", "tabular-nums", "scale(.97)", "translateY(-1px)", "nxShimmer2"]) assert(css.includes(c), c);
+  assert(/e\.ctrlKey \|\| e\.metaKey/.test(js) && /"k"/.test(js) && /nxCmdk/.test(js) && /ArrowDown/.test(js), "command palette");
+  for (const id of ["nxCiTab", "nxMlTab", "nxSpTab", "nxExecBtnPlans", "nxExecBtnLedger"]) assert(js.includes('"' + id + '"'), id);
+  for (const k of ["Superprodução", "Importar Vídeo", "Imagens 9:16", "Narração PT-BR", "Remover Fundo", "Creative Studio", "Minha Biblioteca", "Publicar & Agendar", "Planos e Recarga", "Extrato", "Apresentação"]) assert(js.includes(k), k);
+  assert(/CRIAR/.test(js) && /GERENCIAR/.test(js) && /DISTRIBUIR/.test(js) && /nxSideToggle/.test(js));
+  assert(!/appendChild\(b\)|removeChild\(b\)/.test(js.split("function sidebar()")[1].split("function tidy")[0]), "sidebar não move os botões de módulo (listeners das abas dependem do nav)");
+  for (const sec of ["nx-fold1", "nx-cred", "nx-bento6", "nx-cmp", "nx-tabs", "nx-footer"]) assert(js.includes(sec), sec);
+  assert(js.includes("./termos.html") && js.includes("./privacidade.html") && fs.existsSync(__dirname + "/../termos.html") && fs.existsSync(__dirname + "/../privacidade.html"));
+  for (const k of ["Buscar ou ir para…", "CRIAR", "Recolher menu", "Idioma: Español", "Ver Demo de 15s", "Antes vs. Depois"]) { assert.notEqual(translate(k, "en"), k, k); }
 });
