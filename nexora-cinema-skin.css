@@ -574,3 +574,11 @@ html.nx-pre.nx-landing-on:not(.nx-lp-ready) main.shell { min-height: 100vh; }
 /* ---- Desempenho (INP): superfícies grandes e estáticas não usam backdrop-filter (o fundo sob elas é a aurora quase preta; o desfoque reprocessava a página inteira a cada quadro). Barra superior, modais, paleta e popovers mantêm o vidro ---- */
 .card, .nx-glass, #nxLanding, .nx-fold, .nx-bcard, .nx-story-sticky, .nx-hero { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .nx-cmdk { background: rgba(4, 5, 10, .74); -webkit-backdrop-filter: none; backdrop-filter: none; }  /* overlay de tela cheia sem desfoque (custo de INP) */
+
+/* ---- Hero (referência Spatial Dark Luxury): anel de cursor (só desktop pointer:fine; cursor nativo preservado), tilt 3D do mockup, estados do CTA ---- */
+.nx-ring { position: fixed; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(147, 197, 253, .55); background: rgba(59, 130, 246, .06); pointer-events: none; z-index: 2147483000; opacity: 0; transition: opacity .2s, width .22s var(--ease, ease), height .22s var(--ease, ease), margin .22s var(--ease, ease), background .22s, border-color .22s; will-change: transform; }
+.nx-ring.on { opacity: 1; } .nx-ring.act { width: 56px; height: 56px; margin: -11px 0 0 -11px; background: rgba(124, 58, 237, .16); border-color: rgba(167, 139, 250, .9); }
+@media (hover: none), (pointer: coarse) { .nx-ring { display: none; } }
+.nx-mock { --rx: 0deg; --ry: 0deg; transform: perspective(1200px) rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d; transition: transform .18s ease-out; }
+.nx-land-cta[data-state="loading"] { pointer-events: none; opacity: .92; --nx-beam-speed: 1.2s; } .nx-land-cta[data-state="loading"]::after { animation-duration: 1.2s; }
+@media (prefers-reduced-motion: reduce) { .nx-ring { display: none; } .nx-mock { transform: none; } }

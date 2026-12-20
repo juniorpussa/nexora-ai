@@ -791,7 +791,9 @@
     ["Busca e comandos", "Search and commands", "Búsqueda y comandos"],
     ["Indique a NEXORA.AI", "Refer NEXORA.AI", "Recomienda NEXORA.AI"],
     ["Voltar à apresentação", "Back to presentation", "Volver a la presentación"],
-    ["Link de convite copiado", "Invite link copied", "Enlace de invitación copiado"]
+    ["Link de convite copiado", "Invite link copied", "Enlace de invitación copiado"],
+    ["Suporte WhatsApp", "WhatsApp Support", "Soporte WhatsApp"],
+    ["Abrindo estúdio…", "Opening studio…", "Abriendo estudio…"]
   ];
 
   // ---------- glossário (palavras/frases PT -> EN/ES) para textos dinâmicos fora do dicionário ----------
