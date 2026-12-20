@@ -26,7 +26,7 @@ const el = (tag, attrs, kids = []) => { const e = new E(tag, attrs); kids.forEac
 function find(n, id) { if (n.nodeType === 1 && n.id === id) return n; for (const c of n.childNodes || []) { const r = find(c, id); if (r) return r; } return null; }
 function findCls(n, cls) { if (n.nodeType === 1 && (n.className || "").split(" ").includes(cls)) return n; for (const c of n.childNodes || []) { const r = findCls(c, cls); if (r) return r; } return null; }
 
-function boot({ saved } = {}) {
+function boot({ saved, embedded } = {}) {
   const store = saved ? { nx_lang: saved } : {}, events = [], observers = [];
   const clickA = () => "a-handler", clickB = () => "b-handler";
   const doc = { readyState: "complete", title: "NEXORA.AI — Estúdio Cinema IA para E-commerce & TikTok Shop", documentElement: { lang: "" } };
@@ -46,7 +46,7 @@ function boot({ saved } = {}) {
   doc.createElement = (t) => new E(t);
   doc.addEventListener = () => {};
   const win = {
-    document: doc,
+    document: doc, location: { origin: "https://nexora.test" }, top: embedded ? {} : undefined,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
     addEventListener: (t, f) => events.push([t, f]), dispatchEvent: (e) => { events.push(["fired", e]); return true; },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } },
@@ -170,6 +170,61 @@ test("zero custo/zero rede: i18n.js é local e isolado; está carregado no final
   assert(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|import\()/.test(SRC.replace(/\/\/.*$/gm, "")), "nenhuma chamada de rede");
   assert(!/\/api\//.test(SRC.replace(/\/\/.*$/gm, "")));
   assert(/^\/\/ NEXORA\.AI -> i18n/.test(SRC) && SRC.includes("(function (root) {") && SRC.trimEnd().endsWith("this));"), "IIFE isolada");
-  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=1"></script>';
+  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=2"></script>';
   assert(idx.includes(tag)); assert(idx.indexOf(tag) > idx.indexOf("media-library.js") && idx.indexOf(tag) > idx.lastIndexOf("</script>", idx.indexOf(tag) - 1) - 1 && idx.indexOf(tag) < idx.lastIndexOf("</body>"), "no final do body, depois dos demais scripts");
+});
+
+// ---------- Creative Studio (iframe) ----------
+test("Creative Studio: todas as strings do HTML e as 50 descrições de tokens de direção de arte são traduzidas", () => {
+  let h = fs.readFileSync(__dirname + "/../creative-intelligence.html", "utf8");
+  h = h.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<!--[\s\S]*?-->/g, "");
+  const set = new Set(), add = (t) => { t = t.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(); if (t.length >= 3 && /\p{L}/u.test(t)) set.add(t); };
+  for (const m of h.matchAll(/>([^<>]+)</g)) add(m[1]);
+  for (const m of h.matchAll(/\b(placeholder|title|aria-label|alt)="([^"]+)"/g)) add(m[2]);
+  const all = [...set]; assert(all.length >= 40);
+  const keepSame = new Set(["NEXORA", "Headline", "Nicho", "Premium"]);
+  const unchangedEn = all.filter((s) => translate(s, "en") === s && !keepSame.has(s)), unchangedEs = all.filter((s) => translate(s, "es") === s && !keepSame.has(s));
+  assert.deepEqual(unchangedEn, [], "sem tradução EN: " + unchangedEn.join(" | "));
+  assert(unchangedEs.length <= 3, "sem tradução ES: " + unchangedEs.join(" | "));
+  const mjs = fs.readFileSync(__dirname + "/../creative-intelligence.mjs", "utf8");
+  const tokens = [...mjs.matchAll(/T\("[^"]+","[^"]+","[^"]+","([^"]+)","[^"]+"\)/g)].map((m) => m[1]);
+  assert.equal(tokens.length, 50);
+  for (const t of tokens) assert.notEqual(translate(t, "en"), t, "EN: " + t);
+  assert(tokens.filter((t) => translate(t, "es") === t).length <= 8, "ES: poucos termos idênticos ao PT (flare, tilt-shift, flat lay...)");
+  for (const c of ["Iluminação & Atmosfera", "Direção de Arte & Texturas", "Câmera & Foto de Produto", "Linguagem Comercial & UGC", "Estilos & Motores Visuais"]) assert.notEqual(translate(c, "en"), c, c);
+});
+
+test("Creative Studio: mensagens dinâmicas (status, erros, estorno) são traduzidas frase a frase", () => {
+  const cases = [
+    ["Criativo 9:16 pronto. Confira produto e português antes de baixar.", "Creative 9:16 ready. Check the product and the Portuguese text before downloading."],
+    ["Geração interrompida: limite de solicitações. Não houve reenvio automático. Seus créditos foram estornados automaticamente.", "Generation interrupted: request limit. There was no automatic resend. Your credits were automatically refunded."],
+    ["✨ Gerar Criativo Agora · 12 créditos", "✨ Generate Creative Now · 12 credits"],
+    ["Saldo de créditos insuficiente. Recarregue seu saldo ou assine um plano. Nenhum crédito foi cobrado.", "Insufficient credit balance. Top up your balance or subscribe to a plan. No credit was charged."]
+  ];
+  for (const [pt, en] of cases) assert.equal(translate(pt, "en"), en);
+  assert.equal(translate("Gerando textos em português…", "es"), "Generando textos en portugués…");
+});
+
+test("Creative Studio (iframe): sem seletor próprio, segue o idioma da página (storage + postMessage) e não toca #sessionReady", () => {
+  const b = boot({ saved: "en", embedded: true });
+  assert.equal(find(b.body, "nxLangSwitch"), null, "iframe não cria seletor");
+  assert.equal(b.win.nxI18n.lang, "en"); assert.equal(b.nodes.credits.textContent, "✦ 3054 available credits");
+  const ready = el("p", { id: "sessionReady" }, ["Conta verificada: a@b.com · Saldo: 10 créditos"]); b.body.appendChild(ready);
+  const h = (type) => b.events.filter((e) => e[0] === type).map((e) => e[1]);
+  assert(h("message").length === 1 && h("storage").length === 1, "escuta message e storage");
+  h("message")[0]({ origin: "https://nexora.test", data: { type: "nx-lang", lang: "es" } });
+  assert.equal(b.win.nxI18n.lang, "es"); assert.equal(b.nodes.credits.textContent, "✦ 3054 créditos disponibles");
+  h("message")[0]({ origin: "https://evil.test", data: { type: "nx-lang", lang: "pt" } }); assert.equal(b.win.nxI18n.lang, "es", "origem diferente é ignorada");
+  h("storage")[0]({ key: "nx_lang", newValue: "pt" }); assert.equal(b.win.nxI18n.lang, "pt"); assert.equal(b.nodes.credits.textContent, "✦ 3054 créditos disponíveis");
+  h("storage")[0]({ key: "outra", newValue: "en" }); assert.equal(b.win.nxI18n.lang, "pt");
+  b.win.nxI18n.set("en"); assert.equal(ready.childNodes[0].data, "Conta verificada: a@b.com · Saldo: 10 créditos", "#sessionReady é lido por regex no módulo: intocado");
+});
+
+test("Creative Studio: página principal propaga o idioma aos iframes e o HTML carrega o i18n.js antes do módulo", () => {
+  const b = boot(); const sent = [];
+  b.doc.getElementsByTagName = (t) => (t === "iframe" ? [{ contentWindow: { postMessage: (m, o) => sent.push([m, o]) } }] : []);
+  b.win.location = { origin: "https://nexora.test" }; b.win.nxI18n.set("es");
+  assert.equal(JSON.stringify(sent), JSON.stringify([[{ type: "nx-lang", lang: "es" }, "https://nexora.test"]]));
+  const ci = fs.readFileSync(__dirname + "/../creative-intelligence.html", "utf8");
+  assert(ci.includes('<script src="/i18n.js?v=2"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
 });
