@@ -46,8 +46,8 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@800;900&family=Plus+Jakarta+Sans:wght@700;800&family=Poppins:wght@700;800&display=swap" rel="stylesheet" />
-<style id="nxUiClean">/* limpeza visual: painéis técnicos só para Admin (permanecem no DOM) */
-html:not(.nx-admin) #nxHomologPanel,html:not(.nx-admin) #nxV5TimePanel,html:not(.nx-admin) #nxV82Resume,html:not(.nx-admin) #nxRecBar.nx-rec-idle{display:none!important}
+<style id="nxUiClean">/* limpeza visual para TODOS (inclusive Admin): painéis técnicos permanecem no DOM, nunca visíveis na tela principal */
+#nxHomologPanel,#nxV5TimePanel,#nxV82Resume,#nxRecBar.nx-rec-idle{display:none!important}
 </style>
   <style>
     :root {
@@ -19270,7 +19270,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-modular.js?v=821"></script>
   <script src="./nexora-ugc.js?v=1010"></script>
   <script src="./nexora-v5-commercial.js?v=1021"></script>
-  <script src="./nexora-homologacao.js?v=823"></script>
+  <script src="./nexora-homologacao.js?v=824"></script>
 
 <script>
 (function(){
