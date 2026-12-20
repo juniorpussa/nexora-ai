@@ -76,9 +76,7 @@ function oauthUrl(env, platform, state) {
   if (g === "youtube") {
     return "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: (env.YOUTUBE_CLIENT_ID||"").trim(), redirect_uri: ru, response_type: "code", scope: SCOPES.youtube, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state });
   }
-  if (g === "meta") {
-    return "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({ client_id: (env.META_APP_ID||"").trim(), redirect_uri: ru, response_type: "code", scope: SCOPES.meta, state });
-  }
+  if (g === "meta") { const cfg = (env.META_CONFIG_ID||"").trim(); const p = { client_id: (env.META_APP_ID||"").trim(), redirect_uri: ru, response_type: "code", state }; if (cfg) { p.config_id = cfg; p.override_default_response_type = "true"; } else { p.scope = SCOPES.meta; } return "https://facebook.com?" + new URLSearchParams(p); }
   return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({ client_key: (env.TIKTOK_CLIENT_KEY||"").trim(), redirect_uri: ru, response_type: "code", scope: SCOPES.tiktok, state });
 }
 const expiresIn = (s) => (Number(s) > 0 ? new Date(Date.now() + Number(s) * 1000).toISOString() : null);
