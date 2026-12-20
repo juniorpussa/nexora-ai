@@ -170,7 +170,7 @@ test("zero custo/zero rede: i18n.js é local e isolado; está carregado no final
   assert(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|import\()/.test(SRC.replace(/\/\/.*$/gm, "")), "nenhuma chamada de rede");
   assert(!/\/api\//.test(SRC.replace(/\/\/.*$/gm, "")));
   assert(/^\/\/ NEXORA\.AI -> i18n/.test(SRC) && SRC.includes("(function (root) {") && SRC.trimEnd().endsWith("this));"), "IIFE isolada");
-  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=3"></script>';
+  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=4"></script>';
   assert(idx.includes(tag)); assert(idx.indexOf(tag) > idx.indexOf("media-library.js") && idx.indexOf(tag) > idx.lastIndexOf("</script>", idx.indexOf(tag) - 1) - 1 && idx.indexOf(tag) < idx.lastIndexOf("</body>"), "no final do body, depois dos demais scripts");
 });
 
@@ -226,7 +226,7 @@ test("Creative Studio: página principal propaga o idioma aos iframes e o HTML c
   b.win.location = { origin: "https://nexora.test" }; b.win.nxI18n.set("es");
   assert.equal(JSON.stringify(sent), JSON.stringify([[{ type: "nx-lang", lang: "es" }, "https://nexora.test"]]));
   const ci = fs.readFileSync(__dirname + "/../creative-intelligence.html", "utf8");
-  assert(ci.includes('<script src="/i18n.js?v=3"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
+  assert(ci.includes('<script src="/i18n.js?v=4"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
 });
 
 // ---------- Superprodução: recuperação, tempos, Diretor IA, Homologação ----------

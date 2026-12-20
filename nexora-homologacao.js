@@ -12,6 +12,7 @@
   var W = 720, H = 1280;
   var S = (window.__nxHomolog = window.__nxHomolog || { t1: null, t2: null, t3: null });
   var running = false, ctrl = null;
+  try { if (localStorage.getItem("nxHomologAdmin") === "1") document.documentElement.classList.add("nx-admin"); } catch (e) {} // painel técnico: visível só para Admin autenticado
 
   // ---------------------------------------------------------------- UI
   function el(tag, css, html) { var e = document.createElement(tag); if (css) e.style.cssText = css; if (html != null) e.innerHTML = html; return e; }
@@ -61,7 +62,7 @@
     [1, 2, 3, 4, 5].forEach(function (n) { document.getElementById("nxHm53b" + n).addEventListener("click", function () { runV53(n); }); });
     v53status();
     // detecta conta admin de homologação (sem custo): ativa o bloqueio do comercial completo até os 5 testes passarem
-    setTimeout(function () { api({ task: "homolog_start", test: 1 }).then(function () { try { localStorage.setItem("nxHomologAdmin", "1"); } catch (e) {} }).catch(function () { try { localStorage.removeItem("nxHomologAdmin"); } catch (e) {} }); }, 4000);
+    setTimeout(function () { api({ task: "homolog_start", test: 1 }).then(function () { try { localStorage.setItem("nxHomologAdmin", "1"); } catch (e) {} document.documentElement.classList.add("nx-admin"); }).catch(function () { try { localStorage.removeItem("nxHomologAdmin"); } catch (e) {} document.documentElement.classList.remove("nx-admin"); }); }, 4000);
     document.getElementById("nxHmVal1").addEventListener("click", function () { runV52(validateAudio); });
     document.getElementById("nxHmVal2").addEventListener("click", function () { runV52(validateMotion); });
     document.getElementById("nxHmCancel").addEventListener("click", function () { if (ctrl) ctrl.abort(); log("⛔ Cancelado pelo usuário (jobs já enviados continuam cobrados na fal.ai)."); });

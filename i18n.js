@@ -104,6 +104,11 @@
     ["Copiar Tudo", "Copy All", "Copiar Todo"],
     ["Regenerar SEO", "Regenerate SEO", "Regenerar SEO"],
     // avançado
+    ["Configurações Avançadas (padrão já ativo)", "Advanced Settings (already on by default)", "Configuración Avanzada (ya activa por defecto)"],
+    ["Seguro para anúncios:", "Ad-safe:", "Seguro para anuncios:"],
+    ["sem preço na fala, produto sempre em destaque.", "no price in the speech, product always in the spotlight.", "sin precio en el habla, producto siempre destacado."],
+    ["Modo Cinema Premium", "Premium Cinema Mode", "Modo Cine Premium"],
+    ["— gancho de impacto, produto em destaque e finalização profissional, com revisão automática de qualidade.", "— impact hook, product in the spotlight and professional finishing, with automatic quality review.", "— gancho de impacto, producto destacado y acabado profesional, con revisión automática de calidad."],
     ["Configurações Avançadas: Motor 3D, Coreografia, Edição & Limite de Tempo (padrão ativo)", "Advanced Settings: 3D Engine, Choreography, Editing & Time Limit (default on)", "Configuración Avanzada: Motor 3D, Coreografía, Edición y Límite de Tiempo (predeterminado activo)"],
     ["Motor de Vídeo 3D", "3D Video Engine", "Motor de Video 3D"],
     ["Acabamento da Montagem", "Edit Finish", "Acabado del Montaje"],

@@ -46,6 +46,9 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@800;900&family=Plus+Jakarta+Sans:wght@700;800&family=Poppins:wght@700;800&display=swap" rel="stylesheet" />
+<style id="nxUiClean">/* limpeza visual: painéis técnicos só para Admin (permanecem no DOM) */
+html:not(.nx-admin) #nxHomologPanel,html:not(.nx-admin) #nxV5TimePanel,html:not(.nx-admin) #nxV82Resume,html:not(.nx-admin) #nxRecBar.nx-rec-idle{display:none!important}
+</style>
   <style>
     :root {
       --bg-page: #05080f;
@@ -1616,7 +1619,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 <!-- NEXORA V114.0: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
-            <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (padrão ativo)</summary>
+            <summary>⚙️ Configurações Avançadas (padrão já ativo)</summary>
             <div class="adv-body">
               <div class="grid-3">
                 <div>
@@ -2107,7 +2110,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <li><span>🎬</span><span><strong>105 Universos Cinema + 105 Imagens</strong> universais p/ qualquer produto físico.</span></li>
                 <li><span>🎙️</span><span><strong>60 Vozes PT-BR (30 Masc + 30 Fem)</strong> com roteiros persuasivos inéditos.</span></li>
                 <li><span>📝</span><span><strong>Legendas TikTok Shop 23px</strong> com sincronia por relógio de áudio e grafia travada.</span></li>
-                <li><span>🛡️</span><span><strong>100% Blindado:</strong> zero preço na fala, produto na zona segura superior.</span></li>
+                <li><span>🛡️</span><span><strong>Seguro para anúncios:</strong> sem preço na fala, produto sempre em destaque.</span></li>
               </ul>
             </div>
           </div>
@@ -19266,8 +19269,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
   <script src="./nexora-ugc.js?v=1010"></script>
-  <script src="./nexora-v5-commercial.js?v=1020"></script>
-  <script src="./nexora-homologacao.js?v=822"></script>
+  <script src="./nexora-v5-commercial.js?v=1021"></script>
+  <script src="./nexora-homologacao.js?v=823"></script>
 
 <script>
 (function(){
@@ -19559,6 +19562,6 @@ window.NEXORA_FIVE_CUT_CONFIG = {
   });
 })();
 </script>
-<script src="./i18n.js?v=3"></script>
+<script src="./i18n.js?v=4"></script>
 </body>
 </html>

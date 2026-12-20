@@ -2435,7 +2435,7 @@
     var on = true; try { on = localStorage.getItem("nxV5Engine") !== "0"; } catch (e) {}
     var row = document.createElement("label");
     row.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:12px;line-height:1.45;color:#cbd5e1;cursor:pointer;";
-    row.innerHTML = '<input type="checkbox" id="nxV5Toggle" ' + (on ? "checked" : "") + ' style="margin-top:2px"> <span><b style="color:#fde047">Motor V5.5 • Hollywood Product Superstar</b> — Gancho (Kling 3.0 Pro FLF) → ~60% produto em plataforma premium (recorte higienizado e validado) + ações reais distintas + demonstração real → Hero final, 12–16 planos em 15s, com auditoria automática e cache seletivo.</span>';
+    row.innerHTML = '<input type="checkbox" id="nxV5Toggle" ' + (on ? "checked" : "") + ' style="margin-top:2px"> <span><b style="color:#fde047">Modo Cinema Premium</b> — gancho de impacto, produto em destaque e finalização profissional, com revisão automática de qualidade.</span>';
     anchor.parentNode.insertBefore(row, anchor);
     row.querySelector("input").addEventListener("change", function (e) { try { localStorage.setItem("nxV5Engine", e.target.checked ? "1" : "0"); } catch (err) {} });
   }
@@ -2605,6 +2605,7 @@
     if (REC.state === "pick" && REC.picker) h = '<b style="color:#fbbf24">✎ REEDITAR COMERCIAL EXISTENTE</b> — escolha a produção (todos os clipes disponíveis):<br>' + REC.picker.map(function (x) { var p = String(x.clientRun).split("|"); return '<button type="button" data-rec="pick" data-run="' + String(x.clientRun).replace(/"/g, "") + '" style="' + BTN + '">' + p[0] + " s • " + (p[1] || "") + " • " + x.clips + " clipes • " + String(x.updatedAt || "").slice(0, 16).replace("T", " ") + "</button>"; }).join("");
     if (REC.state !== "running" && REC.state !== "scanning") h += '<br><button type="button" data-rec="reedit" style="' + BTN + '">✎ REEDITAR COMERCIAL EXISTENTE (sem regerar clipes)</button>';
     el.innerHTML = h; el.style.display = "block";
+    el.classList.toggle("nx-rec-idle", !(rr && (REC.state === "ready" || REC.state === "running" || REC.state === "error")) && !(REC.state === "pick" && REC.picker)); // só aparece quando há produção interrompida de fato
   }
   function recSet(st, msg) { REC.state = st; if (msg !== undefined) REC.msg = msg; REC.log.push(st); try { if (REC.cand && st === "running") localStorage.setItem("nxV5RecState", JSON.stringify({ runKey: REC.cand.runKey, state: st, at: Date.now() })); } catch (e) {} recRender(); }
   async function recBudget(sec) { try { var tk = await v82Token(sec || 15); REC.budget = await api({ task: "v5_budget", token: tk }); } catch (e) { REC.budget = null; } return REC.budget; }
