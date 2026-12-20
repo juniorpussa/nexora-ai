@@ -166,6 +166,21 @@ test("status informa chaves ausentes no servidor sem expor valores", async () =>
   assert(!JSON.stringify(r.data).includes("yt-sec"));
 });
 
+test("hashtags como string (JSON, espaços/vírgulas, array Postgres) são normalizadas e nunca quebram .join", async () => {
+  const base = { action: "publish-or-schedule", platforms: ["youtube"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", caption: "Legenda", scheduledFor: new Date(Date.now() + 7200e3).toISOString() };
+  for (const h of ['["achadinhos","#moda"]', "#achadinhos #moda", "achadinhos, moda", "{achadinhos,moda}"]) {
+    const n = tables.scheduled_posts.length;
+    const r = await call({ ...base, hashtags: h });
+    assert.equal(r.status, 200, h); assert.equal(r.data.results[0].status, "pending", h);
+    assert.deepEqual(tables.scheduled_posts[n].hashtags, ["#achadinhos", "#moda"], h);
+  }
+  assert.deepEqual((await call({ ...base, hashtags: null })).status, 200);
+  // Linha já salva com hashtags em string (legado) também publica sem erro.
+  tables.scheduled_posts.push({ id: "00000000-0000-0000-0000-" + String(nextId++).padStart(12, "0"), user_id: U1, platform: "facebook", media_type: "video", media_url: "https://cdn.example.com/v.mp4", caption: "Legado", hashtags: '["#a","#b"]', scheduled_for: new Date(Date.now() - 60e3).toISOString(), status: "pending", claimed_at: null });
+  const cr = await get("action=cron-dispatch", { headers: { "x-cron-secret": "cron-secret" } });
+  assert.equal(cr.status, 200);
+});
+
 test("agendamento futuro grava pending; passado, sem URL pública ou sem legenda é recusado", async () => {
   const base = { action: "publish-or-schedule", platforms: ["youtube", "instagram"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", caption: "Legenda", hashtags: ["achadinhos", "#moda", "bad tag!"] };
   const ok = await call({ ...base, scheduledFor: new Date(Date.now() + 7200e3).toISOString() });

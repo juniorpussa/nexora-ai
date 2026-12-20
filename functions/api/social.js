@@ -203,7 +203,17 @@ async function freshToken(env, conn) {
   await fetch(sbUrl(env, `social_connections?id=eq.${conn.id}&user_id=eq.${conn.user_id}`), { method: "PATCH", headers: sbH(env), body: JSON.stringify(patch) }).catch(() => {});
   return patch.access_token;
 }
-const fullText = (post) => [post.caption, (post.hashtags || []).join(" ")].filter(Boolean).join("\n\n").slice(0, 2200);
+// Normaliza hashtags vindas como Array, JSON-string de array, string comum ("#a #b", "a, b") ou nulo — nunca lança.
+function toHashtagArray(v) {
+  if (Array.isArray(v)) return v;
+  if (typeof v !== "string") return [];
+  const t = v.trim();
+  if (!t) return [];
+  if (t[0] === "[" || t[0] === '"') { try { const j = JSON.parse(t); if (Array.isArray(j)) return j; if (typeof j === "string") return toHashtagArray(j); } catch (_) {} }
+  if (t[0] === "{" && t.endsWith("}")) return t.slice(1, -1).split(",").map((x) => x.replace(/^"|"$/g, "")); // formato text[] do Postgres
+  return t.split(/[\s,;]+/).filter(Boolean);
+}
+const fullText = (post) => [post.caption, toHashtagArray(post.hashtags).join(" ")].filter(Boolean).join("\n\n").slice(0, 2200);
 async function gfetch(url, init) {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(25000) }).catch(() => null);
   const d = await r?.json().catch(() => null);
@@ -314,7 +324,7 @@ async function actDisconnect(env, user, body) {
 }
 function cleanHashtags(v) {
   const out = [];
-  for (const raw of Array.isArray(v) ? v : []) {
+  for (const raw of toHashtagArray(v)) {
     const t = String(raw || "").trim().replace(/^#+/, "");
     if (/^[\p{L}\p{N}_]{1,60}$/u.test(t) && !out.includes("#" + t)) out.push("#" + t);
   }
