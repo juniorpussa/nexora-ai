@@ -170,7 +170,7 @@ test("zero custo/zero rede: i18n.js é local e isolado; está carregado no final
   assert(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|import\()/.test(SRC.replace(/\/\/.*$/gm, "")), "nenhuma chamada de rede");
   assert(!/\/api\//.test(SRC.replace(/\/\/.*$/gm, "")));
   assert(/^\/\/ NEXORA\.AI -> i18n/.test(SRC) && SRC.includes("(function (root) {") && SRC.trimEnd().endsWith("this));"), "IIFE isolada");
-  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=6"></script>';
+  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=7"></script>';
   assert(idx.includes(tag)); assert(idx.indexOf(tag) > idx.indexOf("media-library.js") && idx.indexOf(tag) > idx.lastIndexOf("</script>", idx.indexOf(tag) - 1) - 1 && idx.indexOf(tag) < idx.lastIndexOf("</body>"), "no final do body, depois dos demais scripts");
 });
 
@@ -226,7 +226,7 @@ test("Creative Studio: página principal propaga o idioma aos iframes e o HTML c
   b.win.location = { origin: "https://nexora.test" }; b.win.nxI18n.set("es");
   assert.equal(JSON.stringify(sent), JSON.stringify([[{ type: "nx-lang", lang: "es" }, "https://nexora.test"]]));
   const ci = fs.readFileSync(__dirname + "/../creative-intelligence.html", "utf8");
-  assert(ci.includes('<script src="/i18n.js?v=6"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
+  assert(ci.includes('<script src="/i18n.js?v=7"></script>') && ci.indexOf("/i18n.js") < ci.indexOf("creative-intelligence-ui.mjs"));
 });
 
 // ---------- Superprodução: recuperação, tempos, Diretor IA, Homologação ----------
@@ -284,7 +284,7 @@ test("Superprodução: painel Homologação V5.0 completo", () => {
 
 // ---------- Hero cinematográfico (nexora-cinema-skin) ----------
 test("Hero Cinema UI: todos os textos do hero (extraídos do JS) são traduzidos e arquivos estão ligados no index.html", () => {
-  const js = fs.readFileSync(__dirname + "/../nexora-cinema-skin.js", "utf8");
+  const js = fs.readFileSync(__dirname + "/../nexora-cinema-skin.js", "utf8").split("function landing()")[0].split("function hero()")[1];
   const texts = new Set();
   for (const m of js.matchAll(/<(?:span|b|small|h2|button)[^>]*>([^<]+)</g)) { const t = m[1].replace(/&amp;/g, "&").trim(); if (/\p{L}/u.test(t) && !/[+"?]/.test(t) && !/^➜$/.test(t)) texts.add(t); }
   for (const t of ["Minimizar", "Expandir"]) texts.add(t);
@@ -294,4 +294,17 @@ test("Hero Cinema UI: todos os textos do hero (extraídos do JS) são traduzidos
   const h = fs.readFileSync(__dirname + "/../index.html", "utf8");
   assert(h.includes('nexora-cinema-skin.css') && h.includes('nexora-cinema-skin.js') && h.indexOf("nexora-cinema-skin.js") < h.indexOf("/i18n.js") || h.indexOf("nexora-cinema-skin.js") < h.indexOf("i18n.js?v="));
   assert(fs.existsSync(__dirname + "/../nexora-cinema-ui.js") && fs.readFileSync(__dirname + "/../nexora-cinema-ui.js", "utf8").includes("nxSmartPromptPanel"), "nexora-cinema-ui.js (Diretor IA) preservado");
+});
+
+test("Landing imersiva: todos os textos (extraídos do JS) em EN/ES e comportamento de sessão presente", () => {
+  const js = fs.readFileSync(__dirname + "/../nexora-cinema-skin.js", "utf8");
+  const start = js.indexOf('L.innerHTML ='), seg = js.slice(start, js.indexOf("main.insertBefore(L", start)), texts = new Set();
+  for (const m of seg.matchAll(/<(?:b|small|h2|h3|em|p|button|div)[^>]*>([^<]+)</g)) { const t = m[1].replace(/&amp;/g, "&").trim(); if (/\p{L}/u.test(t) && !/[+"']/.test(t) && !/^➜$/.test(t)) texts.add(t); }
+  texts.add("Apresentação");
+  assert(texts.size >= 14, "extraiu " + texts.size);
+  const same = new Set(["NEXORA.AI", "Cinema Engine", "Creative Studio", "YouTube • Instagram • TikTok • Facebook", "4 Redes"]);
+  for (const t of texts) { if (same.has(t)) continue; assert.notEqual(translate(t, "en"), t, "EN: " + t); assert.notEqual(translate(t, "es"), t, "ES: " + t); }
+  assert.equal(translate("Acessar Estúdio", "en"), "Access Studio");
+  assert.equal(translate("Voz & Narração", "en"), "Voice & Narration");
+  assert(/openAuthModal/.test(js) && /nx-landing-on/.test(js) && /sb-\.\+-auth-token/.test(js));
 });

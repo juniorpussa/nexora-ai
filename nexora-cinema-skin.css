@@ -145,3 +145,51 @@ html.nx-clean header.navbar { display: none !important; }              /* cabeç
 .mode-switch { top: 60px; }
 .nx-hero[data-min="1"] { margin-bottom: 10px; border-radius: 16px; }
 #slaBarWrap .adv-body > #nxAltSidesBox, #slaBarWrap .adv-body > #nxMotorCustoBox, #slaBarWrap .adv-body > #nxSubOptionsGrid, #slaBarWrap .adv-body > #nxProExtrasDetails { margin-top: 12px; }
+
+/* ======================= LANDING PAGE IMERSIVA (visitantes / "Apresentação") ======================= */
+#nxCinHero { display: none !important; }                  /* o hero antigo fica no DOM; a landing o substitui */
+#nxLanding { display: none; position: relative; margin: 0 0 22px; padding: clamp(28px, 5vw, 64px) clamp(18px, 4vw, 48px); border-radius: 30px; overflow: hidden; text-align: center;
+  border: 1px solid var(--nx-glass-line); border-top-color: rgba(255, 255, 255, .3);
+  background: radial-gradient(900px 420px at 50% -10%, rgba(124, 58, 237, .35), transparent 70%), radial-gradient(700px 380px at 90% 110%, rgba(6, 182, 212, .22), transparent 70%), rgba(10, 13, 26, .6);
+  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); box-shadow: 0 1px 0 rgba(255, 255, 255, .2) inset, 0 40px 100px rgba(5, 6, 10, .65), 0 0 80px rgba(124, 58, 237, .2); }
+html.nx-landing-on #nxLanding { display: block; }
+.nx-land-logo { position: relative; width: 84px; height: 84px; margin: 0 auto 18px; display: grid; place-items: center; border-radius: 50%; }
+.nx-land-logo::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(from 0deg, #7c3aed, #06b6d4, #a78bfa, #7c3aed); filter: blur(.4px); animation: nxSpin 6s linear infinite;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
+.nx-land-logo::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(circle, rgba(124, 58, 237, .45), transparent 68%); z-index: -1; }
+.nx-land-logo svg { width: 62px; height: 62px; }
+@keyframes nxSpin { to { transform: rotate(360deg); } }
+.nx-land-brand { font: 700 15px var(--nx-font-display); letter-spacing: .28em; color: #c4b5fd; margin-bottom: 14px; }
+.nx-land-title { margin: 0 auto 12px; max-width: 900px; font: 700 clamp(28px, 5.2vw, 58px)/1.06 var(--nx-font-display); letter-spacing: -.02em;
+  background: linear-gradient(100deg, #fff 0%, #ddd6fe 38%, #67e8f9 78%, #fde68a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.nx-land-sub { max-width: 640px; margin: 0 auto 22px; color: #b6bfdc; font-size: clamp(14px, 1.6vw, 17px); line-height: 1.6; }
+.nx-land-cta { display: inline-block; width: auto !important; padding: 16px 38px !important; font-size: 16px !important; cursor: pointer; }
+.nx-land-close { display: none; margin-left: 10px; cursor: pointer; padding: 15px 22px; border-radius: 16px; border: 1px solid var(--nx-glass-line); background: rgba(255, 255, 255, .06); color: #e2e8f0; font: 700 14px var(--nx-font-ui); }
+html.nx-logged .nx-land-close { display: inline-block; }
+.nx-land-stage { display: grid; grid-template-columns: 1fr auto 1.25fr auto 1fr; gap: 14px; align-items: center; margin: 38px auto 6px; max-width: 980px; perspective: 1000px; }
+.nx-land-node { --rx: 0deg; --ry: 0deg; padding: 18px 14px; border-radius: 20px; background: linear-gradient(160deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03)); border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .45); transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d; transition: transform .18s ease-out, box-shadow .2s ease; }
+.nx-land-node:hover { box-shadow: 0 26px 60px rgba(124, 58, 237, .45), 0 0 34px rgba(6, 182, 212, .28); }
+.nx-land-node .ico { display: block; font-size: 34px; transform: translateZ(34px); filter: drop-shadow(0 8px 14px rgba(6, 182, 212, .55)); }
+.nx-land-node b { display: block; margin-top: 6px; font: 700 14px var(--nx-font-display); color: #fff; transform: translateZ(20px); }
+.nx-land-node small { display: block; margin-top: 3px; color: #a5b4fc; font-size: 11.5px; }
+.nx-film { display: flex; justify-content: center; gap: 6px; margin: 6px 0 4px; transform: translateZ(26px); }
+.nx-film i { width: 34px; height: 52px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .3); background: linear-gradient(160deg, rgba(124, 58, 237, .6), rgba(6, 182, 212, .5)); box-shadow: inset 0 0 0 3px rgba(5, 6, 10, .55), 0 6px 14px rgba(0, 0, 0, .45); }
+.nx-film i:nth-child(2) { transform: translateY(-6px); } .nx-film i:nth-child(3) { transform: translateY(2px); background: linear-gradient(160deg, rgba(245, 158, 11, .6), rgba(124, 58, 237, .5)); }
+.nx-land-arrow { font-size: 24px; color: var(--nx-cyan); text-shadow: 0 0 14px var(--nx-cyan); animation: nxArrow 1.8s ease-in-out infinite; }
+.nx-land-pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 34px auto 0; max-width: 1040px; text-align: left; }
+.nx-pillar { --mx: -999px; --my: -999px; position: relative; padding: 22px; border-radius: 22px; border: 1px solid var(--nx-glass-line); border-top-color: rgba(255, 255, 255, .3);
+  background: radial-gradient(360px circle at var(--mx) var(--my), rgba(124, 58, 237, .22), transparent 70%), linear-gradient(160deg, rgba(22, 27, 46, .7), rgba(10, 13, 24, .6));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset, 0 20px 50px rgba(0, 0, 0, .45); transition: transform .2s ease, border-color .2s ease; }
+.nx-pillar:hover { transform: translateY(-4px); border-color: rgba(167, 139, 250, .5); }
+.nx-pillar .ico { font-size: 26px; display: block; margin-bottom: 10px; filter: drop-shadow(0 0 12px rgba(124, 58, 237, .7)); }
+.nx-pillar h3 { margin: 0 0 2px; font-size: 18px; } .nx-pillar em { display: block; font-style: normal; color: #67e8f9; font-size: 12px; font-weight: 700; letter-spacing: .06em; margin-bottom: 8px; }
+.nx-pillar p { margin: 0; color: #aab4d4; font-size: 13.5px; line-height: 1.55; }
+.nx-apres-btn { cursor: pointer; border: 1px solid var(--nx-glass-line); background: rgba(255, 255, 255, .06); color: #ddd6fe; border-radius: 999px; padding: 6px 14px; font: 700 12px var(--nx-font-ui); margin-left: 6px; }
+.nx-apres-btn:hover { background: rgba(124, 58, 237, .25); }
+.nx-exec-left .brand-wrap { cursor: pointer; }
+@media (max-width: 820px) {
+  .nx-land-stage { grid-template-columns: 1fr; } .nx-land-arrow { transform: rotate(90deg); animation: none; justify-self: center; }
+  .nx-land-pillars { grid-template-columns: 1fr; } .nx-land-close { margin: 10px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .nx-land-logo::before, .nx-land-arrow { animation: none !important; } .nx-land-node, .nx-pillar { transition: none !important; } }

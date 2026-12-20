@@ -104,6 +104,19 @@
     ["Copiar Tudo", "Copy All", "Copiar Todo"],
     ["Regenerar SEO", "Regenerate SEO", "Regenerar SEO"],
     // avançado
+    // Landing Page imersiva (nexora-cinema-skin.js)
+    ["Transforme produtos em campanhas. Da foto de produto à campanha completa.", "Turn products into campaigns. From a product photo to a complete campaign.", "Transforma productos en campañas. De la foto del producto a la campaña completa."],
+    ["Envie uma foto e receba vídeo, criativos e publicação — tudo em um só estúdio.", "Upload a photo and get video, creatives and publishing — all in one studio.", "Sube una foto y recibe video, creativos y publicación — todo en un solo estudio."],
+    ["Acessar Estúdio", "Access Studio", "Acceder al Estudio"], ["Voltar ao Estúdio", "Back to Studio", "Volver al Estudio"], ["Apresentação", "Overview", "Presentación"],
+    ["Foto de Produto", "Product Photo", "Foto de Producto"], ["Envie uma única foto", "Upload a single photo", "Sube una sola foto"],
+    ["Rolo de Filme • Cenas 3D", "Film Reel • 3D Scenes", "Rollo de Película • Escenas 3D"], ["Roteiro, voz, trilha e cenas", "Script, voice, soundtrack and scenes", "Guion, voz, banda sonora y escenas"],
+    ["Comercial Pronto + Publicação em 4 Redes", "Finished Commercial + Publishing on 4 Networks", "Comercial Listo + Publicación en 4 Redes"], ["YouTube • Instagram • TikTok • Facebook", "YouTube • Instagram • TikTok • Facebook", "YouTube • Instagram • TikTok • Facebook"],
+    ["Cinema Engine", "Cinema Engine", "Cinema Engine"], ["Vídeos 9:16", "9:16 Videos", "Videos 9:16"],
+    ["Comerciais verticais com narração, trilha, legendas e cenas 3D adaptadas ao nicho do produto.", "Vertical commercials with narration, soundtrack, captions and 3D scenes tailored to the product's niche.", "Comerciales verticales con narración, banda sonora, subtítulos y escenas 3D adaptadas al nicho del producto."],
+    ["Creative Studio", "Creative Studio", "Creative Studio"], ["Criativos & Thumbnails", "Creatives & Thumbnails", "Creativos y Miniaturas"],
+    ["Imagens publicitárias em vários formatos, com textos e chamadas totalmente editáveis.", "Advertising images in multiple formats, with fully editable text and calls to action.", "Imágenes publicitarias en varios formatos, con textos y llamadas totalmente editables."],
+    ["Publicação & Agendamento", "Publishing & Scheduling", "Publicación y Programación"], ["4 Redes", "4 Networks", "4 Redes"],
+    ["Publique ou agende em YouTube, Instagram, TikTok e Facebook sem sair do estúdio.", "Publish or schedule on YouTube, Instagram, TikTok and Facebook without leaving the studio.", "Publica o programa en YouTube, Instagram, TikTok y Facebook sin salir del estudio."],
     // Limpeza visual: labels curtos
     ["Estilo Visual", "Visual Style", "Estilo Visual"], ["🎬 Estilo Visual", "🎬 Visual Style", "🎬 Estilo Visual"],
     ["🌍 Cenário do Vídeo", "🌍 Video Scene", "🌍 Escenario del Video"], ["Cenário do Vídeo", "Video Scene", "Escenario del Video"],
