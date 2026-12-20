@@ -1,0 +1,175 @@
+// Testes GRATUITOS do i18n (PT | EN | ES): DOM simulado em memória, nenhuma rede, nenhuma API.
+const test = require("node:test"), assert = require("node:assert/strict");
+const fs = require("node:fs"), vm = require("node:vm");
+const SRC = fs.readFileSync(__dirname + "/../i18n.js", "utf8");
+const { translate } = require("../i18n.js");
+
+// ---------- DOM mínimo ----------
+class N { constructor(t) { this.nodeType = t; this.parentNode = null; this.childNodes = []; } }
+class T extends N { constructor(d) { super(3); this.data = d; } get textContent() { return this.data; } }
+class E extends N {
+  constructor(tag, attrs = {}) { super(1); this.tagName = tag.toUpperCase(); this.attrs = { ...attrs }; this.handlers = {}; }
+  get id() { return this.attrs.id || ""; } set id(v) { this.attrs.id = v; }
+  get className() { return this.attrs.class || ""; } set className(v) { this.attrs.class = v; }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  removeAttribute(k) { delete this.attrs[k]; }
+  hasAttribute(k) { return k in this.attrs; }
+  appendChild(c) { c.parentNode = this; this.childNodes.push(c); return c; }
+  insertBefore(c, ref) { c.parentNode = this; const i = ref ? this.childNodes.indexOf(ref) : -1; if (i < 0) this.childNodes.push(c); else this.childNodes.splice(i, 0, c); return c; }
+  addEventListener(t, f) { this.handlers[t] = f; }
+  get textContent() { return this.childNodes.map((c) => c.textContent).join(""); } set textContent(v) { this.childNodes = []; this.appendChild(new T(String(v))); }
+  get text() { return this.textContent; }
+  set type(v) { this.attrs.type = v; }
+}
+const el = (tag, attrs, kids = []) => { const e = new E(tag, attrs); kids.forEach((k) => e.appendChild(typeof k === "string" ? new T(k) : k)); return e; };
+function find(n, id) { if (n.nodeType === 1 && n.id === id) return n; for (const c of n.childNodes || []) { const r = find(c, id); if (r) return r; } return null; }
+function findCls(n, cls) { if (n.nodeType === 1 && (n.className || "").split(" ").includes(cls)) return n; for (const c of n.childNodes || []) { const r = findCls(c, cls); if (r) return r; } return null; }
+
+function boot({ saved } = {}) {
+  const store = saved ? { nx_lang: saved } : {}, events = [], observers = [];
+  const clickA = () => "a-handler", clickB = () => "b-handler";
+  const doc = { readyState: "complete", title: "NEXORA.AI — Estúdio Cinema IA para E-commerce & TikTok Shop", documentElement: { lang: "" } };
+  const nav = el("div", { class: "nav-right" }, [el("span", { class: "trust-chip" }, ["🎙️ 60 Vozes PT-BR"])]);
+  const credits = el("span", { id: "nxExecCreditsPill" }, ["✦ 3054 créditos disponíveis"]);
+  const goBtn = el("button", { id: "btnGo", title: "Gerar Vídeo agora" }, ["🎬 Gerar Vídeo (10s)"]); goBtn.onclick = clickA;
+  const sel = el("select", { id: "voiceSel" }, [el("option", { value: "adam" }, ["Vozes Masculinas (30)"]), el("option", { value: "x" }, ["Sem Legenda (Limpo)"])]);
+  const dock = el("button", { id: "btnDockBuild" }, ["🎬 Gerar Vídeo (10s • 6 Cortes)"]);
+  const qs = el("span", { id: "nxQsDur" }, ["10s (6 Cortes)"]);
+  const ta = el("textarea", { id: "script", placeholder: "Digite o texto da sua narração aqui ou gere uma persuasiva acima..." }, ["Meu roteiro em português do usuário"]);
+  const inp = el("input", { id: "prod", placeholder: "Ex: Óculos de Sol / Tênis Esportivo / Perfume Árabe / Relógio" });
+  const cnt = el("div", { id: "mlCount", "aria-label": "Fechar" }, ["1 item salvo"]);
+  const body = el("body", {}, [nav, credits, goBtn, sel, dock, qs, ta, inp, cnt, el("p", { id: "pad" }, ["  Salvar Produto  "])]);
+  doc.body = body; doc.head = el("head"); body.parentNode = null;
+  doc.getElementById = (id) => find(body, id) || (doc.head.childNodes.find((c) => c.id === id) || null);
+  doc.querySelector = (sel2) => (sel2.startsWith(".") ? findCls(body, sel2.slice(1).split(",")[0].trim()) : null);
+  doc.createElement = (t) => new E(t);
+  doc.addEventListener = () => {};
+  const win = {
+    document: doc,
+    localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
+    addEventListener: (t, f) => events.push([t, f]), dispatchEvent: (e) => { events.push(["fired", e]); return true; },
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } },
+    MutationObserver: class { constructor(cb) { this.cb = cb; observers.push(this); } observe() {} takeRecords() { return []; } }
+  };
+  const ctx = { window: win, document: doc, setTimeout, clearTimeout, console, Date, Promise, JSON, WeakMap };
+  vm.createContext(ctx); vm.runInContext(SRC, ctx);
+  return { win, doc, body, store, events, observers, nodes: { nav, credits, goBtn, sel, dock, qs, ta, inp, cnt }, clickA, clickB };
+}
+const snapshot = (b) => JSON.stringify([b.nodes.nav.childNodes[1] && b.nodes.nav.childNodes[1].textContent, b.nodes.credits.textContent, b.nodes.goBtn.textContent, b.nodes.goBtn.attrs.title, b.nodes.cnt.textContent, b.nodes.inp.attrs.placeholder, b.doc.title, b.nodes.cnt.attrs["aria-label"], find(b.body, "pad").textContent]);
+
+test("tradução pura: PT -> EN -> ES com regras para strings dinâmicas (números/variáveis)", () => {
+  const cases = [
+    ["✦ 3054 créditos disponíveis", "✦ 3054 available credits", "✦ 3054 créditos disponibles"],
+    ["+ 3054 créditos disponíveis", "+ 3054 available credits", "+ 3054 créditos disponibles"],
+    ["1 item salvo", "1 saved item", "1 elemento guardado"],
+    ["12 itens salvos", "12 saved items", "12 elementos guardados"],
+    ["10s (6 Cortes)", "10s (6 Cuts)", "10s (6 Cortes)"],
+    ["🎬 Gerar Vídeo (10s • 15-18 Cortes)", "🎬 Generate Video (10s • 15-18 Cuts)", "🎬 Generar Video (10s • 15-18 Cortes)"],
+    ["Planos e Recarga", "Plans & Top-up", "Planes y Recarga"], ["Sair", "Sign out", "Salir"], ["Extrato", "Statement", "Extracto"], ["Painel Admin", "Admin Panel", "Panel Admin"],
+    ["🎬 Superprodução", "🎬 Super Production", "🎬 Superproducción"], ["📲 Publicar & Agendar", "📲 Publish & Schedule", "📲 Publicar y Programar"], ["🗂️ Minha Biblioteca", "🗂️ My Library", "🗂️ Mi Biblioteca"]
+  ];
+  for (const [pt, en, es] of cases) { assert.equal(translate(pt, "en"), en, pt); assert.equal(translate(pt, "es"), es, pt); assert.equal(translate(pt, "pt"), pt); }
+  assert.equal(translate("  Salvar Produto  ", "en"), "  Save Product  ", "preserva espaços nas bordas");
+  assert.equal(translate("Texto totalmente desconhecido qwxyz", "en"), "Texto totalmente desconhecido qwxyz", "sem tradução conhecida: mantém");
+  assert.equal(translate(null, "en"), ""); assert.equal(translate(undefined, "es"), ""); assert.equal(translate(123, "en"), "123");
+});
+
+test("cobertura: a interface estática do index.html é traduzida (>= 90% das strings visíveis mudam em EN e ES)", () => {
+  let h = fs.readFileSync(__dirname + "/../index.html", "utf8");
+  h = h.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<!--[\s\S]*?-->/g, "");
+  const set = new Set(), add = (t) => { t = t.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(); if (t.length >= 2 && /\p{L}/u.test(t) && !/[{};]/.test(t)) set.add(t); };
+  for (const m of h.matchAll(/>([^<>]+)</g)) add(m[1]);
+  for (const m of h.matchAll(/\b(placeholder|title|aria-label|alt)="([^"]+)"/g)) add(m[2]);
+  const all = [...set]; assert(all.length > 250);
+  // ES tem muitas palavras idênticas ao PT (Cortes, Máximo, Locutor...), por isso o teto é maior que em EN
+  for (const [l, max] of [["en", 0.1], ["es", 0.2]]) { const same = all.filter((s) => translate(s, l) === s).length; assert(same / all.length < max, l + ": " + same + "/" + all.length + " sem mudança"); }
+});
+
+test("DOM: pt -> en -> es -> pt restaura o texto original EXATO (text nodes, placeholder, title, aria-label, option, document.title)", () => {
+  const b = boot(); const before = snapshot(b);
+  const optBefore = b.nodes.sel.childNodes.map((o) => o.text);
+  assert.equal(b.win.nxI18n.lang, "pt");
+  b.win.nxI18n.set("en");
+  assert.equal(b.nodes.credits.textContent, "✦ 3054 available credits"); assert.equal(b.nodes.goBtn.textContent, "🎬 Generate Video (10s)");
+  assert.equal(b.nodes.goBtn.attrs.title, "Generate Video now"); assert.equal(b.nodes.cnt.textContent, "1 saved item");
+  assert.match(b.nodes.inp.attrs.placeholder, /^E\.g\.: Sunglasses/); assert.equal(b.nodes.cnt.attrs["aria-label"], "Close");
+  assert.equal(b.doc.title, "NEXORA.AI — AI Cinema Studio for E-commerce & TikTok Shop"); assert.equal(find(b.body, "pad").textContent, "  Save Product  ");
+  b.win.nxI18n.set("es");
+  assert.equal(b.nodes.credits.textContent, "✦ 3054 créditos disponibles"); assert.equal(b.nodes.cnt.textContent, "1 elemento guardado"); assert.equal(b.nodes.cnt.attrs["aria-label"], "Cerrar");
+  assert.match(b.nodes.inp.attrs.placeholder, /^Ej: Gafas de Sol/);
+  b.win.nxI18n.set("pt");
+  assert.equal(snapshot(b), before, "restauração exata do PT");
+  assert.deepEqual(b.nodes.sel.childNodes.map((o) => o.text), optBefore, "texto das <option> nunca é alterado");
+});
+
+test("DOM: <option> é traduzida por label (o .text original, usado pela lógica do app, fica intacto) e some ao voltar para PT", () => {
+  const b = boot(); const o1 = b.nodes.sel.childNodes[0];
+  b.win.nxI18n.set("en"); assert.equal(o1.attrs.label, "Male Voices (30)"); assert.equal(o1.text, "Vozes Masculinas (30)"); assert.equal(o1.attrs.value, "adam");
+  b.win.nxI18n.set("es"); assert.equal(o1.attrs.label, "Voces Masculinas (30)");
+  b.win.nxI18n.set("pt"); assert.equal(o1.hasAttribute("label"), false); assert.equal(o1.text, "Vozes Masculinas (30)");
+});
+
+test("DOM: integridade de IDs/handlers/values; conteúdo do usuário e elementos observados pelo app nunca são tocados", () => {
+  const b = boot(); const ids = (n, a = []) => { if (n.nodeType === 1) { if (n.id) a.push(n.id); n.childNodes.forEach((c) => ids(c, a)); } return a; };
+  const idsBefore = ids(b.body).filter((x) => x !== "nxLangSwitch").join(","); const handler = b.nodes.goBtn.onclick;
+  for (const l of ["en", "es", "pt", "en"]) {
+    b.win.nxI18n.set(l);
+    assert.equal(ids(b.body).filter((x) => x !== "nxLangSwitch").join(","), idsBefore); assert.equal(b.nodes.goBtn.onclick, handler); assert.equal(b.nodes.goBtn.onclick(), "a-handler");
+    assert.equal(b.nodes.ta.textContent, "Meu roteiro em português do usuário", "textarea (conteúdo do usuário) intocado");
+    assert.equal(b.nodes.qs.textContent, "10s (6 Cortes)", "#nxQsDur é lido/reescrito pelo app: intocado");
+    assert.equal(b.nodes.dock.textContent, "🎬 Gerar Vídeo (10s • 6 Cortes)", "#btnDockBuild é lido pelo app: intocado");
+  }
+  assert.equal(b.nodes.ta.attrs.placeholder, "Type your narration text here or generate a persuasive one above...", "placeholder da textarea é traduzido (só o atributo)");
+});
+
+test("seletor 🇧🇷 PT | 🇺🇸 EN | 🇪🇸 ES: criado na barra, salva nx_lang, ajusta <html lang> e dispara nx:language-changed", () => {
+  const b = boot(); const box = find(b.body, "nxLangSwitch") || b.nodes.nav.childNodes[0];
+  assert.equal(box.id, "nxLangSwitch"); assert.equal(box.parentNode, b.nodes.nav, "dentro de .nav-right");
+  assert.deepEqual(box.childNodes.map((x) => x.textContent), ["🇧🇷 PT", "🇺🇸 EN", "🇪🇸 ES"]);
+  assert.equal(b.doc.documentElement.lang, "pt-BR");
+  box.childNodes[1].handlers.click(); assert.equal(b.store.nx_lang, "en"); assert.equal(b.doc.documentElement.lang, "en"); assert.equal(box.childNodes[1].className, "on");
+  box.childNodes[2].handlers.click(); assert.equal(b.store.nx_lang, "es"); assert.equal(b.doc.documentElement.lang, "es");
+  const fired = b.events.filter((e) => e[0] === "fired").map((e) => e[1]);
+  assert.deepEqual(fired.map((e) => [e.type, e.detail.lang]), [["nx:language-changed", "en"], ["nx:language-changed", "es"]]);
+  box.childNodes[0].handlers.click(); assert.equal(b.store.nx_lang, "pt"); assert.equal(b.doc.documentElement.lang, "pt-BR");
+  b.win.nxI18n.set("xx"); assert.equal(b.win.nxI18n.lang, "pt", "idioma inválido volta para PT");
+});
+
+test("idioma salvo em localStorage é aplicado ao carregar a página", () => {
+  const b = boot({ saved: "es" });
+  assert.equal(b.win.nxI18n.lang, "es"); assert.equal(b.doc.documentElement.lang, "es"); assert.equal(b.nodes.credits.textContent, "✦ 3054 créditos disponibles");
+  assert.equal(boot({ saved: "invalido" }).win.nxI18n.lang, "pt");
+});
+
+test("conteúdo dinâmico: MutationObserver com debounce traduz nós novos e reescritos pelo app, sem loop, e PT restaura o último original", async () => {
+  const b = boot(); b.win.nxI18n.set("en"); const obs = b.observers[0];
+  // 1) nó novo (ex.: card da Minha Biblioteca)
+  const card = el("div", { class: "ml-card" }, [el("button", { title: "Excluir" }, ["🗑️ Excluir"]), el("small", {}, ["Imagem · Remover Fundo"])]); b.body.appendChild(card);
+  obs.cb([{ type: "childList", addedNodes: [card], target: b.body }]);
+  assert.equal(card.childNodes[0].childNodes[0].data, "🗑️ Excluir", "ainda dentro do debounce");
+  await new Promise((r) => setTimeout(r, 160));
+  assert.equal(card.childNodes[0].childNodes[0].data, "🗑️ Delete"); assert.equal(card.childNodes[0].attrs.title, "Delete"); assert.equal(card.childNodes[1].childNodes[0].data, "Image · Remove Background");
+  // 2) o app reescreve o texto do mesmo nó (créditos atualizados)
+  const txt = b.nodes.credits.childNodes[0]; txt.data = "✦ 99 créditos disponíveis";
+  obs.cb([{ type: "characterData", target: txt }]); await new Promise((r) => setTimeout(r, 160));
+  assert.equal(txt.data, "✦ 99 available credits");
+  // 3) callback causado pelas próprias escritas (sem mudança do app) não reescreve nem entra em loop
+  obs.cb([{ type: "characterData", target: txt }]); await new Promise((r) => setTimeout(r, 160)); assert.equal(txt.data, "✦ 99 available credits");
+  // 4) voltar para PT restaura o último original escrito pelo app
+  b.win.nxI18n.set("pt"); assert.equal(txt.data, "✦ 99 créditos disponíveis"); assert.equal(card.childNodes[0].childNodes[0].data, "🗑️ Excluir"); assert.equal(card.childNodes[0].attrs.title, "Excluir");
+});
+
+test("proteção anti ping-pong: se o app reverte a tradução repetidamente, o nó é abandonado (sem loop infinito)", async () => {
+  const b = boot(); b.win.nxI18n.set("en"); const obs = b.observers[0]; const txt = b.nodes.cnt.childNodes[0];
+  for (let i = 0; i < 6; i++) { txt.data = "1 item salvo"; obs.cb([{ type: "characterData", target: txt }]); await new Promise((r) => setTimeout(r, 130)); }
+  assert.equal(txt.data, "1 item salvo", "após 3 reversões consecutivas o i18n desiste do nó");
+});
+
+test("zero custo/zero rede: i18n.js é local e isolado; está carregado no final do index.html", () => {
+  assert(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|import\()/.test(SRC.replace(/\/\/.*$/gm, "")), "nenhuma chamada de rede");
+  assert(!/\/api\//.test(SRC.replace(/\/\/.*$/gm, "")));
+  assert(/^\/\/ NEXORA\.AI -> i18n/.test(SRC) && SRC.includes("(function (root) {") && SRC.trimEnd().endsWith("this));"), "IIFE isolada");
+  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=1"></script>';
+  assert(idx.includes(tag)); assert(idx.indexOf(tag) > idx.indexOf("media-library.js") && idx.indexOf(tag) > idx.lastIndexOf("</script>", idx.indexOf(tag) - 1) - 1 && idx.indexOf(tag) < idx.lastIndexOf("</body>"), "no final do body, depois dos demais scripts");
+});

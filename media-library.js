@@ -230,7 +230,7 @@
       acts.push(h("button", { type: "button", class: "ml-del", text: "🗑️ Excluir", onclick: function () { remove(it); } }));
       grid.appendChild(h("div", { class: "ml-card" }, [
         h("div", { class: "ml-thumb" }, [thumb]),
-        h("strong", { text: itemLabel(it) }),
+        h("strong", { text: itemLabel(it), "data-nx-i18n": "off" }), // nome/produto do usuário: não traduzir
         h("small", { text: (it.media_type === "video" ? "🎬 Vídeo" : "🖼️ Imagem") + " · " + (it.source_module || "—") + " · " + (it.created_at ? new Date(it.created_at).toLocaleString("pt-BR") : "") }),
         h("div", { class: "ml-acts" }, acts)
       ]));
