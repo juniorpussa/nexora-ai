@@ -15,7 +15,7 @@ const SCOPES = {
   tiktok: "user.info.basic,video.publish,video.upload",
 };
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STATE_TTL_MS = 10 * 60 * 1000, CLAIM_TTL_MS = 15 * 60 * 1000, MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const STATE_TTL_MS = 10 * 60 * 1000, CLAIM_TTL_MS = 15 * 60 * 1000, MAX_VIDEO_BYTES = 100 * 1024 * 1024, IG_POLL_MS = 3000;
 const enc = new TextEncoder();
 
 const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...h } });
@@ -217,7 +217,8 @@ const fullText = (post) => [post.caption, toHashtagArray(post.hashtags).join(" "
 async function gfetch(url, init) {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(25000) }).catch(() => null);
   const d = await r?.json().catch(() => null);
-  if (!r?.ok || d?.error) throw fe("REDE_RECUSOU", "A rede recusou a publicação" + (d?.error?.message ? ": " + String(d.error.message).slice(0, 160) : r ? " (HTTP " + r.status + ")" : "."));
+  const bad = d?.error && String(d.error.code || "").toLowerCase() !== "ok"; // TikTok responde sucesso com error.code === "ok"
+  if (!r?.ok || bad) throw fe("REDE_RECUSOU", "A rede recusou a publicação" + (d?.error?.message ? ": " + String(d.error.message).slice(0, 160) : r ? " (HTTP " + r.status + ")" : "."));
   return d;
 }
 async function pubYoutube(env, conn, post) {
@@ -239,34 +240,64 @@ async function pubYoutube(env, conn, post) {
   const up = await gfetch(loc, { method: "PUT", headers: { "Content-Type": mime }, body: bytes });
   return String(up.id || "");
 }
+// Baixa a mídia pública no Worker (para upload direto às redes que não conseguem/permitem buscar a URL).
+async function downloadMedia(post) {
+  const src = await fetch(post.media_url, { signal: AbortSignal.timeout(40000) }).catch(() => null);
+  if (!src?.ok) throw fe("MIDIA_INACESSIVEL", "Não foi possível baixar o vídeo da URL informada" + (src ? " (HTTP " + src.status + ")." : "."));
+  if (Number(src.headers.get("content-length") || 0) > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
+  const bytes = await src.arrayBuffer();
+  if (bytes.byteLength > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
+  return { bytes, mime: (src.headers.get("content-type") || "video/mp4").split(";")[0] };
+}
 async function pubInstagram(env, conn, post) {
   const isVideo = post.media_type === "video", tok = conn.access_token;
   const media = await gfetch(`${GRAPH}/${conn.account_id}/media`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ ...(isVideo ? { media_type: "REELS", video_url: post.media_url } : { image_url: post.media_url }), caption: fullText(post), access_token: tok }) });
   if (isVideo) {
-    let st = "";
-    for (let i = 0; i < 10 && st !== "FINISHED"; i++) {
-      if (i) await new Promise((r) => setTimeout(r, 3000));
-      st = (await getJson(`${GRAPH}/${media.id}?` + new URLSearchParams({ fields: "status_code", access_token: tok })))?.status_code || "";
-      if (st === "ERROR" || st === "EXPIRED") throw fe("REDE_RECUSOU", "O Instagram não conseguiu processar o vídeo.");
+    // Polling do container (a cada 3s, ~39s no total) até FINISHED antes de media_publish.
+    let st = "", detail = "";
+    for (let i = 0; i < 14 && st !== "FINISHED"; i++) {
+      if (i) await new Promise((r) => setTimeout(r, Number(env.IG_POLL_MS) >= 0 && env.IG_POLL_MS !== "" && env.IG_POLL_MS != null ? Number(env.IG_POLL_MS) : IG_POLL_MS));
+      const { d, err } = await getJsonE(`${GRAPH}/${media.id}?` + new URLSearchParams({ fields: "status_code,status", access_token: tok }));
+      if (!d) { detail = err; continue; }
+      st = d.status_code || ""; detail = d.status || "";
+      if (st === "ERROR" || st === "EXPIRED") throw fe("REDE_RECUSOU", "O Instagram não conseguiu processar o vídeo (" + st + (detail ? ": " + String(detail).slice(0, 200) : "") + ").");
     }
-    if (st !== "FINISHED") throw fe("PROCESSANDO", "O Instagram ainda está processando o vídeo; tente novamente em alguns minutos.");
+    if (st !== "FINISHED") throw fe("PROCESSANDO", "O Instagram ainda está processando o vídeo" + (st ? " (" + st + ")" : "") + "; tente novamente em alguns minutos.");
   }
   const pub = await gfetch(`${GRAPH}/${conn.account_id}/media_publish`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ creation_id: media.id, access_token: tok }) });
   return String(pub.id || "");
 }
 async function pubFacebook(env, conn, post) {
   const isVideo = post.media_type === "video";
-  const d = await gfetch(`${GRAPH}/${conn.account_id}/${isVideo ? "videos" : "photos"}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ ...(isVideo ? { file_url: post.media_url, description: fullText(post) } : { url: post.media_url, caption: fullText(post) }), access_token: conn.access_token }) });
+  if (!isVideo) {
+    const d = await gfetch(`${GRAPH}/${conn.account_id}/photos`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url: post.media_url, caption: fullText(post), access_token: conn.access_token }) });
+    return String(d.id || d.post_id || "");
+  }
+  // Vídeo: o crawler da Meta falhava ao buscar file_url ("Unable to fetch video file from URL"); enviamos o binário direto (multipart `source`).
+  const { bytes, mime } = await downloadMedia(post);
+  const form = new FormData();
+  form.append("access_token", conn.access_token); form.append("description", fullText(post));
+  form.append("source", new Blob([bytes], { type: mime }), "nexora.mp4");
+  const r = await fetch(`https://graph-video.facebook.com/v21.0/${conn.account_id}/videos`, { method: "POST", body: form, signal: AbortSignal.timeout(120000) }).catch(() => null);
+  const d = await r?.json().catch(() => null);
+  if (!r?.ok || d?.error) throw fe("REDE_RECUSOU", "A rede recusou a publicação" + (d?.error?.message ? ": " + String(d.error.message).slice(0, 160) : r ? " (HTTP " + r.status + ")" : "."));
   return String(d.id || d.post_id || "");
 }
 async function pubTiktok(env, conn, post) {
   const token = await freshToken(env, conn);
+  // TikTok bloqueia PULL_FROM_URL para domínios não verificados (*.supabase.co): enviamos o arquivo (FILE_UPLOAD, 1 chunk).
+  const { bytes } = await downloadMedia(post);
+  const size = bytes.byteLength;
+  if (size > 64 * 1024 * 1024) throw fe("MIDIA_GRANDE", "Vídeo acima de 64 MB para envio em 1 bloco no TikTok.");
   // Apps TikTok não auditados só podem postar em modo privado (SELF_ONLY); defina TIKTOK_PRIVACY_LEVEL após a auditoria.
   const d = await gfetch("https://open.tiktokapis.com/v2/post/publish/video/init/", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8" },
-    body: JSON.stringify({ post_info: { title: fullText(post).slice(0, 2200), privacy_level: String(env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY") }, source_info: { source: "PULL_FROM_URL", video_url: post.media_url } }) });
-  return String(d?.data?.publish_id || "");
+    body: JSON.stringify({ post_info: { title: fullText(post).slice(0, 2200), privacy_level: String(env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY") }, source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 } }) });
+  const uploadUrl = d?.data?.upload_url, publishId = String(d?.data?.publish_id || "");
+  if (!uploadUrl) throw fe("REDE_RECUSOU", "O TikTok não devolveu a upload_url.");
+  const up = await fetch(uploadUrl, { method: "PUT", signal: AbortSignal.timeout(120000), headers: { "Content-Type": "video/mp4", "Content-Range": `bytes 0-${size - 1}/${size}`, "Content-Length": String(size) }, body: bytes }).catch(() => null);
+  if (!up || !(up.status === 200 || up.status === 201 || up.status === 206)) throw fe("REDE_RECUSOU", "O TikTok recusou o envio do arquivo" + (up ? " (HTTP " + up.status + ")." : "."));
+  return publishId;
 }
 const MANUAL = "Pacote pronto: baixe a mídia, copie a legenda com hashtags e publique manualmente na rede.";
 // Resultado: {status, external_post_id?, error_message?}. Nunca lança.

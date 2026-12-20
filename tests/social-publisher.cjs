@@ -35,6 +35,10 @@ test.before(() => { global.fetch = async (url, o = {}) => {
     if (m === "DELETE") { tables[t[1]] = rows.filter((r) => !matches(r, u.searchParams)); return json({}); }
   }
   hits.push(u.hostname + u.pathname);
+  if (u.hostname === "cdn.example.com") return new Response(new Uint8Array([1, 2, 3, 4, 5]), { status: 200, headers: { "Content-Type": "video/mp4" } });
+  if (u.hostname === "graph-video.facebook.com" && u.pathname.endsWith("/PAGE1/videos")) { globalThis.__fbForm = o.body; return json({ id: "FBVID1" }); }
+  if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/video/init/") { globalThis.__ttInit = JSON.parse(o.body); return json({ data: { publish_id: "TTPUB1", upload_url: "https://upload.tiktok.example/u/1" }, error: { code: "ok" } }); }
+  if (u.hostname === "upload.tiktok.example") { globalThis.__ttPut = { method: m, headers: o.headers, size: o.body.byteLength }; return new Response(null, { status: 201 }); }
   if (u.hostname === "oauth2.googleapis.com" && u.pathname === "/token") return json({ access_token: "yt-access", refresh_token: "yt-refresh", expires_in: 3600 });
   if (u.hostname === "oauth2.googleapis.com") return json({});
   if (u.hostname === "www.googleapis.com" && u.pathname === "/youtube/v3/channels") return json({ items: [{ id: "UC1", snippet: { title: "Canal Teste" } }] });
@@ -48,9 +52,8 @@ test.before(() => { global.fetch = async (url, o = {}) => {
     if (u.pathname.endsWith("/oauth/access_token")) return json({ access_token: "meta-user-token" });
     if (u.pathname.endsWith("/me/accounts")) return json({ data: [{ id: "PAGE1", name: "Minha Página", access_token: "page-token", instagram_business_account: { id: "IG1", username: "meuinsta" } }] });
     if (u.pathname.endsWith("/IG1/media")) return json({ id: "CREATION1" });
-    if (u.pathname.endsWith("/CREATION1")) return json({ status_code: "FINISHED" });
+    if (u.pathname.endsWith("/CREATION1")) { globalThis.__igPolls = (globalThis.__igPolls || 0) + 1; globalThis.__igFields = u.searchParams.get("fields"); return globalThis.__igErr ? json({ status_code: "ERROR", status: "Erro 2207026: formato inválido" }) : json({ status_code: globalThis.__igPolls < (globalThis.__igNeed || 1) ? "IN_PROGRESS" : "FINISHED" }); }
     if (u.pathname.endsWith("/IG1/media_publish")) return json({ id: "IGPOST1" });
-    if (u.pathname.endsWith("/PAGE1/videos")) return json({ id: "FBVID1" });
   }
   throw Error("Requisição inesperada (nenhuma rede real é permitida): " + url);
 }; });
@@ -207,6 +210,31 @@ test("publicação imediata: sem chave → ready_manual; sem conexão → ready_
   assert.deepEqual(pub.data.results.map((r) => r.status + ":" + r.externalPostId), ["published:IGPOST1", "published:FBVID1"]);
   assert(tables.scheduled_posts.slice(-2).every((p) => p.status === "published"));
   const img = await call({ ...body, platforms: ["youtube"], mediaType: "image" }); assert.equal(img.data.results[0].status, "ready_manual");
+});
+
+test("Instagram: aguarda o container até FINISHED (status_code,status) antes de media_publish; ERROR mostra o motivo real", async () => {
+  const s = await start("instagram"); await get(`action=oauth-callback&platform=instagram&code=c&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
+  const body = { action: "publish-or-schedule", platforms: ["instagram"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", caption: "Oi" };
+  globalThis.__igPolls = 0; globalThis.__igNeed = 3;
+  const ok = await call(body, { env: { IG_POLL_MS: "0" } });
+  assert.equal(ok.data.results[0].status, "published"); assert.equal(globalThis.__igPolls, 3); assert.equal(globalThis.__igFields, "status_code,status");
+  assert(hits.lastIndexOf("graph.facebook.com/v21.0/IG1/media_publish") > hits.indexOf("graph.facebook.com/v21.0/CREATION1"));
+  globalThis.__igErr = true;
+  const bad = await call(body, { env: { IG_POLL_MS: "0" } });
+  assert.equal(bad.data.results[0].status, "failed"); assert.match(bad.data.results[0].message, /ERROR.*2207026/);
+  globalThis.__igErr = false; globalThis.__igNeed = 1;
+});
+
+test("Facebook envia o vídeo por upload direto (source) e TikTok usa FILE_UPLOAD com PUT binário", async () => {
+  const s = await start("facebook"); await get(`action=oauth-callback&platform=facebook&code=c&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
+  tables.social_connections.push({ id: "tt1", user_id: U1, platform: "tiktok", account_name: "tt", account_id: "o1", access_token: "tt-access", refresh_token: "tt-r", expires_at: new Date(Date.now() + 3600e3).toISOString(), status: "connected" });
+  const body = { action: "publish-or-schedule", platforms: ["facebook", "tiktok"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", caption: "Oi" };
+  const r = await call(body);
+  assert.deepEqual(r.data.results.map((x) => x.status + ":" + x.externalPostId), ["published:FBVID1", "published:TTPUB1"], JSON.stringify(r.data.results));
+  assert(globalThis.__fbForm instanceof FormData && globalThis.__fbForm.get("source").size === 5 && !globalThis.__fbForm.has("file_url"));
+  assert.deepEqual(globalThis.__ttInit.source_info, { source: "FILE_UPLOAD", video_size: 5, chunk_size: 5, total_chunk_count: 1 });
+  assert.equal(globalThis.__ttPut.method, "PUT"); assert.equal(globalThis.__ttPut.size, 5);
+  assert.equal(globalThis.__ttPut.headers["Content-Type"], "video/mp4"); assert.equal(globalThis.__ttPut.headers["Content-Range"], "bytes 0-4/5");
 });
 
 test("cron-dispatch: protegido por CRON_SECRET, processa só vencidos e não publica em duplicidade", async () => {
