@@ -1422,7 +1422,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
             <div class="box-group" id="productFieldsBox">
               <div id="durFieldWrap">
-                <label for="minDuration">Duração do Vídeo (Toque para escolher)</label>
+                <label for="minDuration">Duração</label>
                 <div class="nx-dur-pills" id="nxDurationPills" role="group" aria-label="Duração do Vídeo">
                   <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>6 Cortes • ~1,6s cada</span></button>
                   <button type="button" class="nx-dur-pill" data-dur="15"><strong>15s</strong><span>8-9 Cortes • ~1,7s cada</span></button>
@@ -1439,7 +1439,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
               <div class="grid-2" id="directorRowWrap">
                 <div>
-                  <label for="productOrientation">Posição Física do Produto</label>
+                  <label for="productOrientation">Posição do Produto</label>
                   <select id="productOrientation">
                     <option value="auto" selected>🤖 Auto-Universal (Qualquer Produto)</option>
                     <option value="upright">Em pé na base (Perfume, Relógio, Pote)</option>
@@ -1448,7 +1448,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                   </select>
                 </div>
                 <div>
-                  <label for="directorProfile">Estilo de Direção</label>
+                  <label for="directorProfile">Estilo Visual</label>
                   <select id="directorProfile">
                     <option value="cinema_universal" selected>🎬 Blockbuster Hollywood Universal (Padrão)</option>
                     <option value="handheld_tech">🖱️ Uso Real nas Mãos/Mesa (Tech / Gadget)</option>
@@ -1464,11 +1464,11 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               </div>
               <div class="nx-auto-row">
                 <div id="macroFieldWrap">
-                  <label for="macroTarget">Detalhe p/ Super Macro 100mm (Preenchido pela IA)</label>
+                  <label for="macroTarget">Detalhe em Macro</label>
                   <input type="text" id="macroTarget" placeholder="Preenchido automaticamente ao enviar a foto..." />
                 </div>
                 <div>
-                  <label for="productDetailHint">Descrição Visual do Produto (Fidelidade 100% • IA)</label>
+                  <label for="productDetailHint">Descrição do Produto</label>
                   <input type="text" id="productDetailHint" placeholder="Preenchido automaticamente ao enviar a foto..." />
                 </div>
               </div>
@@ -1619,7 +1619,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 <!-- NEXORA V114.0: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
-            <summary>⚙️ Configurações Avançadas (padrão já ativo)</summary>
+            <summary>⚙️ Configurações Avançadas</summary>
             <div class="adv-body">
               <div class="grid-3">
                 <div>
@@ -1724,8 +1724,8 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
           <section class="card" id="nxVoiceCardSection">
             <div class="step-header">
-              <div class="step-title"><span class="step-num">03</span> Narração em Português (60 Vozes) &amp; Legendas</div>
-              <span class="step-meta">Sincronia exata • <strong>10s, 15s, 20s e 30s</strong></span>
+              <div class="step-title"><span class="step-num">03</span> Voz &amp; Legenda</div>
+              <span class="step-meta">10s, 15s, 20s e 30s</span>
             </div>
             <div class="audio-panel">
               <div class="grid-2 nx-legacy-music-hidden">
@@ -1781,7 +1781,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                     </select>
                   </div>
                   <div>
-                    <label for="inlineVoiceStyle">Escolha o Locutor</label>
+                    <label for="inlineVoiceStyle">Voz</label>
                     <select id="inlineVoiceStyle"></select>
                   </div>
                   <div>
@@ -1797,10 +1797,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <div class="nx-sub-toggle-wrap" id="nxSubModeBox">
                   <div class="nx-sub-toggle-title">
                     <span>💬 Legenda Embutida no MP4 Final</span>
-                    <input type="checkbox" id="nxToggleEmbeddedSubs" checked style="display:none;" aria-label="Incluir Legendas na Zona Segura (72,5%)" />
+                    <input type="checkbox" id="nxToggleEmbeddedSubs" checked style="display:none;" aria-label="Incluir Legendas" />
                   </div>
                   <div class="nx-sub-seg" role="group" aria-label="Modo de Legenda">
-                    <button type="button" class="nx-sub-btn active" id="nxBtnSubOn" data-sub-mode="on" aria-pressed="true">🛡️ Incluir Legendas na Zona Segura (72,5%)</button>
+                    <button type="button" class="nx-sub-btn active" id="nxBtnSubOn" data-sub-mode="on" aria-pressed="true">🛡️ Incluir Legendas</button>
                     <button type="button" class="nx-sub-btn" id="nxBtnSubOff" data-sub-mode="off" aria-pressed="false">🎬 Vídeo Limpo sem Legenda Embutida</button>
                   </div>
                   <div id="nxSubModeStatus" role="status" aria-live="polite" style="margin-top:8px;font-size:12px;font-weight:700;color:#bbf7d0;"></div>
@@ -1851,7 +1851,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                   <div class="req-err-txt" id="inlineProdErr">⚠️ Obrigatório digitar o nome do produto acima (ex: Óculos de Sol) antes de gerar a narração!</div>
                 </div>
                 <div>
-                  <label for="inlineVoiceScript">Roteiro da Narração PT-BR (Sempre Único • Super Gancho + CTA • Edite se quiser)</label>
+                  <label for="inlineVoiceScript">Roteiro / Narração</label>
                   <textarea id="inlineVoiceScript" placeholder="1º escreva o produto acima e clique em '✨ Gerar Narração Persuasiva', ou digite sua narração aqui..."></textarea>
                   <div class="char-meta"><span id="inlineCharCount">0 caracteres</span><span id="inlineVoiceReadyTag" style="color:#86efac;"></span></div>
                 </div>
@@ -19260,7 +19260,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=189"></script>
+  <script src="./nexora-cinema-ui.js?v=190"></script>
   <script src="./creative-intelligence-bridge.js?v=11"></script>
   <script src="./creative-intelligence-embed.js?v=11"></script>
   <script src="./social-publisher.js?v=5"></script>
@@ -19345,7 +19345,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
     border: 1px solid rgba(16, 185, 129, 0.38) !important;
   }
   #inlineProdReqBox::before {
-    content: "NOME / T\00CDTULO DO PRODUTO (PREENCHIDO PELA IA \2022  BASE DA NARRA\00C7\00C3O)";
+    content: "NOME DO PRODUTO";
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -19562,8 +19562,8 @@ window.NEXORA_FIVE_CUT_CONFIG = {
   });
 })();
 </script>
-<link rel="stylesheet" href="./nexora-cinema-skin.css?v=1" />
-<script src="./nexora-cinema-skin.js?v=1"></script>
-<script src="./i18n.js?v=5"></script>
+<link rel="stylesheet" href="./nexora-cinema-skin.css?v=2" />
+<script src="./nexora-cinema-skin.js?v=2"></script>
+<script src="./i18n.js?v=6"></script>
 </body>
 </html>

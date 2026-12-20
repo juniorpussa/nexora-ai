@@ -1227,7 +1227,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
         <div class="nx-two-col">
           <!-- 1) MODELO DE VÍDEO -->
           <div class="nx-choice-box">
-            <label class="nx-lbl">🎬 Estilo de Comercial (10 Modelos)</label>
+            <label class="nx-lbl">🎬 Estilo Visual</label>
             <div class="nx-mode-pair">
               <button type="button" class="nx-mode-opt locked-auto" id="nxBtnModeloAuto" disabled>✓ Melhor Opção</button>
               <button type="button" class="nx-mode-opt" id="nxBtnModeloManual">🎯 Escolher Manual</button>
@@ -1239,7 +1239,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
 
           <!-- 2) TRILHA SONORA UNIFICADA -->
           <div class="nx-choice-box">
-            <label class="nx-lbl">🎵 Trilha Sonora (200 Trilhas Livres • por Categoria)</label>
+            <label class="nx-lbl">🎵 Trilha Sonora</label>
             <div class="nx-mode-pair">
               <button type="button" class="nx-mode-opt locked-auto" id="nxBtnTrilhaAuto" disabled>✓ Melhor Opção</button>
               <button type="button" class="nx-mode-opt" id="nxBtnTrilhaManual">🎧 Escolher Estilo</button>
@@ -1263,7 +1263,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
 
         <!-- 3) CENÁRIO / UNIVERSO 3D (COM MELHOR OPÇÃO TRAVADA + MANUAL 105 UNIVERSOS!) -->
         <div class="nx-choice-box" id="nxScenarioChoiceBox">
-          <label class="nx-lbl">🌍 Cenário do Vídeo (105 Universos 3D • Muda a Prévia 4s ao vivo)</label>
+          <label class="nx-lbl">🌍 Cenário do Vídeo</label>
           <div class="nx-mode-pair">
             <button type="button" class="nx-mode-opt locked-auto" id="nxBtnCenarioAuto" disabled>✓ Melhor Opção</button>
             <button type="button" class="nx-mode-opt" id="nxBtnCenarioManual">🎨 Escolher Cenário (105)</button>

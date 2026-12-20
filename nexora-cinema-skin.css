@@ -127,3 +127,21 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   .nx-cin-bg i, .btn-generate::after, .nx-cin-cta::after, .upload-area, .video-drop-box, .upload-icon, .nx-hero-badge, .nx-flow-arrow { animation: none !important; }
   .nx-flow-card, .mode-btn, .btn-generate, .nx-hero-pill { transition: none !important; }
 }
+
+/* ======================= LIMPEZA VISUAL (minimalismo estilo Apple/Runway) =======================
+ * Tudo permanece no DOM (IDs/inputs/lógica intactos); só deixa de ser exibido. */
+#nxGuidedStepper { display: none !important; }                       /* barra redundante de 4 sub-passos */
+.brand-shield-pill, .trust-strip, .brand-sub { display: none !important; }
+html.nx-clean header.navbar { display: none !important; }              /* cabeçalho único: a logo foi para a barra de conta/créditos */
+.nx-exec-left .brand-wrap { display: inline-flex; align-items: center; gap: 10px; margin-right: 8px; }
+.nx-exec-left .brand-logo { width: 30px; height: 30px; }
+.nx-exec-left .brand-name { font-size: 17px; }
+.nx-exec-left .brand-text { line-height: 1; }
+.preview-col .feature-bullets { display: none !important; }            /* bullets promocionais */
+#nxQuickSummaryBox .nx-qs-title, #nxQuickSummaryBox .nx-qs-grid, #nxQuickSummaryBox .nx-qs-trust { display: none !important; } /* "Resumo antes de gerar" */
+#btnBuild { display: none !important; }                                 /* 1 único botão principal: o da coluna do player (btnBuildMirror) */
+#nxQuickSummaryBox { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin-top: 10px; }
+#nxQuickSummaryBox .nx-qs-btn { width: 100%; font-size: 16px; padding: 18px 20px; }
+.mode-switch { top: 60px; }
+.nx-hero[data-min="1"] { margin-bottom: 10px; border-radius: 16px; }
+#slaBarWrap .adv-body > #nxAltSidesBox, #slaBarWrap .adv-body > #nxMotorCustoBox, #slaBarWrap .adv-body > #nxSubOptionsGrid, #slaBarWrap .adv-body > #nxProExtrasDetails { margin-top: 12px; }

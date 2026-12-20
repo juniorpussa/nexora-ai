@@ -41,7 +41,7 @@
   function hero() {
     if (doc.getElementById("nxCinHero")) return;
     var main = doc.querySelector("main.shell, main"); if (!main) return;
-    var min = false; try { min = localStorage.getItem("nxCinHeroMin") === "1"; } catch (e) {}
+    var min = true; try { min = localStorage.getItem("nxCinHeroMin") !== "0"; } catch (e) {} // compacto por padrão: o estúdio sobe para o topo
     var h = doc.createElement("section"); h.id = "nxCinHero"; h.className = "nx-hero"; h.setAttribute("data-min", min ? "1" : "0");
     h.innerHTML =
       '<div class="nx-hero-top"><span class="nx-hero-badge">✦ ESTÚDIO AUDIOVISUAL DE IA • PADRÃO MUNDIAL</span><button type="button" class="nx-hero-min" aria-expanded="' + (min ? "false" : "true") + '">' + (min ? "Expandir" : "Minimizar") + "</button></div>" +
@@ -62,6 +62,22 @@
     });
     Array.prototype.forEach.call(h.querySelectorAll(".nx-flow-card"), tilt);
   }
-  function init() { try { fonts(); background(); spotlight(); hero(); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
+  // ---- limpeza: cabeçalho único (logo vai para a barra de conta/créditos) e opções secundárias dentro do acordeão avançado ----
+  function unifyHeader() {
+    var bar = doc.getElementById("nxExecTopBar"), brand = doc.querySelector("header.navbar .brand-wrap, .nx-exec-left .brand-wrap");
+    var left = bar && bar.querySelector(".nx-exec-left"); if (!left || !brand) return false;
+    if (!left.contains(brand)) left.insertBefore(brand, left.firstChild);
+    doc.documentElement.classList.add("nx-clean"); return true;
+  }
+  var ADV_IDS = ["nxAltSidesBox", "nxMotorCustoBox", "nxSubOptionsGrid", "nxProExtrasDetails"];
+  function moveAdvanced() {
+    var wrap = doc.getElementById("slaBarWrap"), body = wrap && wrap.querySelector(".adv-body"); if (!body) return false;
+    if (!wrap.getAttribute("data-nx-closed")) { wrap.open = false; wrap.setAttribute("data-nx-closed", "1"); } // fechado por padrão
+    var all = true;
+    ADV_IDS.forEach(function (id) { var e = doc.getElementById(id); if (!e) { all = false; return; } if (e.parentNode !== body) body.appendChild(e); }); // mover mantém IDs, listeners e valores
+    return all;
+  }
+  function retry(fn, ms, max) { var n = 0, t = setInterval(function () { n++; var ok = false; try { ok = fn(); } catch (e) {} if (ok || n >= max) clearInterval(t); }, ms); }
+  function init() { try { fonts(); background(); spotlight(); hero(); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
 })();

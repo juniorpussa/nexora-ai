@@ -104,6 +104,13 @@
     ["Copiar Tudo", "Copy All", "Copiar Todo"],
     ["Regenerar SEO", "Regenerate SEO", "Regenerar SEO"],
     // avançado
+    // Limpeza visual: labels curtos
+    ["Estilo Visual", "Visual Style", "Estilo Visual"], ["🎬 Estilo Visual", "🎬 Visual Style", "🎬 Estilo Visual"],
+    ["🌍 Cenário do Vídeo", "🌍 Video Scene", "🌍 Escenario del Video"], ["Cenário do Vídeo", "Video Scene", "Escenario del Video"],
+    ["🛡️ Incluir Legendas", "🛡️ Include Captions", "🛡️ Incluir Subtítulos"], ["Incluir Legendas", "Include Captions", "Incluir Subtítulos"],
+    ["Descrição do Produto", "Product Description", "Descripción del Producto"], ["Detalhe em Macro", "Macro Detail", "Detalle en Macro"],
+    ["Posição do Produto", "Product Position", "Posición del Producto"],
+    ["⚙️ Configurações Avançadas", "⚙️ Advanced Settings", "⚙️ Configuración Avanzada"], ["Configurações Avançadas", "Advanced Settings", "Configuración Avanzada"],
     // Hero cinematográfico (nexora-cinema-skin.js)
     ["✦ ESTÚDIO AUDIOVISUAL DE IA • PADRÃO MUNDIAL", "✦ AI AUDIOVISUAL STUDIO • WORLD-CLASS STANDARD", "✦ ESTUDIO AUDIOVISUAL DE IA • ESTÁNDAR MUNDIAL"],
     ["Transforme uma simples foto em um Comercial Cinematográfico Viral em segundos.", "Turn a simple photo into a Viral Cinematic Commercial in seconds.", "Transforma una simple foto en un Comercial Cinematográfico Viral en segundos."],
