@@ -757,11 +757,28 @@
 
 
 
-/* === v47: GHOSTED PRODUCT BACKGROUND NITIDO E CINEMATOGRAFICO === */
+
+/* === v51: GHOSTED PRODUCT BACKGROUND COM STYLE INJETADO NO FINAL DO BODY === */
 (function initNxGhostedFold1() {
   function mount() {
     var fold = document.querySelector(".nx-fold1");
     if (!fold) return;
+
+    if (!document.getElementById("nx-ghost-style")) {
+      var st = document.createElement("style");
+      st.id = "nx-ghost-style";
+      st.textContent = [
+        ".nx-fold1 { position: relative !important; overflow: hidden !important; background: #04050a !important; }",
+        ".nx-fold1 .nx-ghost-wrap { position: absolute !important; inset: 0 !important; z-index: 1 !important; pointer-events: none !important; overflow: hidden !important; }",
+        ".nx-fold1 .nx-ghost-wrap::after { content: '' !important; position: absolute !important; inset: 0 !important; background: linear-gradient(90deg, rgba(4,5,10,0.72) 0%, rgba(4,5,10,0.15) 45%, transparent 80%) !important; }",
+        ".nx-fold1 .nx-ghost-img { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; object-fit: cover !important; object-position: right center !important; opacity: 0 !important; transition: opacity 1.5s ease !important; }",
+        ".nx-fold1 .nx-ghost-img.is-active { opacity: 0.65 !important; }",
+        ".nx-fold1 > *:not(.nx-ghost-wrap) { position: relative !important; z-index: 3 !important; }"
+      ].join("
+");
+      document.body.appendChild(st);
+    }
+
     var old = fold.querySelector(".nx-ghost-wrap");
     if (old) old.remove();
 
@@ -774,8 +791,8 @@
     wrap.className = "nx-ghost-wrap";
     wrap.setAttribute("aria-hidden", "true");
     wrap.innerHTML =
-      '<img class="nx-ghost-img is-active" src="' + imgs[0] + '" alt="" decoding="async">' +
-      '<img class="nx-ghost-img" src="' + imgs[1] + '" alt="" decoding="async">';
+      '<img class="nx-ghost-img is-active" src="' + imgs[0] + '" alt="">' +
+      '<img class="nx-ghost-img" src="' + imgs[1] + '" alt="">';
     fold.insertBefore(wrap, fold.firstChild);
 
     var layers = wrap.querySelectorAll(".nx-ghost-img");
@@ -794,12 +811,9 @@
     function tick() {
       cx += (tx - cx) * 0.06;
       cy += (ty - cy) * 0.06;
-      wrap.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0) scale(1.04)";
-      if (Math.abs(tx - cx) > 0.05 || Math.abs(ty - cy) > 0.05) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        raf = null;
-      }
+      wrap.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0) scale(1.03)";
+      if (Math.abs(tx - cx) > 0.05 || Math.abs(ty - cy) > 0.05) raf = requestAnimationFrame(tick);
+      else raf = null;
     }
     fold.addEventListener("mousemove", function (e) {
       var r = fold.getBoundingClientRect();
