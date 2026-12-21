@@ -129,6 +129,7 @@ function invalidate(){
   $("retext").textContent="🔄 Atualizar Texto na Arte"+(gc!=null?" · "+creditsLabel(gc):"");
   $("retext").disabled=!(poster&&dirty)||busy||loginBusy||!accountReady;
   $("dlOne").disabled=!poster||busy;
+  $("ciSaveRetry").disabled=busy||loginBusy||!accountReady||!poster||poster.libraryState==="saving";
 }
 function lock(on){
   busy=on;
@@ -137,12 +138,13 @@ function lock(on){
 }
 const readFile=file=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(file);});
 const loadImage=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src;});
-async function request(body,paid=false){
+async function request(body,paid=false,onAccess=null){
   let access="";
   if(!needsReauth){
     try{access=await auth.getAccessToken();}catch(error){showLogin(error.message,true);throw error;}
   }
   if(!access){showLogin("Entre com sua conta NEXORA antes de continuar.",true);throw Error("Entre na sua conta NEXORA antes de continuar.");}
+  if(onAccess)onAccess(access);
   const res=await fetch("/api/creative-intelligence",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access,...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)});
   const data=await res.json().catch(()=>({}));
   if(res.status===401)showLogin("Sua sessão expirou. Entre novamente.",true);
@@ -170,12 +172,24 @@ const texts=()=>({headline:$("tHeadline").value.trim(),subheadline:$("tSub").val
 const product=()=>({name:$("pname").value.trim(),niche:$("pniche").value.trim(),visual:$("pvisual").value.trim()});
 function setTexts(t){$("tHeadline").value=t.headline||"";$("tSub").value=t.subheadline||"";$("tCta").value=t.cta||"";}
 function autoTexts(){if(!copyTouched)setTexts(localCopy(product()));}
+function libraryOwner(access){
+  try{
+    const part=access.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+    const sub=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,"="))).sub;
+    return typeof sub==="string"&&/^[0-9a-f-]{36}$/i.test(sub)?sub:"";
+  }catch(_){return "";}
+}
+function libraryNote(){
+  const p=poster,status=p?.libraryState;
+  $("ciLibraryStatus").textContent=!p?"":status==="saved"?"Salvo em Minha Biblioteca.":status==="saving"?"Salvando em Minha Biblioteca...":status==="failed"?"Falha ao salvar. Tente novamente sem gerar outra imagem.":"";
+  $("ciSaveRetry").hidden=status!=="failed";
+}
 function showPoster(){
   const img=$("poster");
   if(poster){img.src=poster.data;img.hidden=false;$("placeholder").hidden=true;}else{img.hidden=true;$("placeholder").hidden=false;}
   const dirty=!!poster&&JSON.stringify(texts())!==JSON.stringify(poster.texts);
   $("sceneNote").textContent=!poster?"":dirty?"Texto editado: clique em “Atualizar Texto na Arte” para o GPT Image regravar só as letras (modelo, produto e cenário permanecem).":"Criativo "+poster.fmt+" pronto. Confira produto e português antes de baixar.";
-  invalidate();
+  libraryNote();invalidate();
 }
 for(const id of ["tHeadline","tSub","tCta"])$(id).addEventListener("input",()=>{copyTouched=true;showPoster();});
 $("fmt").addEventListener("change",()=>{poster=null;showPoster();});
@@ -203,8 +217,9 @@ async function sourceFromData(data,name,niche){
   if(niche&&!$("pniche").value.trim())$("pniche").value=niche;
   autoTexts();
   poster=null;
-  const rec=await idbGet("ci_scene_cache","posters",refSig+"|"+$("fmt").value);
-  if(rec&&rec.data&&rec.texts&&Date.now()-rec.ts<7*864e5){poster={data:rec.data,texts:rec.texts,fmt:$("fmt").value};setTexts(rec.texts);copyTouched=true;msg("Criativo restaurado do cache local deste navegador (sem custo).","ok");}
+  let owner="";try{owner=libraryOwner(await auth.getAccessToken());}catch(_){}
+  const rec=owner?await idbGet("ci_scene_cache","posters",owner+"|"+refSig+"|"+$("fmt").value):null;
+  if(rec&&rec.data&&rec.texts&&Date.now()-rec.ts<7*864e5){poster={data:rec.data,texts:rec.texts,fmt:$("fmt").value,owner,key:refSig,name:rec.name||"",libraryState:rec.libraryState==="saved"?"saved":"failed",ts:rec.ts};setTexts(rec.texts);copyTouched=true;msg("Criativo restaurado do cache local deste navegador (sem custo).","ok");}
   showPoster();
 }
 async function sourceData(file){
@@ -312,11 +327,63 @@ $("aiCopy").onclick=async event=>{
   finally{lock(false);}
 };
 function textIssue(t){for(const v of Object.values(t))if(copyIssue(v))return "Um dos textos cita preço, desconto, contato, link ou termo proibido.";return t.headline?"":"Informe a headline.";}
-async function savePoster(data,t,fmt){
-  poster={data,texts:t,fmt};
-  await idbPut("ci_scene_cache","posters",refSig+"|"+fmt,{data,texts:t,ts:Date.now()});
-  showPoster();
+async function cacheLibraryPoster(p){
+  if(p.owner)await idbPut("ci_scene_cache","posters",p.owner+"|"+p.key+"|"+p.fmt,p);
 }
+
+async function posterPng(p){
+  const [w,h]=FORMATS[p.fmt],im=await loadImage(p.data),c=document.createElement("canvas");
+  c.width=w;c.height=h;
+  const ctx=c.getContext("2d");
+  ctx.imageSmoothingQuality="high";
+  ctx.drawImage(im,0,0,w,h);
+  const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+  if(!blob)throw Error("Falha na exportacao PNG.");
+  return {blob,w,h};
+}
+
+async function saveToLibrary(p){
+  if(!p||p.libraryState==="saving"||p.libraryState==="saved")return;
+  p.libraryState="saving";
+  if(poster===p){libraryNote();invalidate();}
+  try{
+    const {blob,w,h}=await posterPng(p);
+    const access=await auth.getAccessToken();
+    if(!p.owner||libraryOwner(access)!==p.owner)throw Error("Sessao diferente");
+    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),30000);
+    try{
+      const r=await fetch("/api/media-library",{
+        method:"POST",
+        signal:abort.signal,
+        headers:{
+          Authorization:"Bearer "+access,
+          "Content-Type":"image/png",
+          "x-source-module":"Creative Studio",
+          "x-title":encodeURIComponent(p.name||"Criativo Creative Studio"),
+          "x-width":String(w),
+          "x-height":String(h)
+        },
+        body:blob
+      });
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok||!d.ok||!d.item?.id)throw Error("Biblioteca indisponivel");
+      p.libraryState="saved";
+    }finally{clearTimeout(timer);}
+  }catch(_){p.libraryState="failed";}
+  try{await cacheLibraryPoster(p);}catch(_){}
+  if(poster===p){libraryNote();invalidate();}
+}
+
+async function savePoster(data,t,fmt,owner,key,name){
+  const p={data,texts:t,fmt,owner,key,name,ts:Date.now(),libraryState:"failed"};
+  poster=p;showPoster();
+  try{await cacheLibraryPoster(p);}catch(_){}
+  await saveToLibrary(p);
+}
+
+$("ciSaveRetry").onclick=()=>{
+  if(poster&&!busy&&!loginBusy&&accountReady)saveToLibrary(poster);
+};
 // ---- one click: the whole poster is generated natively by GPT Image (a single paid call) ----
 form.addEventListener("submit",async e=>{
   e.preventDefault();
@@ -324,11 +391,11 @@ form.addEventListener("submit",async e=>{
   const fmt=$("fmt").value,spec=specification([fmt],$("quality").value);if(!spec)return;
   if(!refData){msg("Envie a foto do produto ou use o Hero PNG do NEXORA.","error");return;}
   const t=texts(),issue=textIssue(t);if(issue){msg(issue,"error");return;}
-  const runId=crypto.randomUUID();
+  const runId=crypto.randomUUID(),key=refSig,name=product().name;let owner="";
   lock(true);msg("Gerando o pôster completo com GPT Image (pode levar cerca de 1 minuto)…");
   try{
-    const result=await request({action:"creative-generate",formats:[fmt],quality:spec.quality,fmt,runId,stepKey:runId+"_0",authorizedUsd:spec.totalUsd,refDataUrl:refData,brief:$("brief").value.trim(),product:product(),texts:t,inset:$("inset").checked,ugcMode:$("ugcMode").value,...(()=>{const v=nextVariation();return $("brief").value.trim()?{humanAlt:v.human}:{variation:v};})()},true);
-    await savePoster(result.imageDataUrl,t,fmt);
+    const result=await request({action:"creative-generate",formats:[fmt],quality:spec.quality,fmt,runId,stepKey:runId+"_0",authorizedUsd:spec.totalUsd,refDataUrl:refData,brief:$("brief").value.trim(),product:product(),texts:t,inset:$("inset").checked,ugcMode:$("ugcMode").value,...(()=>{const v=nextVariation();return $("brief").value.trim()?{humanAlt:v.human}:{variation:v};})()},true,access=>{owner=libraryOwner(access);});
+    await savePoster(result.imageDataUrl,t,fmt,owner,key,name);
     takeCredits(result.credits);lock(false);msg("Criativo pronto ("+(result.credits?creditsLabel(result.credits.charged)+" debitado"+(result.credits.charged===1?"":"s")+" · saldo: "+creditsLabel(result.credits.balance??0):"OK")+"). Edite os textos e use “Atualizar Texto na Arte”, ou baixe o PNG.","ok");
   }catch(err){
     lock(false);msg("Geração interrompida: "+(codeMessages[err.message]||err.message)+(err.providerStatus?" ("+providerSummary(err.providerStatus,err.errorType)+")":"")+". Não houve reenvio automático."+(err.credits?.refunded?" Seus créditos foram estornados automaticamente.":isClient()?"":" Confira a cobrança no provedor antes de nova tentativa.")+(err.errorType==="content_policy_violation"?" Não reenvie esta referência; consulte o suporte do fornecedor.":""),"error");
@@ -339,12 +406,12 @@ $("retext").onclick=async event=>{
   if(!event.isTrusted||busy||!accountReady||!poster)return;
   const t=texts(),issue=textIssue(t);if(issue){msg(issue,"error");return;}
   const spec=specification([poster.fmt],$("quality").value);if(!spec)return;
-  const runId=crypto.randomUUID(),base=poster;
+  const runId=crypto.randomUUID(),base=poster,key=base.key||refSig,name=base.name||product().name;let owner="";
   lock(true);msg("Atualizando apenas o texto na arte…");
   try{
     const image=await fitForUpload(base.data);
-    const result=await request({action:"creative-retext",quality:spec.quality,fmt:base.fmt,runId,stepKey:runId+"_rt",authorizedUsd:spec.totalUsd,imageDataUrl:image,texts:t},true);
-    await savePoster(result.imageDataUrl,t,base.fmt);
+    const result=await request({action:"creative-retext",quality:spec.quality,fmt:base.fmt,runId,stepKey:runId+"_rt",authorizedUsd:spec.totalUsd,imageDataUrl:image,texts:t},true,access=>{owner=libraryOwner(access);});
+    await savePoster(result.imageDataUrl,t,base.fmt,owner,key,name);
     takeCredits(result.credits);lock(false);msg("Texto atualizado ("+(result.credits?creditsLabel(result.credits.charged)+" debitado"+(result.credits.charged===1?"":"s"):"OK")+"). Confira o português antes de baixar.","ok");
   }catch(err){
     lock(false);msg("Atualização interrompida: "+(codeMessages[err.message]||err.message)+". O criativo anterior foi mantido. Não houve reenvio automático."+(err.credits?.refunded?" Seus créditos foram estornados automaticamente.":isClient()?"":" Confira a cobrança no provedor."),"error");
@@ -352,9 +419,7 @@ $("retext").onclick=async event=>{
 };
 // ---- export: exact Full HD resolution, PNG, no watermark (plain resize; no text or shapes are drawn) ----
 async function exportPng(){
-  const [w,h]=FORMATS[poster.fmt],im=await loadImage(poster.data),c=document.createElement("canvas");c.width=w;c.height=h;
-  const ctx=c.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(im,0,0,w,h);
-  const blob=await new Promise(r=>c.toBlob(r,"image/png"));if(!blob)throw Error("Falha na exportação PNG.");
+  const {blob,w,h}=await posterPng(poster);
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="nexora-"+poster.fmt.replace(":","x")+"-"+w+"x"+h+".png";
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
 }

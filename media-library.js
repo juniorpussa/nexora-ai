@@ -98,36 +98,6 @@
     queue = queue.then(function () { return saveCandidate(c); }).then(function () { seen[k] = { t: Date.now(), ok: true }; if (state.opened) load(); })
       .catch(function (e) { seen[k] = { t: Date.now(), ok: false }; problem((c.title || c.kind) + ": " + (e && e.message || e)); });
   }
-  function lastPoster() {
-    return new Promise(function (resolve) {
-      try {
-        var req = indexedDB.open("ci_scene_cache", 1);
-        req.onupgradeneeded = function () { try { req.transaction.abort(); } catch (e) {} };
-        req.onerror = function () { resolve(null); };
-        req.onsuccess = function () {
-          var db = req.result, best = null;
-          try {
-            var cur = db.transaction("posters").objectStore("posters").openCursor();
-            cur.onsuccess = function () { var c = cur.result; if (c) { if (c.value && c.value.data && (!best || c.value.ts > best.ts)) best = c.value; c.continue(); } else { db.close(); resolve(best); } };
-            cur.onerror = function () { db.close(); resolve(null); };
-          } catch (e) { db.close(); resolve(null); }
-        };
-      } catch (e) { resolve(null); }
-    });
-  }
-  function creativeCandidate() {
-    return lastPoster().then(function (r) { return r && typeof r.data === "string" && /^(data:image\/|blob:|https:)/.test(r.data) ? { kind: "image", src: r.data, source: "Creative Studio", title: "Criativo Creative Studio", ts: r.ts } : null; }).catch(function () { return null; });
-  }
-  function scanCreative() {
-    if (!token() || document.hidden) return;
-    creativeCandidate().then(function (c) {
-      if (!c || !c.ts) return;
-      var prev = 0; try { prev = Number(localStorage.getItem("nxMlCiTs") || 0); } catch (e) {}
-      if (c.ts <= prev) return;
-      try { localStorage.setItem("nxMlCiTs", String(c.ts)); } catch (e) {}
-      enqueue(c);
-    });
-  }
   function scan() {
     scanTimer = null;
     try { if (!token()) return; candidates().forEach(enqueue); } catch (e) { problem("leitura da tela: " + (e && e.message || e)); }
@@ -138,7 +108,7 @@
     var btn = $("mlSaveNow"); if (btn) btn.disabled = true;
     toast("Procurando mídias na tela…");
     var list = candidates();
-    return creativeCandidate().then(function (c) { if (c) list.push(c); }).then(function () {
+    return Promise.resolve().then(function () {
       var uniq = {}; list = list.filter(function (c) { var k = keyOf(c); if (uniq[k]) return false; uniq[k] = 1; return true; });
       if (!list.length) { toast("Nenhuma imagem ou vídeo gerado foi encontrado na tela agora. Gere/abra a mídia e tente de novo.", "err"); return null; }
       var ok = 0, dup = 0, errs = [];
@@ -170,7 +140,7 @@
         wrapped.__nxMl = true; window.fetch = wrapped;
       }
     } catch (e) {}
-    setInterval(scanCreative, 12000); setTimeout(scanCreative, 4000); schedule();
+    schedule();
   }
 
   // ---------- ações ----------
