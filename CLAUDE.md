@@ -37,7 +37,8 @@ Proibido aceitar mediocridade, improvisos, regressões ou declarar funcionalidad
 - **Separação real:** `applyLanding()` → `sepSync()` marca `main.shell > :not(#nxLanding)`, `footer.site-footer`, `#nxGlobalLegalFooter`, `#nxRecBar` com `hidden`+`inert`+`data-nx-lh` quando a apresentação está ativa. Visitante clicando em ACESSAR STUDIO abre o login existente e PERMANECE na apresentação (após autenticar `setLogged(true)` leva ao estúdio). Troca de ambiente sempre rola ao topo. O último elemento da apresentação é o Aviso de Responsabilidade.
 - Hero: fundo rotativo (3 imagens, 45% opacidade, 8 s, crossfade 2 s, parallax ≤15 px) **intocado**; iPhone com buffer duplo + `NX_HEROBG.pin/unpin` (sincroniza só demo-2/3 = relógio — suposição a confirmar).
 - Cinema Engine: `showcase/cinema-engine-{pt,en,es}.png` (1983×793, 2,5:1) escolhidas por `nxI18n.lang` em `cineSync()` (premium.js); sem a imagem do idioma volta ao cartão textual traduzido (nunca mistura idiomas).
-- Cache-bust atual: `?v=66` (skin/premium), `i18n.js?v=39`. Subir a cada release.
+- **v69 (encerra o design da apresentação):** botão do hero = "CONHEÇA A PLATAFORMA ↓" (rola suave até `.nx-cred`; Ver Demo de 15s preservado); ACESSAR STUDIO só no final. Banner: "🛡️ SISTEMA ANTI-BANIMENTO ● PREVENÇÃO ATIVA" + "Tecnologia **Anti-Banimento** nativa, desenvolvida para ajudar seus criativos a respeitar as regras do TikTok Shop." (EN/ES em `i18n.js`). Login novo → `setLogged(true)` mantém a APRESENTAÇÃO no topo (`forced=true`); estúdio só via ACESSAR STUDIO. Sessão já existente ao recarregar continua indo direto ao estúdio (comportamento anterior).
+- Cache-bust atual: `?v=67` (skin/premium), `i18n.js?v=40`. Subir a cada release.
 
 ### Internacionalização (EN-US / ES)
 - UI: `i18n.js` (linhas `[pt,en,es]`, chave = texto sem emoji, case-insensitive). Há avisos de responsabilidade EN/ES fiéis.

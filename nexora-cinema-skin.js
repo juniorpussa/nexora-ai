@@ -100,7 +100,7 @@
     if (lastOn !== null && lastOn !== on) { try { window.scrollTo(0, 0); } catch (e) {} }  // troca de ambiente: sempre no topo da página de destino
     lastOn = on;
   }
-  function setLogged(v) { if (v === logged) return; logged = v; forced = null; applyLanding(); }
+  function setLogged(v) { if (v === logged) return; logged = v; forced = v ? true : null; applyLanding(); if (v) { try { window.scrollTo(0, 0); } catch (e) {} } }  // login -> APRESENTAÇÃO (o estúdio só abre pelo ACESSAR STUDIO)
   function watchSession() {
     var bar = doc.getElementById("nxExecTopBar"); if (!bar) return false;
     function check() { var e = doc.getElementById("nxExecUserEmail"), has = !!(e && e.textContent.trim()); if (has) { seenEmail = true; setLogged(true); } else if (seenEmail) { seenEmail = false; setLogged(false); } }
@@ -108,7 +108,7 @@
     check(); return true;
   }
   function openStudio() {
-    // visitante: abre o login existente e permanece na apresentação; ao autenticar, setLogged(true) leva ao estúdio. Autenticado: entra direto
+    // visitante: abre o login existente e permanece na apresentação; ao autenticar, setLogged(true) leva à apresentação (topo). Autenticado: entra direto
     if (!logged) { if (window.NexoraSaas && window.NexoraSaas.openAuthModal) { try { window.NexoraSaas.openAuthModal("login"); } catch (e) {} } return; }
     vt(function () { forced = false; applyLanding(); });
   }
@@ -147,7 +147,7 @@
       '<div class="nx-land-brand">NEXORA.AI</div>' +
       '<h2 class="nx-land-title">Transforme produtos em <em class="nx-serif">campanhas extraordinárias.</em></h2>' +
       '<p class="nx-land-sub">Da foto do produto ao comercial pronto e publicado: vídeo, criativos e distribuição em um só estúdio.</p>' +
-      '<div class="nx-hero-cta"><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">ACESSAR STUDIO</button><button type="button" class="nx-btn-glass" id="nxLandDemo">Ver Demo de 15s</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
+      '<div class="nx-hero-cta"><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">CONHEÇA A PLATAFORMA ↓</button><button type="button" class="nx-btn-glass" id="nxLandDemo">Ver Demo de 15s</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
       '</div><div class="nx-mock" aria-hidden="true"><div class="nx-mock-bar"><i></i><i></i><i></i></div><div class="nx-mock-body"><div class="nx-mock-side"><b></b><b></b><b></b><b></b></div><div class="nx-mock-phone"><span class="nx-mock-play"></span></div><div class="nx-mock-panel"><b></b><b></b><b class="s"></b><u></u></div></div><div class="nx-mock-tl"><i></i><i></i><i></i></div></div>' +
       '<div class="nx-viewer" id="nxViewer" role="img" aria-label="Estúdio 3D interativo"><canvas id="nxViewerCanvas"></canvas><div class="nx-viewer-hint">Arraste para girar</div></div></section>' +
       '<section class="nx-cred" aria-label="NEXORA.AI"><div><b class="nx-mono">1080×1920 Full HD · 30 FPS</b></div><div><b>20 formatos publicitários</b></div><div><b>Higienização fiel do produto</b></div><div><b>Publicação em 4 redes</b></div></section>' +
@@ -195,8 +195,9 @@
       }
       if (t.id === "nxLandFinal") { if (t.getAttribute("data-state") === "loading") return; t.setAttribute("data-state", "loading"); t.setAttribute("aria-busy", "true"); setTimeout(function () { t.removeAttribute("data-state"); t.removeAttribute("aria-busy"); }, 1400); }
       if (t.id === "nxLandCta") {
-        if (t.getAttribute("data-state") === "loading") return; t.setAttribute("data-state", "loading"); t.setAttribute("aria-busy", "true"); t.textContent = "Abrindo estúdio…";
-        setTimeout(function () { t.removeAttribute("data-state"); t.removeAttribute("aria-busy"); t.textContent = ctaIdle; }, 1400);
+        var nx = L.querySelector(".nx-cred") || (L.querySelector(".nx-fold1") || {}).nextElementSibling;
+        if (nx) nx.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        return;
       }
       openStudio();
     });
@@ -709,7 +710,7 @@
     if (demoBtn && !l.querySelector(".nx-antiban-hero")) {
       var ab = document.createElement("div");
       ab.className = "nx-antiban-hero";
-      ab.innerHTML = '<div class="nx-ab-top"><span class="nx-ab-badge">🛡️ CONFORMIDADE</span><span class="nx-ab-live">● PREVENÇÃO ATIVA</span></div><div class="nx-ab-text">Criativos limpos, sem logos, preços ou selos, seguindo as boas práticas do <strong>TikTok Shop</strong>.</div>';
+      ab.innerHTML = '<div class="nx-ab-top"><span class="nx-ab-badge">🛡️ SISTEMA ANTI-BANIMENTO</span><span class="nx-ab-live">● PREVENÇÃO ATIVA</span></div><div class="nx-ab-text">Tecnologia <strong>Anti-Banimento</strong> nativa, desenvolvida para ajudar seus criativos a respeitar as regras do TikTok Shop.</div>';
       var titleEl = Array.from(l.querySelectorAll("h1,h2,div,p")).find(function(el){ return el.children.length <= 2 && /Transforme produtos/i.test(el.textContent || ""); });
       if (titleEl && titleEl.parentNode) { titleEl.parentNode.insertBefore(ab, titleEl); } else { l.insertBefore(ab, l.firstChild); }
     }
