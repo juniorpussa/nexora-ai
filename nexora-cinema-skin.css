@@ -750,203 +750,26 @@ html.nx-side nav.mode-switch .mode-btn:hover:not(.active) { background: linear-g
 .nx-cmp-layer img { width: 100% !important; height: 100% !important; object-fit: cover !important; display: block !important; }
 
 
-/* ==== v=30 iPhone 16 Pro Titanium & Ambient Hero Video ==== */
-.nx-hero-has-bg { position: relative !important; overflow: hidden !important; }
-.nx-hero-has-bg > *:not(.nx-hero-amb) { position: relative; z-index: 2; }
-.nx-hero-amb {
-  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
-}
-.nx-hero-amb-vid {
-  width: 100%; height: 100%; object-fit: cover;
-  filter: blur(22px) saturate(1.25) brightness(0.65);
-  transform: scale(1.12);
-  opacity: 0.55;
-}
-.nx-hero-amb-scrim {
-  position: absolute; inset: 0;
-  background:
-    radial-gradient(circle at 75% 45%, rgba(124, 58, 237, 0.16), transparent 55%),
-    linear-gradient(180deg, rgba(6, 9, 19, 0.72) 0%, rgba(6, 9, 19, 0.84) 65%, rgba(6, 9, 19, 0.98) 100%);
-}
-.nx-mock.nx-iphone-pro {
-  width: 292px !important;
-  max-width: 78vw !important;
-  aspect-ratio: 9 / 19.3 !important;
-  height: auto !important;
-  margin: 0 auto !important;
-  padding: 10px !important;
-  border-radius: 46px !important;
-  background: linear-gradient(145deg, #4b5262 0%, #1c202b 28%, #2e3442 52%, #13161f 78%, #3e4554 100%) !important;
-  box-shadow:
-    0 30px 70px rgba(0, 0, 0, 0.78),
-    0 0 0 1px rgba(255, 255, 255, 0.22),
-    inset 0 0 2px 1px rgba(255, 255, 255, 0.28),
-    0 0 48px rgba(56, 189, 248, 0.18) !important;
-  position: relative !important;
-  cursor: pointer !important;
-  display: flex !important;
-  align-items: stretch !important;
-  justify-content: stretch !important;
-}
-.nx-mock.nx-iphone-pro > *:not(.nx-ip-bezel):not(.nx-ip-btn) { display: none !important; }
-.nx-ip-btn {
-  position: absolute; background: linear-gradient(180deg, #525969, #232834); border-radius: 3px; pointer-events: none;
-}
-.nx-ip-btn-l1 { left: -3px; top: 108px; width: 3px; height: 34px; }
-.nx-ip-btn-l2 { left: -3px; top: 154px; width: 3px; height: 54px; }
-.nx-ip-btn-r  { right: -3px; top: 136px; width: 3px; height: 68px; }
-.nx-ip-bezel {
-  position: relative; width: 100%; height: 100%;
-  border-radius: 37px; overflow: hidden; background: #05070e;
-  box-shadow: inset 0 0 0 2px #090c14;
-}
-.nx-ip-island {
-  position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
-  width: 88px; height: 24px; border-radius: 999px;
-  background: #040509; z-index: 5;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
-  display: flex; align-items: center; justify-content: flex-end; padding-right: 9px;
-}
-.nx-ip-island span {
-  width: 9px; height: 9px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #38bdf8, #0f172a 70%);
-  opacity: 0.75;
-}
-.nx-ip-vid {
-  width: 100%; height: 100%; object-fit: cover; display: block;
-}
-.nx-ip-glare {
-  position: absolute; inset: 0; pointer-events: none; z-index: 3;
-  background: linear-gradient(125deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 34%, transparent 55%);
-}
-.nx-ip-hud {
-  position: absolute; left: 12px; right: 12px; bottom: 14px; z-index: 4;
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-}
-.nx-ip-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 10px; border-radius: 999px;
-  background: rgba(7, 11, 22, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #f8fafc; font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
-  backdrop-filter: blur(8px);
-}
-.nx-ip-dot {
-  width: 6px; height: 6px; border-radius: 50%; background: #38bdf8;
-  box-shadow: 0 0 8px #38bdf8;
-}
-.nx-ip-next {
-  width: 28px; height: 28px; border-radius: 50%;
-  background: rgba(7, 11, 22, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #f8fafc; font-size: 14px; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-  backdrop-filter: blur(8px);
-}
-.nx-ip-next:hover { border-color: rgba(96, 165, 250, 0.7); color: #38bdf8; }
-/* ==== v=31 Hero 2 Colunas equilibrado + Centralizacao exata Antes vs Depois ==== */
-.nx-hero-has-bg {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr) !important;
-  align-items: center !important;
-  justify-items: center !important;
-  gap: clamp(24px, 4vw, 56px) !important;
-  max-width: 1180px !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
-}
-.nx-hero-has-bg > *:first-child.nx-hero-amb {
-  grid-column: 1 / -1 !important;
-}
-.nx-hero-has-bg > *:not(.nx-hero-amb):not(.nx-mock):not(.nx-hero-right):not(.nx-hero-media) {
-  justify-self: start !important;
-  text-align: left !important;
-}
-@media (max-width: 900px) {
-  .nx-hero-has-bg {
-    grid-template-columns: 1fr !important;
-  }
-  .nx-hero-has-bg > *:not(.nx-hero-amb):not(.nx-mock) {
-    justify-self: center !important;
-    text-align: center !important;
-  }
-}
-.nx-mock.nx-iphone-pro {
-  width: 300px !important;
-  margin: 0 auto !important;
-  transition: transform 0.25s ease, box-shadow 0.35s ease !important;
-}
-.nx-mock.nx-iphone-pro.nx-ip-focus {
-  box-shadow:
-    0 32px 80px rgba(0, 0, 0, 0.85),
-    0 0 0 2px rgba(56, 189, 248, 0.85),
-    0 0 65px rgba(124, 58, 237, 0.55) !important;
-}
-.nx-ip-mute {
-  width: 28px; height: 28px; border-radius: 50%;
-  background: rgba(7, 11, 22, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #f8fafc; font-size: 13px; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-  backdrop-filter: blur(8px); margin-left: auto;
-}
-.nx-ip-mute:hover { border-color: rgba(96, 165, 250, 0.7); }
 
-/* Eliminacao da faixa branca lateral no comparador Antes vs. Depois */
-.nx-cmp {
-  position: relative !important;
-  overflow: hidden !important;
-  background: #070b14 !important;
-}
-.nx-cmp-layer {
-  position: absolute !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  background: #070b14 !important;
-}
-.nx-cmp-layer img {
-  position: absolute !important;
-  inset: 0 !important;
-  left: 0 !important;
-  top: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  max-width: none !important;
-  object-fit: cover !important;
-  object-position: center center !important;
-  margin: 0 !important;
-}
-
-
-/* ==== v=34 Sidebar oculta na Apresentacao + Estudio Principal limpo ao rolar ==== */
-html.nx-landing-on:not(.nx-past-landing) .nx-side,
-html.nx-landing-on:not(.nx-past-landing) aside,
-html.nx-landing-on:not(.nx-past-landing) [class*="sidebar"] {
-  display: none !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-html.nx-landing-on:not(.nx-past-landing) #nxLanding {
-  margin-left: 0 !important;
-  width: 100% !important;
-  max-width: 100% !important;
-}
-html.nx-landing-on.nx-past-landing .layout,
-html.nx-landing-on.nx-past-landing main.shell > *:not(#nxLanding) {
-  display: block !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-  pointer-events: auto !important;
-}
-/* Garante que paineis secundarios (Biblioteca / Publicar) fiquem fechados ate serem clicados */
-#nxMediaLibPanel:not(.nx-open):not([style*="display: block"]),
-#nxSocialPubPanel:not(.nx-open):not([style*="display: block"]) {
-  display: none !important;
-}
-#nxLanding {
-  position: relative !important;
-  z-index: 5 !important;
-}
+/* ==== v=35 ==== */
+.nx-hero-has-bg{position:relative!important;overflow:hidden!important;display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr)!important;align-items:center!important;justify-items:center!important;gap:clamp(24px,4vw,56px)!important;max-width:1180px!important;margin:0 auto!important}
+.nx-hero-has-bg>*:not(.nx-mock):not(.nx-hero-right):not(.nx-hero-media){justify-self:start!important;text-align:left!important}
+@media(max-width:900px){.nx-hero-has-bg{grid-template-columns:1fr!important}.nx-hero-has-bg>*:not(.nx-mock){justify-self:center!important;text-align:center!important}}
+.nx-mock.nx-iphone-pro{width:300px!important;max-width:78vw!important;aspect-ratio:9/19.3!important;height:auto!important;margin:0 auto!important;padding:10px!important;border-radius:46px!important;background:linear-gradient(145deg,#4b5262,#1c202b 28%,#2e3442 52%,#13161f 78%,#3e4554)!important;box-shadow:0 30px 70px rgba(0,0,0,.78),0 0 0 1px rgba(255,255,255,.22),0 0 48px rgba(56,189,248,.18)!important;position:relative!important;cursor:pointer!important;display:flex!important}
+.nx-mock.nx-iphone-pro>*:not(.nx-ip-bezel):not(.nx-ip-btn){display:none!important}
+.nx-ip-btn{position:absolute;background:linear-gradient(180deg,#525969,#232834);border-radius:3px;pointer-events:none}
+.nx-ip-btn-l1{left:-3px;top:108px;width:3px;height:34px}.nx-ip-btn-l2{left:-3px;top:154px;width:3px;height:54px}.nx-ip-btn-r{right:-3px;top:136px;width:3px;height:68px}
+.nx-ip-bezel{position:relative;width:100%;height:100%;border-radius:37px;overflow:hidden;background:#05070e;box-shadow:inset 0 0 0 2px #090c14}
+.nx-ip-island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:88px;height:24px;border-radius:999px;background:#040509;z-index:5;display:flex;align-items:center;justify-content:flex-end;padding-right:9px}
+.nx-ip-island span{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#38bdf8,#0f172a 70%);opacity:.75}
+.nx-ip-vid{width:100%;height:100%;object-fit:cover;display:block}
+.nx-ip-glare{position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(125deg,rgba(255,255,255,.14),rgba(255,255,255,.02) 34%,transparent 55%)}
+.nx-ip-hud{position:absolute;left:12px;right:12px;bottom:14px;z-index:4;display:flex;align-items:center;gap:6px}
+.nx-ip-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(7,11,22,.72);border:1px solid rgba(255,255,255,.16);color:#f8fafc;font-size:11px;font-weight:600;backdrop-filter:blur(8px)}
+.nx-ip-dot{width:6px;height:6px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8}
+.nx-ip-mute,.nx-ip-next{width:28px;height:28px;border-radius:50%;background:rgba(7,11,22,.75);border:1px solid rgba(255,255,255,.18);color:#f8fafc;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.nx-ip-mute{margin-left:auto}
+html.nx-landing-on:not(.nx-past-landing) .nx-side,html.nx-landing-on:not(.nx-past-landing) aside,html.nx-landing-on:not(.nx-past-landing) [class*="sidebar"]{display:none!important}
+html.nx-landing-on:not(.nx-past-landing) #nxLanding{margin-left:0!important;width:100%!important;max-width:100%!important}
+html.nx-landing-on.nx-past-landing .layout{display:grid!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+#nxLanding{position:relative!important;z-index:5!important}
