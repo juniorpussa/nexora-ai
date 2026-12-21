@@ -1,0 +1,267 @@
+/* ==========================================================================
+   NEXORA.AI — Apresentação cinematográfica premium (somente desktop/notebook nesta etapa)
+   Carregado DEPOIS de nexora-cinema-skin.css. Escopo: #nxLanding. Sem bibliotecas; só CSS.
+   Animações: apenas em :hover / :focus-visible (exceto o pulso da jornada, a cena ativa de "Para quem"
+   e o brilho do CTA final). Tudo é desligado com prefers-reduced-motion.
+   ========================================================================== */
+
+/* ---------- 1. HERO: distribuição vertical (CTA visível na 1ª tela do notebook) ---------- */
+#nxLanding .nx-fold1 { min-height: 0; padding: clamp(20px, 2.6vw, 36px) clamp(28px, 5vw, 72px); }
+#nxLanding .nx-fold1 .nx-land-logo { width: 56px; height: 56px; margin: 0 0 6px; }
+#nxLanding .nx-fold1 .nx-land-logo svg { width: 40px; height: 40px; }
+#nxLanding .nx-fold1 .nx-land-brand { margin-bottom: 6px; }
+#nxLanding .nx-fold1 .nx-land-title { font-size: clamp(34px, 4.1vw, 56px); line-height: 1.02; margin: 0 0 10px; }
+#nxLanding .nx-fold1 .nx-land-sub { margin: 0 0 16px; font-size: clamp(14px, 1.25vw, 17px); }
+#nxLanding .nx-fold1 .nx-hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
+#nxLanding .nx-fold1 #nxLandCta { padding: 14px 30px; font-size: 15px; letter-spacing: .06em; white-space: nowrap; }
+/* banner de conformidade ~20% mais baixo, mesma identidade */
+#nxLanding .nx-fold1 .nx-antiban-hero { padding: 10px 16px !important; gap: 5px !important; margin: 0 0 12px 0 !important; border-radius: 14px !important; max-width: 520px !important; }
+#nxLanding .nx-fold1 .nx-ab-badge { padding: 3px 11px; font-size: 11.5px; }
+#nxLanding .nx-fold1 .nx-ab-live { font-size: 10px; }
+#nxLanding .nx-fold1 .nx-ab-text { font-size: clamp(15px, 1.3vw, 18px) !important; line-height: 1.25 !important; }
+
+/* iPhone: capa + dois vídeos em buffer duplo (sem tela preta entre comerciais) */
+#nxLanding .nx-ip-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; display: block; background: #05070e; }
+#nxLanding .nx-ip-bezel .nx-ip-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; z-index: 1; transition: opacity .5s ease; }
+#nxLanding .nx-ip-bezel .nx-ip-vid.is-front { opacity: 1; z-index: 2; }
+
+/* ---------- 2. JORNADA: "Do produto à campanha" ---------- */
+#nxLanding .nx-story-steps { perspective: 1100px; }
+#nxLanding .nx-story .nx-sstep {
+  --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; --ty: 0px;
+  position: relative; overflow: hidden; padding: 18px 16px 20px;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--ty)) !important;
+  transform-style: preserve-3d; will-change: transform;
+  transition: transform .35s var(--ease), border-color .35s, box-shadow .35s !important;
+}
+#nxLanding .nx-story .nx-sstep:hover, #nxLanding .nx-story .nx-sstep:focus-visible {
+  --ty: -6px; outline: none; border-color: rgba(125, 170, 255, .6);
+  box-shadow: 0 22px 50px rgba(5, 8, 20, .55), 0 0 36px rgba(50, 123, 255, .22) !important;
+}
+#nxLanding .nx-story .nx-sstep:last-child:hover, #nxLanding .nx-story .nx-sstep:last-child:focus-visible { border-color: rgba(214, 184, 122, .7); box-shadow: 0 22px 50px rgba(5, 8, 20, .55), 0 0 36px rgba(214, 184, 122, .22) !important; }
+#nxLanding .nx-sstep::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(240px circle at var(--mx) var(--my), rgba(125, 160, 255, .17), transparent 62%); }
+#nxLanding .nx-sstep::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 3; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(190px circle at var(--mx) var(--my), rgba(130, 205, 255, .95), rgba(129, 92, 255, .5) 42%, transparent 72%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#nxLanding .nx-sstep:hover::before, #nxLanding .nx-sstep:hover::after, #nxLanding .nx-sstep:focus-visible::before, #nxLanding .nx-sstep:focus-visible::after { opacity: 1; }
+#nxLanding .nx-sstep > * { position: relative; z-index: 1; }
+#nxLanding .nx-sstep .n { margin-bottom: 8px; }
+/* palco das microanimações */
+#nxLanding .sfx { position: relative; display: block; height: 64px; margin: 0 0 12px; border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid rgba(255, 255, 255, .07); }
+#nxLanding .sfx i { position: absolute; display: block; font-style: normal; }
+/* 01 — foco fotográfico + escaneamento */
+#nxLanding .sfx1 .ph { left: 50%; top: 50%; width: 76px; height: 40px; margin: -20px 0 0 -38px; border-radius: 6px; background: linear-gradient(135deg, #3b6fe0, #815cff 55%, #d6b87a); filter: blur(3px) saturate(.8); opacity: .75; transition: filter .6s var(--ease), transform .6s var(--ease), opacity .6s; }
+#nxLanding .sfx1 .br { width: 11px; height: 11px; border: 0 solid rgba(140, 215, 255, .5); transition: all .5s var(--ease); }
+#nxLanding .sfx1 .br.a { left: calc(50% - 50px); top: 7px; border-width: 2px 0 0 2px; border-radius: 3px 0 0 0; }
+#nxLanding .sfx1 .br.b { right: calc(50% - 50px); top: 7px; border-width: 2px 2px 0 0; border-radius: 0 3px 0 0; }
+#nxLanding .sfx1 .br.c { left: calc(50% - 50px); bottom: 7px; border-width: 0 0 2px 2px; border-radius: 0 0 0 3px; }
+#nxLanding .sfx1 .br.d { right: calc(50% - 50px); bottom: 7px; border-width: 0 2px 2px 0; border-radius: 0 0 3px 0; }
+#nxLanding .sfx1 .scan { top: 0; bottom: 0; left: 0; width: 46px; opacity: 0; background: linear-gradient(90deg, transparent, rgba(110, 220, 255, .55), transparent); }
+#nxLanding .nx-sstep:hover .sfx1 .ph, #nxLanding .nx-sstep:focus-visible .sfx1 .ph { filter: blur(0) saturate(1.15); opacity: 1; transform: scale(1.06); }
+#nxLanding .nx-sstep:hover .sfx1 .br, #nxLanding .nx-sstep:focus-visible .sfx1 .br { border-color: #5fe3ff; }
+#nxLanding .nx-sstep:hover .sfx1 .br.a, #nxLanding .nx-sstep:focus-visible .sfx1 .br.a { left: calc(50% - 44px); top: 11px; }
+#nxLanding .nx-sstep:hover .sfx1 .br.b, #nxLanding .nx-sstep:focus-visible .sfx1 .br.b { right: calc(50% - 44px); top: 11px; }
+#nxLanding .nx-sstep:hover .sfx1 .br.c, #nxLanding .nx-sstep:focus-visible .sfx1 .br.c { left: calc(50% - 44px); bottom: 11px; }
+#nxLanding .nx-sstep:hover .sfx1 .br.d, #nxLanding .nx-sstep:focus-visible .sfx1 .br.d { right: calc(50% - 44px); bottom: 11px; }
+#nxLanding .nx-sstep:hover .sfx1 .scan, #nxLanding .nx-sstep:focus-visible .sfx1 .scan { animation: nxScanX 1.9s ease-in-out infinite; }
+@keyframes nxScanX { 0% { left: -50px; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: calc(100% + 4px); opacity: 0; } }
+/* 02 — partículas conectadas */
+#nxLanding .sfx2 svg { position: absolute; inset: 4px 8px; width: calc(100% - 16px); height: calc(100% - 8px); }
+#nxLanding .sfx2 .lk path { fill: none; stroke: rgba(130, 165, 255, .32); stroke-width: 1; stroke-dasharray: 260; stroke-dashoffset: 0; transition: stroke .4s; }
+#nxLanding .sfx2 .nd circle { fill: #86b0ff; opacity: .55; transform-box: fill-box; transform-origin: center; transition: opacity .4s; }
+#nxLanding .nx-sstep:hover .sfx2 .lk path, #nxLanding .nx-sstep:focus-visible .sfx2 .lk path { stroke: rgba(140, 200, 255, .8); animation: nxDraw 1.4s var(--ease) both; }
+#nxLanding .nx-sstep:hover .sfx2 .nd circle, #nxLanding .nx-sstep:focus-visible .sfx2 .nd circle { opacity: 1; fill: #8fe7ff; animation: nxNode 1.6s ease-in-out infinite; }
+#nxLanding .sfx2 .nd circle:nth-child(2) { animation-delay: .2s !important; } #nxLanding .sfx2 .nd circle:nth-child(3) { animation-delay: .4s !important; }
+#nxLanding .sfx2 .nd circle:nth-child(4) { animation-delay: .6s !important; } #nxLanding .sfx2 .nd circle:nth-child(5) { animation-delay: .8s !important; } #nxLanding .sfx2 .nd circle:nth-child(6) { animation-delay: 1s !important; }
+@keyframes nxDraw { from { stroke-dashoffset: 260; } to { stroke-dashoffset: 0; } }
+@keyframes nxNode { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.7); } }
+/* 03 — revelação da prévia cinematográfica (3D suave) */
+#nxLanding .sfx3 { perspective: 400px; }
+#nxLanding .sfx3 .fr { left: 50%; top: 5px; width: 32px; height: 54px; margin-left: -16px; border-radius: 6px; background: linear-gradient(160deg, #2a62e8, #6b3df0 55%, #d6b87a); border: 1px solid rgba(255, 255, 255, .25); clip-path: inset(70% 0 0 0 round 6px); opacity: .55; transform: rotateY(-26deg); transition: clip-path .7s var(--ease), transform .7s var(--ease), opacity .5s; }
+#nxLanding .sfx3 .pl { left: 50%; top: 50%; margin: -6px 0 0 -4px; border-style: solid; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent rgba(255, 255, 255, .92); opacity: 0; transition: opacity .4s .3s; }
+#nxLanding .sfx3 .bar { left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+#nxLanding .sfx3 .bar::after { content: ""; position: absolute; inset: 0; width: 0; background: linear-gradient(90deg, #327bff, #d6b87a); }
+#nxLanding .nx-sstep:hover .sfx3 .fr, #nxLanding .nx-sstep:focus-visible .sfx3 .fr { clip-path: inset(0 round 6px); opacity: 1; transform: rotateY(0deg) scale(1.03); }
+#nxLanding .nx-sstep:hover .sfx3 .pl, #nxLanding .nx-sstep:focus-visible .sfx3 .pl { opacity: 1; }
+#nxLanding .nx-sstep:hover .sfx3 .bar::after, #nxLanding .nx-sstep:focus-visible .sfx3 .bar::after { animation: nxBarFill 2.2s linear infinite; }
+@keyframes nxBarFill { from { width: 0; } to { width: 100%; } }
+/* 04 — distribuição para as redes suportadas */
+#nxLanding .sfx4 .hub { left: 14px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: radial-gradient(circle, #fff, #7da9ff 60%); box-shadow: 0 0 14px rgba(125, 169, 255, .8); }
+#nxLanding .sfx4 .hub::after { content: ""; position: absolute; left: 6px; top: 5px; width: 190px; height: 2px; background: linear-gradient(90deg, rgba(125, 169, 255, .7), rgba(214, 184, 122, .55)); transform-origin: left; transform: scaleX(0); transition: transform .8s var(--ease); }
+#nxLanding .sfx4 .p { top: 50%; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%; display: grid; place-items: center; color: #e8eefc; background: rgba(12, 18, 36, .9); border: 1px solid rgba(214, 184, 122, .5); box-shadow: 0 0 14px rgba(214, 184, 122, .25); opacity: 0; transform: scale(.3); transition: opacity .4s, transform .5s var(--ease); }
+#nxLanding .sfx4 .p svg { width: 13px; height: 13px; }
+#nxLanding .sfx4 .p1 { left: 52px; } #nxLanding .sfx4 .p2 { left: 100px; } #nxLanding .sfx4 .p3 { left: 148px; } #nxLanding .sfx4 .p4 { left: 196px; }
+#nxLanding .nx-sstep:hover .sfx4 .hub::after, #nxLanding .nx-sstep:focus-visible .sfx4 .hub::after { transform: scaleX(1); }
+#nxLanding .nx-sstep:hover .sfx4 .p, #nxLanding .nx-sstep:focus-visible .sfx4 .p { opacity: 1; transform: scale(1); }
+#nxLanding .nx-sstep:hover .sfx4 .p1, #nxLanding .nx-sstep:focus-visible .sfx4 .p1 { transition-delay: .25s; } #nxLanding .nx-sstep:hover .sfx4 .p2, #nxLanding .nx-sstep:focus-visible .sfx4 .p2 { transition-delay: .45s; }
+#nxLanding .nx-sstep:hover .sfx4 .p3, #nxLanding .nx-sstep:focus-visible .sfx4 .p3 { transition-delay: .65s; } #nxLanding .nx-sstep:hover .sfx4 .p4, #nxLanding .nx-sstep:focus-visible .sfx4 .p4 { transition-delay: .85s; }
+/* linha inferior: pulso de luz conectando as 4 etapas */
+#nxLanding .nx-story-bar { position: relative; overflow: visible; margin-top: 20px; }
+#nxLanding .nx-story-bar .pw { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; }
+#nxLanding .nx-story-bar .pulse { position: absolute; top: -3px; bottom: -3px; width: 170px; left: -170px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent); filter: blur(1.5px); animation: nxPulse 5.5s cubic-bezier(.45, .1, .4, 1) infinite; }
+@keyframes nxPulse { 0% { left: -170px; } 72%, 100% { left: 100%; } }
+#nxLanding .nx-story-bar .dot { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #070b16; border: 2px solid #327bff; animation: nxDotLit 5.5s ease-out infinite; }
+#nxLanding .nx-story-bar .d1 { left: 12.5%; animation-delay: .75s; } #nxLanding .nx-story-bar .d2 { left: 37.5%; animation-delay: 1.5s; }
+#nxLanding .nx-story-bar .d3 { left: 62.5%; animation-delay: 2.25s; border-color: #815cff; } #nxLanding .nx-story-bar .d4 { left: 87.5%; animation-delay: 3s; border-color: #d6b87a; }
+@keyframes nxDotLit { 0% { box-shadow: 0 0 0 0 rgba(150, 190, 255, .9); background: #fff; } 18%, 100% { box-shadow: 0 0 0 12px rgba(150, 190, 255, 0); background: #070b16; } }
+
+/* ---------- 3. "TUDO O QUE SUA CAMPANHA PRECISA" ---------- */
+#nxLanding .nx-bento6 .nx-bcard { --rx: 0deg; --ry: 0deg; }
+#nxLanding .nx-bento6 .nx-bcard:hover { transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-5px); }
+#nxLanding .nx-bcard > :not(.bfx):not(.nx-cine-bg):not(.nx-cine-shade) { position: relative; z-index: 3; }
+#nxLanding .bfx { position: absolute !important; z-index: 2; top: 16px; right: 18px; width: 132px; height: 48px; pointer-events: none; opacity: .92; }
+#nxLanding .bfx i { position: absolute; display: block; font-style: normal; }
+/* Importação — transferência de arquivos */
+#nxLanding .fx-imp .doc { left: 4px; width: 13px; height: 17px; border-radius: 3px; border: 1px solid rgba(147, 197, 253, .7); background: linear-gradient(135deg, rgba(59, 130, 246, .28), rgba(59, 130, 246, .08)); }
+#nxLanding .fx-imp .d1 { top: 2px; } #nxLanding .fx-imp .d2 { top: 16px; left: 0; } #nxLanding .fx-imp .d3 { top: 28px; left: 9px; }
+#nxLanding .fx-imp .tray { right: 2px; bottom: 4px; width: 38px; height: 15px; border-radius: 4px 4px 9px 9px; border: 1px solid rgba(147, 197, 253, .55); border-top: 0; background: linear-gradient(180deg, transparent, rgba(59, 130, 246, .28)); transition: box-shadow .4s; }
+#nxLanding .nx-bcard:hover .fx-imp .doc { animation: nxXfer 1.9s ease-in-out infinite; }
+#nxLanding .nx-bcard:hover .fx-imp .d2 { animation-delay: .35s; } #nxLanding .nx-bcard:hover .fx-imp .d3 { animation-delay: .7s; }
+#nxLanding .nx-bcard:hover .fx-imp .tray { box-shadow: 0 6px 18px rgba(59, 130, 246, .45); }
+@keyframes nxXfer { 0% { transform: translateX(0) scale(1); opacity: 1; } 68% { transform: translateX(88px) scale(.78); opacity: 1; } 100% { transform: translateX(98px) scale(.5); opacity: 0; } }
+/* Higienização — escaneamento e limpeza */
+#nxLanding .fx-hig .chk { inset: 2px 0; border-radius: 8px; background-image: radial-gradient(rgba(180, 190, 220, .55) 1px, transparent 1.4px), radial-gradient(rgba(180, 190, 220, .4) 1px, transparent 1.4px); background-size: 7px 7px, 11px 9px; background-position: 0 0, 3px 4px; }
+#nxLanding .fx-hig .obj { left: 50%; top: 50%; width: 22px; height: 32px; margin: -16px 0 0 -11px; border-radius: 7px; background: linear-gradient(160deg, #f3dcb0, #b98a3e); box-shadow: 0 0 16px rgba(214, 184, 122, .45); }
+#nxLanding .fx-hig .swp { top: 0; bottom: 0; left: 0; width: 3px; opacity: 0; background: linear-gradient(180deg, transparent, #7ff0ff, transparent); box-shadow: 0 0 14px 2px rgba(110, 230, 255, .7); }
+#nxLanding .nx-bcard:hover .fx-hig .swp { animation: nxSweep 1.7s var(--ease) infinite; }
+#nxLanding .nx-bcard:hover .fx-hig .chk { animation: nxClean 1.7s var(--ease) infinite; }
+@keyframes nxSweep { 0% { left: 0; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { left: calc(100% - 3px); opacity: 0; } }
+@keyframes nxClean { 0% { clip-path: inset(0); } 85%, 100% { clip-path: inset(0 0 0 100%); } }
+/* Motor de Roteiros — escrita inteligente */
+#nxLanding .fx-rot .ln { left: 6px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, rgba(167, 139, 250, .85), rgba(96, 165, 250, .55)); width: var(--w); }
+#nxLanding .fx-rot .l1 { top: 6px; --w: 104px; } #nxLanding .fx-rot .l2 { top: 21px; --w: 78px; } #nxLanding .fx-rot .l3 { top: 36px; --w: 92px; }
+#nxLanding .fx-rot .cr { left: 6px; top: 3px; width: 2px; height: 11px; background: #fff; border-radius: 1px; opacity: 0; }
+#nxLanding .nx-bcard:hover .fx-rot .ln { animation: nxType 2.6s steps(16, end) infinite; }
+#nxLanding .nx-bcard:hover .fx-rot .l2 { animation-delay: .8s; } #nxLanding .nx-bcard:hover .fx-rot .l3 { animation-delay: 1.6s; }
+#nxLanding .nx-bcard:hover .fx-rot .cr { animation: nxCaret 2.6s steps(1, end) infinite; }
+@keyframes nxType { 0% { width: 0; opacity: 1; } 30%, 90% { width: var(--w); opacity: 1; } 100% { width: var(--w); opacity: .2; } }
+@keyframes nxCaret { 0% { opacity: 1; transform: translate(0, 0); } 33% { opacity: 1; transform: translate(80px, 15px); } 66% { opacity: 1; transform: translate(60px, 30px); } 100% { opacity: 0; } }
+/* Creative Studio — revelação dinâmica de formatos */
+#nxLanding .fx-cre .fm { top: 50%; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .3); transition: transform .6s var(--ease), left .6s var(--ease); left: 50%; }
+#nxLanding .fx-cre .a { width: 16px; height: 28px; margin: -14px 0 0 -8px; background: linear-gradient(160deg, #3b6fe0, #815cff); transform: rotate(-8deg); }
+#nxLanding .fx-cre .b { width: 24px; height: 24px; margin: -12px 0 0 -12px; background: linear-gradient(160deg, #815cff, #d86bd0); transform: rotate(0); }
+#nxLanding .fx-cre .c { width: 36px; height: 20px; margin: -10px 0 0 -18px; background: linear-gradient(160deg, #d6b87a, #8a6a2c); transform: rotate(8deg); }
+#nxLanding .nx-bcard:hover .fx-cre .a { left: 18px; transform: rotate(0) translateY(-1px); } #nxLanding .nx-bcard:hover .fx-cre .b { left: 52px; }
+#nxLanding .nx-bcard:hover .fx-cre .c { left: 100px; transform: rotate(0); }
+/* Biblioteca — organização de arquivos */
+#nxLanding .fx-bib .sq { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(251, 191, 36, .55); background: rgba(251, 191, 36, .14); transition: transform .8s var(--ease); }
+#nxLanding .fx-bib .s1 { left: 6px; top: 22px; transform: rotate(14deg); } #nxLanding .fx-bib .s2 { left: 30px; top: 4px; transform: rotate(-12deg); } #nxLanding .fx-bib .s3 { left: 52px; top: 26px; transform: rotate(8deg); }
+#nxLanding .fx-bib .s4 { left: 14px; top: 2px; transform: rotate(-6deg); } #nxLanding .fx-bib .s5 { left: 44px; top: 12px; transform: rotate(18deg); } #nxLanding .fx-bib .s6 { left: 70px; top: 6px; transform: rotate(-16deg); }
+#nxLanding .fx-bib .fd { right: 2px; bottom: 4px; width: 30px; height: 22px; border-radius: 3px 6px 6px 6px; background: linear-gradient(160deg, #fcd34d, #d97706); opacity: .85; transition: transform .6s var(--ease); }
+#nxLanding .nx-bcard:hover .fx-bib .sq { transform: none; }
+#nxLanding .nx-bcard:hover .fx-bib .s1 { left: 6px; top: 4px; } #nxLanding .nx-bcard:hover .fx-bib .s2 { left: 26px; top: 4px; } #nxLanding .nx-bcard:hover .fx-bib .s3 { left: 46px; top: 4px; }
+#nxLanding .nx-bcard:hover .fx-bib .s4 { left: 6px; top: 26px; } #nxLanding .nx-bcard:hover .fx-bib .s5 { left: 26px; top: 26px; } #nxLanding .nx-bcard:hover .fx-bib .s6 { left: 46px; top: 26px; }
+#nxLanding .nx-bcard:hover .fx-bib .fd { transform: scale(1.12); }
+/* Cinema Engine — imagem panorâmica (aplicada quando o arquivo do proprietário for adicionado: ver .has-cine) */
+#nxLanding .nx-bento6 .nx-bcard.c4 { min-height: 300px; }
+#nxLanding .nx-cine-bg, #nxLanding .nx-cine-shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+#nxLanding .nx-cine-bg { z-index: 0; background-image: var(--cine-img, none); background-size: cover; background-position: right center; background-repeat: no-repeat; transform: scale(1) translate(calc(var(--px) * -1.2), calc(var(--py) * -1.2)); transition: transform 1.3s var(--ease), opacity .6s;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30%), linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0, #000 30%), linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%); mask-composite: intersect; }
+#nxLanding .nx-cine-shade { z-index: 1; background: linear-gradient(90deg, rgba(8, 10, 18, .97) 0%, rgba(8, 10, 18, .84) 36%, rgba(8, 10, 18, .22) 68%, transparent 100%), radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(8, 10, 18, .7) 100%); }
+#nxLanding .nx-bcard.c4.has-cine .nx-cine-bg, #nxLanding .nx-bcard.c4.has-cine .nx-cine-shade { opacity: 1; }
+#nxLanding .nx-bcard.c4.has-cine:hover .nx-cine-bg { transform: scale(1.07) translate(calc(var(--px) * -1.6), calc(var(--py) * -1.6)); }
+
+/* ---------- 4. ANTES vs. DEPOIS (2 colunas) + galeria ---------- */
+#nxLanding .nx-fold3 .nx-fold-sub { margin-bottom: 14px; }
+#nxLanding .nx-ba { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: clamp(18px, 2.4vw, 34px); align-items: center; }
+#nxLanding .nx-ba-left { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+#nxLanding .nx-ba-left .nx-chips { margin-bottom: 12px; }
+#nxLanding .nx-ba-left .nx-cmp:has(.nx-cmp-range:focus-visible) { outline: 2px solid var(--n-cyan, #26dff5); outline-offset: 4px; }
+#nxLanding .nx-gal { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "g1 g1" "g2 g3"; gap: 14px; align-content: center; min-width: 0; perspective: 1200px; }
+#nxLanding .nx-gal-i { --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; position: relative; margin: 0; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 20px; background: #05060c; border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 18px 50px rgba(2, 4, 12, .55);
+  transition: transform .45s var(--ease), border-color .4s, box-shadow .4s; will-change: transform; }
+#nxLanding .nx-gal-i.g1 { grid-area: g1; } #nxLanding .nx-gal-i.g2 { grid-area: g2; } #nxLanding .nx-gal-i.g3 { grid-area: g3; }
+#nxLanding .nx-gal-i img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1); transition: transform 1s var(--ease); }
+#nxLanding .nx-gal-i::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s; background: radial-gradient(320px circle at var(--mx) var(--my), rgba(255, 255, 255, .12), transparent 60%); }
+#nxLanding .nx-gal-i:hover { transform: perspective(1000px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-5px); border-color: rgba(129, 160, 255, .5); box-shadow: 0 28px 70px rgba(2, 4, 12, .7), 0 0 40px rgba(50, 123, 255, .18); }
+#nxLanding .nx-gal-i:hover img { transform: scale(1.07); }
+#nxLanding .nx-gal-i:hover::after { opacity: 1; }
+
+/* ---------- 5. "PARA QUEM É A NEXORA.AI" ---------- */
+#nxLanding .nx-fold4 { --accent: #26dff5; }
+#nxLanding .nx-fold4 .nx-aud[data-t="1"] { --accent: #4f8bff; } #nxLanding .nx-fold4 .nx-aud[data-t="2"] { --accent: #b78bff; }
+#nxLanding .nx-fold4 .nx-aud[data-t="3"] { --accent: #d6b87a; } #nxLanding .nx-fold4 .nx-aud[data-t="4"] { --accent: #34d3a1; }
+#nxLanding .nx-aud { --accent: #26dff5; --mx: 50%; --my: 50%; position: relative; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); gap: clamp(18px, 3vw, 40px); align-items: stretch; }
+#nxLanding .nx-aud::before { content: ""; position: absolute; inset: -10px; pointer-events: none; z-index: 0; border-radius: 24px; opacity: .9; background: radial-gradient(420px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) 14%, transparent), transparent 65%); transition: background .3s; }
+#nxLanding .nx-aud > * { position: relative; z-index: 1; min-width: 0; }
+#nxLanding .nx-tab { transition: color .3s, background .3s, border-color .3s, box-shadow .3s, transform .3s var(--ease); }
+#nxLanding .nx-tab:hover { transform: translateY(-2px); color: #fff; }
+#nxLanding .nx-tab.on { border-color: color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent), 0 0 30px color-mix(in srgb, var(--accent) 38%, transparent); }
+#nxLanding .nx-tabpane.on { animation: none; }
+#nxLanding .nx-tabpane.on > * { animation: nxRiseIn .55s var(--ease) both; }
+#nxLanding .nx-tabpane.on > p { animation-delay: .07s; } #nxLanding .nx-tabpane.on > ul { animation-delay: .14s; }
+#nxLanding .nx-tabpane.on li { transition: border-color .3s, transform .3s var(--ease); } #nxLanding .nx-tabpane.on li:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+@keyframes nxRiseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+/* cena contextual */
+#nxLanding .nx-scene { --sx: 0; --sy: 0; position: relative; min-height: 250px; border-radius: 24px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, .08)); background: radial-gradient(90% 90% at 50% 30%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), rgba(8, 11, 22, .6); box-shadow: inset 0 0 60px rgba(0, 0, 0, .35), 0 18px 50px rgba(2, 4, 12, .4); transition: border-color .5s, background .5s; }
+#nxLanding .nx-sc { position: absolute; inset: 0; opacity: 0; transform: translateY(10px) scale(.985); transition: opacity .5s var(--ease), transform .5s var(--ease); pointer-events: none; }
+#nxLanding .nx-sc.on { opacity: 1; transform: none; }
+#nxLanding .nx-sc:not(.on) * { animation-play-state: paused !important; }
+#nxLanding .nx-sc i { position: absolute; display: block; font-style: normal; translate: calc(var(--sx) * var(--d, 8) * 1px) calc(var(--sy) * var(--d, 8) * .7px); transition: translate .25s ease-out; }
+/* Afiliados: link -> vídeo -> venda */
+#nxLanding .sc0 .lk { left: 7%; top: 50%; width: 92px; height: 34px; margin-top: -17px; border-radius: 999px; border: 1px solid rgba(38, 223, 245, .6); background: rgba(38, 223, 245, .08); --d: 6; }
+#nxLanding .sc0 .lk::after { content: "https://"; position: absolute; inset: 0; display: grid; place-items: center; font: 600 11px var(--nx-font-mono); color: #8beffc; }
+#nxLanding .sc0 .vd { left: 50%; top: 50%; width: 52px; height: 92px; margin: -46px 0 0 -26px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .28); background: linear-gradient(160deg, #2a62e8, #6b3df0 60%, #b07d1e); box-shadow: 0 0 30px rgba(107, 61, 240, .45); --d: 12; }
+#nxLanding .sc0 .vd b { position: absolute; left: 50%; top: 50%; margin: -7px 0 0 -4px; border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #fff; }
+#nxLanding .sc0 .cart { right: 7%; top: 50%; width: 56px; height: 44px; margin-top: -22px; border-radius: 12px; border: 1px solid rgba(214, 184, 122, .6); background: rgba(214, 184, 122, .1); display: grid; place-items: center; font-size: 20px; --d: 6; }
+#nxLanding .sc0 .cart::after { content: "🛒"; }
+#nxLanding .sc0 .ar { top: 50%; height: 2px; margin-top: -1px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .5) 0 6px, transparent 6px 12px); background-size: 12px 2px; animation: nxFlow 1s linear infinite; --d: 3; }
+#nxLanding .sc0 .a1 { left: calc(7% + 100px); right: calc(50% + 36px); } #nxLanding .sc0 .a2 { left: calc(50% + 36px); right: calc(7% + 64px); }
+@keyframes nxFlow { to { background-position: 12px 0; } }
+#nxLanding .sc0 .run { left: 7%; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 40px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px 3px rgba(38, 223, 245, .8); animation: nxRun 3.4s ease-in-out infinite; }
+@keyframes nxRun { 0% { left: 7%; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { left: 86%; opacity: 0; } }
+/* Lojistas: catálogo -> criativos profissionais */
+#nxLanding .sc1 .t { width: 26%; height: 36%; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05); animation: nxPolish 4.8s ease-in-out infinite; --d: 7; }
+#nxLanding .sc1 .t1 { left: 8%; top: 12%; } #nxLanding .sc1 .t2 { left: 37%; top: 12%; animation-delay: .5s; } #nxLanding .sc1 .t3 { left: 66%; top: 12%; animation-delay: 1s; }
+#nxLanding .sc1 .t4 { left: 8%; top: 52%; animation-delay: 1.5s; } #nxLanding .sc1 .t5 { left: 37%; top: 52%; animation-delay: 2s; } #nxLanding .sc1 .t6 { left: 66%; top: 52%; animation-delay: 2.5s; }
+@keyframes nxPolish { 0%, 100% { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); box-shadow: none; } 35%, 60% { background: linear-gradient(150deg, rgba(79, 139, 255, .55), rgba(129, 92, 255, .4)); border-color: rgba(120, 170, 255, .8); box-shadow: 0 0 24px rgba(79, 139, 255, .5); } }
+/* Influenciadores: engajamento */
+#nxLanding .sc2 .ph { left: 50%; top: 50%; width: 62px; height: 112px; margin: -56px 0 0 -31px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .3); background: linear-gradient(165deg, #5b3fd6, #b78bff 60%, #f0a8d8); box-shadow: 0 0 36px rgba(183, 139, 255, .45); --d: 12; }
+#nxLanding .sc2 .ph b { position: absolute; left: 50%; top: 50%; margin: -7px 0 0 -4px; border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #fff; }
+#nxLanding .sc2 .hr { color: #ffb3dd; font-size: 20px; opacity: 0; text-shadow: 0 0 14px rgba(255, 150, 210, .8); animation: nxFloatUp 3.6s ease-in infinite; --d: 14; }
+#nxLanding .sc2 .h1 { left: 30%; bottom: 24%; } #nxLanding .sc2 .h2 { left: 66%; bottom: 30%; animation-delay: 1.2s; font-size: 16px; } #nxLanding .sc2 .h3 { left: 56%; bottom: 18%; animation-delay: 2.3s; color: #ffe08a; font-size: 15px; }
+@keyframes nxFloatUp { 0% { transform: translateY(20px) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-80px) scale(1.15); opacity: 0; } }
+/* Agências: várias campanhas por cliente */
+#nxLanding .sc3 .cd { left: 50%; top: 50%; width: 190px; height: 106px; margin: -53px 0 0 -95px; border-radius: 16px; border: 1px solid rgba(214, 184, 122, .5); background: linear-gradient(150deg, rgba(40, 44, 66, .96), rgba(22, 26, 44, .96)); box-shadow: 0 14px 34px rgba(0, 0, 0, .5); animation: nxStack 6s ease-in-out infinite; --d: 9; }
+#nxLanding .sc3 .cd::before { content: ""; position: absolute; left: 14px; right: 40%; top: 16px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #d6b87a, rgba(214, 184, 122, .3)); }
+#nxLanding .sc3 .cd::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 14px; height: 38px; border-radius: 8px; background: linear-gradient(120deg, rgba(50, 123, 255, .35), rgba(129, 92, 255, .35)); }
+#nxLanding .sc3 .c2 { animation-delay: -2s; } #nxLanding .sc3 .c3 { animation-delay: -4s; }
+@keyframes nxStack { 0%, 28% { transform: translate(0, 0) scale(1); z-index: 3; opacity: 1; } 33%, 61% { transform: translate(26px, -22px) scale(.93); z-index: 2; opacity: .85; } 66%, 94% { transform: translate(52px, -44px) scale(.86); z-index: 1; opacity: .65; } 100% { transform: translate(0, 0) scale(1); z-index: 3; opacity: 1; } }
+/* Gestores de Tráfego: variações de criativo */
+#nxLanding .sc4 .vr { top: 50%; width: 26%; height: 118px; margin-top: -59px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .04); animation: nxPick 6s ease-in-out infinite; --d: 8; }
+#nxLanding .sc4 .v1 { left: 8%; } #nxLanding .sc4 .v2 { left: 37%; animation-delay: 2s; } #nxLanding .sc4 .v3 { left: 66%; animation-delay: 4s; }
+#nxLanding .sc4 .vr b { position: absolute; bottom: 14px; width: 18%; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, #5eeac1, #1f9d78); animation: nxBar 2.4s ease-in-out infinite; }
+#nxLanding .sc4 .vr b:nth-child(1) { left: 16%; height: 38px; } #nxLanding .sc4 .vr b:nth-child(2) { left: 41%; height: 62px; animation-delay: .4s; } #nxLanding .sc4 .vr b:nth-child(3) { left: 66%; height: 48px; animation-delay: .8s; }
+@keyframes nxBar { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.62); } } #nxLanding .sc4 .vr b { transform-origin: bottom; }
+@keyframes nxPick { 0%, 100% { border-color: rgba(255, 255, 255, .14); box-shadow: none; transform: none; } 12%, 30% { border-color: rgba(52, 211, 161, .85); box-shadow: 0 0 30px rgba(52, 211, 161, .35); transform: translateY(-6px); } }
+
+/* ---------- 6. CTA FINAL ---------- */
+#nxLanding .nx-final-cta { position: relative; display: flex; justify-content: center; align-items: center; padding: clamp(40px, 5.5vw, 76px) 0 clamp(32px, 4.5vw, 56px); margin-bottom: 8px; }
+#nxLanding .nx-final-glow { position: absolute; left: 50%; top: 50%; width: min(820px, 92%); height: 190px; transform: translate(-50%, -50%); pointer-events: none; background: radial-gradient(closest-side, rgba(129, 92, 255, .34), rgba(50, 123, 255, .16) 55%, transparent 76%); filter: blur(14px); animation: nxBreath 5s ease-in-out infinite; }
+@keyframes nxBreath { 0%, 100% { opacity: .75; transform: translate(-50%, -50%) scale(1); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } }
+#nxLanding .nx-final-btn { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 16px; padding: 22px 54px; border: 0; border-radius: 999px; cursor: pointer; color: #fff;
+  font: 800 clamp(17px, 1.5vw, 21px) var(--nx-font-display); letter-spacing: .16em; text-shadow: 0 1px 2px rgba(5, 7, 13, .55), 0 0 14px rgba(5, 7, 13, .35);
+  background: linear-gradient(115deg, #2a62e8 0%, #6b3df0 52%, #b07d1e 100%);
+  box-shadow: 0 20px 52px rgba(50, 123, 255, .34), 0 0 0 1px rgba(255, 255, 255, .22) inset, 0 -4px 0 rgba(0, 0, 0, .2) inset, 0 3px 0 rgba(255, 255, 255, .18) inset;
+  transform: perspective(700px) rotateX(0) translateY(0); transition: transform .35s var(--ease), box-shadow .35s; }
+#nxLanding .nx-final-btn::before { content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: inherit; background: linear-gradient(115deg, #327bff, #815cff 50%, #d6b87a); filter: blur(16px); opacity: .55; animation: nxGlowPulse 4.5s ease-in-out infinite; }
+@keyframes nxGlowPulse { 0%, 100% { opacity: .4; transform: scale(1); } 50% { opacity: .75; transform: scale(1.05); } }
+#nxLanding .nx-final-btn::after { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: 0; overflow: hidden; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .28) 50%, transparent 62%) -140% 0 / 60% 100% no-repeat; transition: background-position .8s var(--ease); pointer-events: none; }
+#nxLanding .nx-final-btn .lb, #nxLanding .nx-final-btn .ar { position: relative; z-index: 1; }
+#nxLanding .nx-final-btn .ar { width: 26px; height: 26px; transition: transform .35s var(--ease); }
+#nxLanding .nx-final-btn:hover { transform: perspective(700px) rotateX(5deg) translateY(-5px) scale(1.02); box-shadow: 0 28px 64px rgba(107, 61, 240, .45), 0 0 0 1px rgba(255, 255, 255, .3) inset, 0 -4px 0 rgba(0, 0, 0, .2) inset, 0 3px 0 rgba(255, 255, 255, .22) inset; }
+#nxLanding .nx-final-btn:hover::after { background-position: 220% 0; }
+#nxLanding .nx-final-btn:hover .ar { transform: translateX(7px); }
+#nxLanding .nx-final-btn:active { transform: perspective(700px) translateY(-1px) scale(.99); }
+#nxLanding .nx-final-btn:focus-visible { outline: 3px solid #fff; outline-offset: 6px; box-shadow: 0 0 0 8px rgba(38, 223, 245, .45), 0 20px 52px rgba(50, 123, 255, .34); }
+#nxLanding .nx-final-btn[data-state="loading"] { opacity: .85; cursor: progress; }
+
+/* ---------- Movimento reduzido: tudo estático ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #nxLanding .sfx *, #nxLanding .bfx *, #nxLanding .nx-sc *, #nxLanding .nx-story-bar .pulse, #nxLanding .nx-story-bar .dot,
+  #nxLanding .nx-final-glow, #nxLanding .nx-final-btn::before, #nxLanding .nx-tabpane.on > * { animation: none !important; }
+  #nxLanding .nx-sstep, #nxLanding .nx-bcard, #nxLanding .nx-gal-i, #nxLanding .nx-gal-i img, #nxLanding .nx-final-btn, #nxLanding .nx-final-btn .ar, #nxLanding .nx-tab, #nxLanding .nx-sc, #nxLanding .nx-cine-bg { transition: none !important; }
+  #nxLanding .nx-story .nx-sstep:hover, #nxLanding .nx-bento6 .nx-bcard:hover, #nxLanding .nx-gal-i:hover, #nxLanding .nx-final-btn:hover { transform: none !important; }
+  #nxLanding .nx-ip-bezel .nx-ip-vid { transition: none; }
+}

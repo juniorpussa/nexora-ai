@@ -155,7 +155,7 @@
     ["+ Biblioteca Inteligente", "+ Smart Library", "+ Biblioteca Inteligente"],
     ["Criativos e thumbnails editáveis, salvos automaticamente na sua biblioteca.", "Editable creatives and thumbnails, automatically saved to your library.", "Creativos y miniaturas editables, guardados automáticamente en tu biblioteca."],
     ["Veja a transformação", "See the transformation", "Mira la transformación"], ["Um único upload", "A single upload", "Una sola subida"],
-    ["Comercial + Postagem", "Commercial + Post", "Comercial + Publicación"], ["Começar Agora", "Start Now", "Empezar Ahora"],
+    ["Comercial + Postagem", "Commercial + Post", "Comercial + Publicación"], ["Começar Agora", "Start Now", "Empezar Ahora"], ["ACESSAR STUDIO", "ACCESS STUDIO", "ACCEDER AL STUDIO"], ["CONFORMIDADE", "COMPLIANCE", "CUMPLIMIENTO"], ["PREVENÇÃO ATIVA", "ACTIVE PREVENTION", "PREVENCIÓN ACTIVA"],
     ["🎁 Indicar", "🎁 Refer", "🎁 Invitar"], ["🎉 Seu resultado está pronto!", "🎉 Your result is ready!", "🎉 ¡Tu resultado está listo!"],
     ["Gostou? Indique a NEXORA.AI para quem vende online.", "Liked it? Refer NEXORA.AI to anyone who sells online.", "¿Te gustó? Recomienda NEXORA.AI a quien vende en línea."],
     ["🎁 Indique a NEXORA.AI", "🎁 Refer NEXORA.AI", "🎁 Recomienda NEXORA.AI"], ["Compartilhe com um amigo em 1 clique.", "Share with a friend in 1 click.", "Comparte con un amigo en 1 clic."],

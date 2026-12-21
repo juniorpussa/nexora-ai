@@ -133,37 +133,40 @@
       '<div class="nx-land-brand">NEXORA.AI</div>' +
       '<h2 class="nx-land-title">Transforme produtos em <em class="nx-serif">campanhas extraordinárias.</em></h2>' +
       '<p class="nx-land-sub">Da foto do produto ao comercial pronto e publicado: vídeo, criativos e distribuição em um só estúdio.</p>' +
-      '<div class="nx-hero-cta"><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">Começar Agora</button><button type="button" class="nx-btn-glass" id="nxLandDemo">Ver Demo de 15s</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
+      '<div class="nx-hero-cta"><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">ACESSAR STUDIO</button><button type="button" class="nx-btn-glass" id="nxLandDemo">Ver Demo de 15s</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
       '</div><div class="nx-mock" aria-hidden="true"><div class="nx-mock-bar"><i></i><i></i><i></i></div><div class="nx-mock-body"><div class="nx-mock-side"><b></b><b></b><b></b><b></b></div><div class="nx-mock-phone"><span class="nx-mock-play"></span></div><div class="nx-mock-panel"><b></b><b></b><b class="s"></b><u></u></div></div><div class="nx-mock-tl"><i></i><i></i><i></i></div></div>' +
       '<div class="nx-viewer" id="nxViewer" role="img" aria-label="Estúdio 3D interativo"><canvas id="nxViewerCanvas"></canvas><div class="nx-viewer-hint">Arraste para girar</div></div></section>' +
       '<section class="nx-cred" aria-label="NEXORA.AI"><div><b class="nx-mono">1080×1920 Full HD · 30 FPS</b></div><div><b>20 formatos publicitários</b></div><div><b>Higienização fiel do produto</b></div><div><b>Publicação em 4 redes</b></div></section>' +
       '<section class="nx-story" id="nxStory" aria-label="Do produto à campanha"><div class="nx-story-sticky"><h3 class="nx-fold-title">Do produto à campanha</h3><div class="nx-story-steps">' +
-      '<div class="nx-sstep"><span class="n">01</span><b>Fotografia Original</b><small>Seu produto, exatamente como ele é.</small></div>' +
-      '<div class="nx-sstep"><span class="n">02</span><b>Inteligência Artificial</b><small>Higieniza, roteiriza e dirige a cena.</small></div>' +
-      '<div class="nx-sstep"><span class="n">03</span><b>Criativo Cinematográfico</b><small>Vídeo 9:16 e criativos prontos.</small></div>' +
-      '<div class="nx-sstep"><span class="n">04</span><b>Campanha Publicitária</b><small>Publique ou agende em 4 redes.</small></div>' +
-      '</div><div class="nx-story-bar"><i></i></div></div></section>' +
+      '<div class="nx-sstep" tabindex="0"><span class="n">01</span><span class="sfx sfx1" aria-hidden="true"><i class="ph"></i><i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i><i class="scan"></i></span><b>Fotografia Original</b><small>Seu produto, exatamente como ele é.</small></div>' +
+      '<div class="nx-sstep" tabindex="0"><span class="n">02</span><span class="sfx sfx2" aria-hidden="true"><svg viewBox="0 0 120 56"><g class="lk"><path d="M14 40 40 14 64 34 92 12M40 14 56 48 64 34M64 34 102 44M56 48 102 44M14 40 56 48"/></g><g class="nd"><circle cx="14" cy="40" r="3"/><circle cx="40" cy="14" r="3.4"/><circle cx="64" cy="34" r="3.6"/><circle cx="92" cy="12" r="3"/><circle cx="56" cy="48" r="2.8"/><circle cx="102" cy="44" r="3.2"/></g></svg></span><b>Inteligência Artificial</b><small>Higieniza, roteiriza e dirige a cena.</small></div>' +
+      '<div class="nx-sstep" tabindex="0"><span class="n">03</span><span class="sfx sfx3" aria-hidden="true"><i class="fr"><i class="pl"></i></i><i class="bar"></i></span><b>Criativo Cinematográfico</b><small>Vídeo 9:16 e criativos prontos.</small></div>' +
+      '<div class="nx-sstep" tabindex="0"><span class="n">04</span><span class="sfx sfx4" aria-hidden="true"><i class="hub"></i><i class="p p1"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M9 2v8.2a2.8 2.8 0 1 1-2-2.7V5.4a5.6 5.6 0 1 0 5 5.5V6.2c.9.7 1.9 1 3 1V4.4c-1.8-.1-3-1.3-3.3-2.4z"/></svg></i><i class="p p2"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="3.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="11.7" cy="4.3" r=".9" fill="currentColor"/></svg></i><i class="p p3"><svg viewBox="0 0 16 16"><rect x="1" y="3.5" width="14" height="9" rx="2.6" fill="currentColor"/><path d="M6.7 6v4l3.4-2z" fill="#0b1020"/></svg></i><i class="p p4"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M9.2 14V8.6h1.8l.3-2.1H9.2V5.2c0-.6.2-1 1-1h1.1V2.3c-.3 0-.9-.1-1.6-.1C8.1 2.2 7 3.2 7 5v1.5H5.2v2.1H7V14z"/></svg></i></span><b>Campanha Publicitária</b><small>Publique ou agende em 4 redes.</small></div>' +
+      '</div><div class="nx-story-bar"><i></i><span class="pw"><span class="pulse"></span></span><b class="dot d1"></b><b class="dot d2"></b><b class="dot d3"></b><b class="dot d4"></b></div></div></section>' +
       '<section class="nx-fold nx-fold2"><h3 class="nx-fold-title">Tudo o que sua campanha precisa</h3><div class="nx-bento nx-bento6">' +
-      '<div class="nx-bcard c4"><span class="ico">🎬</span><h3>Cinema Engine</h3><em>Vídeos 9:16</em><p>Comerciais 9:16 em Full HD com cenas 3D por nicho, narração em português, trilha e legendas na zona segura.</p></div>' +
-      '<div class="nx-bcard c1"><span class="ico">📥</span><h3>Importação</h3><p>Envie a foto ou cole o link do produto. Importe também vídeos prontos para adicionar voz e legenda.</p></div>' +
-      '<div class="nx-bcard c2"><span class="ico">✨</span><h3>Higienização Fiel</h3><p>Remove fundo e ruídos preservando o produto exatamente como ele é, sem deformar nem inventar detalhes.</p></div>' +
-      '<div class="nx-bcard c3"><span class="ico">✍️</span><h3>Motor de Roteiros</h3><p>Roteiros persuasivos únicos, com gancho e chamada para ação adaptados ao produto.</p></div>' +
-      '<div class="nx-bcard c5"><span class="ico">🎨</span><h3>Creative Studio</h3><p>Criativos e thumbnails em vários formatos, com textos editáveis na zona segura.</p></div>' +
-      '<div class="nx-bcard c6"><span class="ico">🗂️</span><h3>Biblioteca Inteligente</h3><p>Tudo o que você gera fica salvo para reutilizar sem gastar créditos de novo.</p></div>' +
+      '<div class="nx-bcard c4"><i class="nx-cine-bg" aria-hidden="true"></i><i class="nx-cine-shade" aria-hidden="true"></i><span class="ico">🎬</span><h3>Cinema Engine</h3><em>Vídeos 9:16</em><p>Comerciais 9:16 em Full HD com cenas 3D por nicho, narração em português, trilha e legendas na zona segura.</p></div>' +
+      '<div class="nx-bcard c1"><span class="bfx fx-imp" aria-hidden="true"><i class="doc d1"></i><i class="doc d2"></i><i class="doc d3"></i><i class="tray"></i></span><span class="ico">📥</span><h3>Importação</h3><p>Envie a foto ou cole o link do produto. Importe também vídeos prontos para adicionar voz e legenda.</p></div>' +
+      '<div class="nx-bcard c2"><span class="bfx fx-hig" aria-hidden="true"><i class="chk"></i><i class="obj"></i><i class="swp"></i></span><span class="ico">✨</span><h3>Higienização Fiel</h3><p>Remove fundo e ruídos preservando o produto exatamente como ele é, sem deformar nem inventar detalhes.</p></div>' +
+      '<div class="nx-bcard c3"><span class="bfx fx-rot" aria-hidden="true"><i class="ln l1"></i><i class="ln l2"></i><i class="ln l3"></i><i class="cr"></i></span><span class="ico">✍️</span><h3>Motor de Roteiros</h3><p>Roteiros persuasivos únicos, com gancho e chamada para ação adaptados ao produto.</p></div>' +
+      '<div class="nx-bcard c5"><span class="bfx fx-cre" aria-hidden="true"><i class="fm a"></i><i class="fm b"></i><i class="fm c"></i></span><span class="ico">🎨</span><h3>Creative Studio</h3><p>Criativos e thumbnails em vários formatos, com textos editáveis na zona segura.</p></div>' +
+      '<div class="nx-bcard c6"><span class="bfx fx-bib" aria-hidden="true"><i class="sq s1"></i><i class="sq s2"></i><i class="sq s3"></i><i class="sq s4"></i><i class="sq s5"></i><i class="sq s6"></i><i class="fd"></i></span><span class="ico">🗂️</span><h3>Biblioteca Inteligente</h3><p>Tudo o que você gera fica salvo para reutilizar sem gastar créditos de novo.</p></div>' +
       '</div></section>' +
       '<section class="nx-fold nx-fold3" id="nxCmpSection"><h3 class="nx-fold-title">Antes vs. Depois</h3><p class="nx-fold-sub">Arraste para comparar a foto simples com o anúncio pronto.</p>' +
-      '<div class="nx-cmp" style="--pos:50%"><div class="nx-cmp-layer">' + SVG_BEFORE + '</div><div class="nx-cmp-layer nx-cmp-after">' + SVG_AFTER + '</div>' +
+      '<div class="nx-ba"><div class="nx-ba-left"><div class="nx-cmp" style="--pos:50%"><div class="nx-cmp-layer">' + SVG_BEFORE + '</div><div class="nx-cmp-layer nx-cmp-after">' + SVG_AFTER + '</div>' +
       '<span class="nx-cmp-tag l">Antes</span><span class="nx-cmp-tag r">Depois</span><span class="nx-cmp-line"><i></i></span>' +
       '<input type="range" min="0" max="100" value="50" id="nxCmpRange" class="nx-cmp-range" aria-label="Comparar antes e depois"></div>' +
-      '<p class="nx-fold-note">Ilustração demonstrativa.</p></section>' +
+      '<p class="nx-fold-note">Ilustração demonstrativa.</p></div>' +
+      '<div class="nx-ba-right nx-gal" role="list" aria-label="Galeria de produtos"><figure class="nx-gal-i g1" role="listitem"><img src="./showcase/bg-watch.webp" alt="Relógio esqueletizado em cenário cinematográfico" decoding="async"></figure><figure class="nx-gal-i g2" role="listitem"><img src="./showcase/bg-headphone.webp" alt="Headphone premium em cenário cinematográfico" decoding="async"></figure><figure class="nx-gal-i g3" role="listitem"><img src="./showcase/bg-styler.webp" alt="Modelador de cabelo com acessórios em cenário cinematográfico" decoding="async"></figure></div></div></section>' +
       '<section class="nx-fold nx-fold4"><h3 class="nx-fold-title">Para quem é a NEXORA.AI</h3>' +
-      '<div class="nx-tabs" role="tablist"><button type="button" role="tab" class="nx-tab on" data-t="0" aria-selected="true">Afiliados</button><button type="button" role="tab" class="nx-tab" data-t="1" aria-selected="false">Lojistas</button><button type="button" role="tab" class="nx-tab" data-t="2" aria-selected="false">Influenciadores</button><button type="button" role="tab" class="nx-tab" data-t="3" aria-selected="false">Agências</button><button type="button" role="tab" class="nx-tab" data-t="4" aria-selected="false">Gestores de Tráfego</button></div>' +
+      '<div class="nx-aud"><div class="nx-aud-main"><div class="nx-tabs" role="tablist"><button type="button" role="tab" class="nx-tab on" data-t="0" aria-selected="true">Afiliados</button><button type="button" role="tab" class="nx-tab" data-t="1" aria-selected="false">Lojistas</button><button type="button" role="tab" class="nx-tab" data-t="2" aria-selected="false">Influenciadores</button><button type="button" role="tab" class="nx-tab" data-t="3" aria-selected="false">Agências</button><button type="button" role="tab" class="nx-tab" data-t="4" aria-selected="false">Gestores de Tráfego</button></div>' +
       '<div class="nx-tabpane on" role="tabpanel"><h4>Venda mais com vídeos prontos para o seu link.</h4><p>Crie comerciais 9:16 com narração para os produtos que você divulga, sem editar nada.</p><ul><li>Envie a foto ou cole o link</li><li>Narração e legendas automáticas</li><li>Pronto para TikTok, Reels e Shorts</li></ul></div>' +
       '<div class="nx-tabpane" role="tabpanel"><h4>Transforme o catálogo em anúncios profissionais.</h4><p>Mantenha o produto fiel à foto original, com cenas e criativos de estúdio.</p><ul><li>Higienização fiel do produto</li><li>Criativos em vários formatos</li><li>Biblioteca para reutilizar</li></ul></div>' +
       '<div class="nx-tabpane" role="tabpanel"><h4>Conteúdo de produto com visual de estúdio, sem equipe.</h4><p>Produza vídeos e imagens de alto nível e publique direto nas suas redes.</p><ul><li>Cenas 3D e trilha por nicho</li><li>Voz em português</li><li>Publicação e agendamento</li></ul></div>' +
       '<div class="nx-tabpane" role="tabpanel"><h4>Entregue mais campanhas por cliente.</h4><p>Um fluxo único do vídeo à publicação, com tudo salvo na biblioteca.</p><ul><li>Vídeo, criativos e thumbnails</li><li>Agendamento em 4 redes</li><li>Controle de créditos transparente</li></ul></div>' +
       '<div class="nx-tabpane" role="tabpanel"><h4>Teste variações de criativos com rapidez.</h4><p>Gere novas versões de vídeo e imagem para cada público e cada rede.</p><ul><li>Variações por nicho</li><li>Formatos para cada plataforma</li><li>Reaproveitamento sem custo extra</li></ul></div>' +
+      '</div>' + '<div class="nx-scene" aria-hidden="true"><div class="nx-sc sc0 on"><i class="lk"></i><i class="ar a1"></i><i class="vd"><b></b></i><i class="ar a2"></i><i class="cart"></i><i class="run"></i></div><div class="nx-sc sc1"><i class="t t1"></i><i class="t t2"></i><i class="t t3"></i><i class="t t4"></i><i class="t t5"></i><i class="t t6"></i></div><div class="nx-sc sc2"><i class="ph"><b></b></i><i class="hr h1">♥</i><i class="hr h2">♥</i><i class="hr h3">★</i></div><div class="nx-sc sc3"><i class="cd c1"></i><i class="cd c2"></i><i class="cd c3"></i></div><div class="nx-sc sc4"><i class="vr v1"><b></b><b></b><b></b></i><i class="vr v2"><b></b><b></b><b></b></i><i class="vr v3"><b></b><b></b><b></b></i></div></div></div>' +
       '</section>' +
+      '<section class="nx-final-cta" aria-label="Acessar o estúdio"><div class="nx-final-glow" aria-hidden="true"></div><button type="button" class="nx-final-btn" id="nxLandFinal"><span class="lb">ACESSAR STUDIO</span><svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></section>' +
       '<section class="nx-fold nx-footer"><div class="nx-trust"><span>🔒 Pagamentos seguros via Stripe</span><span>🛡️ Estorno automático de créditos em caso de falha</span><span>👁️ Você vê o custo em créditos antes de gerar</span><span>🔐 Login seguro</span></div>' +
       '<div class="nx-foot-links"><b>NEXORA.AI</b><a href="./termos.html" rel="noopener">Termos de Uso</a><a href="./privacidade.html" rel="noopener">Política de Privacidade</a><a href="mailto:comercial@jcaatacadista.com.br">Suporte</a><a href="https://wa.me/5511975381981?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20na%20NEXORA.AI" target="_blank" rel="noopener">Suporte WhatsApp</a></div></section>';
     main.insertBefore(L, main.firstChild);
@@ -171,11 +174,12 @@
     var cta = L.querySelector("#nxLandCta"), ctaIdle = cta.textContent;
     // Cliques da Apresentação por delegação (funcionam mesmo se os botões forem recriados/traduzidos)
     doc.addEventListener("click", function (e) {
-      var t = e.target && e.target.closest ? e.target.closest("#nxLandCta, #nxLandClose, #nxLandDemo") : null; if (!t) return;
+      var t = e.target && e.target.closest ? e.target.closest("#nxLandCta, #nxLandFinal, #nxLandClose, #nxLandDemo") : null; if (!t) return;
       if (t.id === "nxLandDemo") {
         var c = doc.getElementById("nxCmpSection"); if (!c) return;
         c.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); c.classList.remove("nx-hl"); void c.offsetWidth; c.classList.add("nx-hl"); setTimeout(function () { c.classList.remove("nx-hl"); }, 2600); return;
       }
+      if (t.id === "nxLandFinal") { if (t.getAttribute("data-state") === "loading") return; t.setAttribute("data-state", "loading"); t.setAttribute("aria-busy", "true"); setTimeout(function () { t.removeAttribute("data-state"); t.removeAttribute("aria-busy"); }, 1400); }
       if (t.id === "nxLandCta") {
         if (t.getAttribute("data-state") === "loading") return; t.setAttribute("data-state", "loading"); t.setAttribute("aria-busy", "true"); t.textContent = "Abrindo estúdio…";
         setTimeout(function () { t.removeAttribute("data-state"); t.removeAttribute("aria-busy"); t.textContent = ctaIdle; }, 1400);
@@ -437,8 +441,8 @@
     function set() { box.style.setProperty("--pos", r.value + "%"); } r.addEventListener("input", set); set();
   }
   function tabsInit(L) {
-    var tabs = L.querySelectorAll(".nx-tab"), panes = L.querySelectorAll(".nx-tabpane");
-    function pick(n) { Array.prototype.forEach.call(tabs, function (t, k) { t.classList.toggle("on", k === n); t.setAttribute("aria-selected", k === n ? "true" : "false"); }); Array.prototype.forEach.call(panes, function (p, k) { p.classList.toggle("on", k === n); }); }
+    var tabs = L.querySelectorAll(".nx-tab"), panes = L.querySelectorAll(".nx-tabpane"), scenes = L.querySelectorAll(".nx-sc");
+    function pick(n) { Array.prototype.forEach.call(tabs, function (t, k) { t.classList.toggle("on", k === n); t.setAttribute("aria-selected", k === n ? "true" : "false"); }); Array.prototype.forEach.call(panes, function (p, k) { p.classList.toggle("on", k === n); }); Array.prototype.forEach.call(scenes, function (c, k) { c.classList.toggle("on", k === n); }); var au = L.querySelector(".nx-aud"); if (au) au.setAttribute("data-t", String(n)); }
     Array.prototype.forEach.call(tabs, function (t, k) { t.addEventListener("click", function () { pick(k); }); t.addEventListener("keydown", function (e) { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { var n = (k + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length; pick(n); tabs[n].focus(); } }); });
   }
   // ---- Sidebar de estúdio (CRIAR / GERENCIAR / DISTRIBUIR): o próprio <nav.mode-switch> vira a sidebar (mesmos nós, mesmos listeners; as abas Creative Studio/Biblioteca/Publicar dependem dele) ----
@@ -691,32 +695,47 @@
     if (demoBtn && !l.querySelector(".nx-antiban-hero")) {
       var ab = document.createElement("div");
       ab.className = "nx-antiban-hero";
-      ab.innerHTML = '<div class="nx-ab-top"><span class="nx-ab-badge">🛡️ EXCLUSIVO</span><span class="nx-ab-live">● ANTI-BANIMENTO ATIVO</span></div><div class="nx-ab-text">A única plataforma com <strong>Sistema Anti-Banimento nativo</strong> para TikTok Shop.</div>';
+      ab.innerHTML = '<div class="nx-ab-top"><span class="nx-ab-badge">🛡️ CONFORMIDADE</span><span class="nx-ab-live">● PREVENÇÃO ATIVA</span></div><div class="nx-ab-text">Criativos limpos, sem logos, preços ou selos, seguindo as boas práticas do <strong>TikTok Shop</strong>.</div>';
       var titleEl = Array.from(l.querySelectorAll("h1,h2,div,p")).find(function(el){ return el.children.length <= 2 && /Transforme produtos/i.test(el.textContent || ""); });
       if (titleEl && titleEl.parentNode) { titleEl.parentNode.insertBefore(ab, titleEl); } else { l.insertBefore(ab, l.firstChild); }
     }
     var m = rawMock.cloneNode(false);
     rawMock.parentNode.replaceChild(m, rawMock);
     m.classList.add("nx-iphone-pro");
-    m.innerHTML = '<div class="nx-ip-btn nx-ip-btn-l1"></div><div class="nx-ip-btn nx-ip-btn-l2"></div><div class="nx-ip-btn nx-ip-btn-r"></div><div class="nx-ip-bezel"><div class="nx-ip-island"><span></span></div><video class="nx-ip-vid" muted playsinline autoplay muted playsinline webkit-playsinline preload="auto"></video><div class="nx-ip-glare"></div><div class="nx-ip-hud"><span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span><button type="button" class="nx-ip-mute">🔇</button><button type="button" class="nx-ip-next">↻</button></div></div>';
-    var v = m.querySelector(".nx-ip-vid"), mu = m.querySelector(".nx-ip-mute"), nx = m.querySelector(".nx-ip-next");
-    var switching = false;
+    m.innerHTML = '<div class="nx-ip-btn nx-ip-btn-l1"></div><div class="nx-ip-btn nx-ip-btn-l2"></div><div class="nx-ip-btn nx-ip-btn-r"></div><div class="nx-ip-bezel"><div class="nx-ip-island"><span></span></div><img class="nx-ip-poster" alt="" decoding="async"><video class="nx-ip-vid is-front" muted playsinline webkit-playsinline preload="auto"></video><video class="nx-ip-vid" muted playsinline webkit-playsinline preload="auto"></video><div class="nx-ip-glare"></div><div class="nx-ip-hud"><span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span><button type="button" class="nx-ip-mute">🔇</button><button type="button" class="nx-ip-next">↻</button></div></div>';
+    var vids = m.querySelectorAll(".nx-ip-vid"), poster = m.querySelector(".nx-ip-poster"), mu = m.querySelector(".nx-ip-mute"), nx = m.querySelector(".nx-ip-next");
+    var v = vids[0], back = vids[1], pending = null, switching = false;
+    // Sincronia fundo x comercial: SOMENTE clipes com produto correspondente (demo-2 e demo-3 = relógio; índice 0 do fundo). Sem par => fundo segue o ciclo próprio, sem associação forçada.
+    var SYNC = { "demo-2.mp4": 0, "demo-3.mp4": 0 };
+    function base(u) { return String(u).split("/").pop(); }
+    function posterOf(u) { return "./showcase/" + base(u).replace(/^demo-/, "poster-").replace(/\.mp4$/, ".webp"); }
+    function syncBg(u) { var bg = window.NX_HEROBG; if (!bg) return; var i = SYNC[base(u)]; if (i === undefined) bg.unpin(); else bg.pin(i); }
+    function prepare() { pending = nxt(); back.poster = posterOf(pending); back.muted = true; back.src = pending; back.preload = "auto"; try { back.load(); } catch (e) {} }
     function pl(u) {
       if (switching) return;
       switching = true;
-      v.muted = true; v.playsInline = true; v.src = nxt(); v.load(); var pr = v.play(); if (pr && pr.catch) { pr.catch(function(){ v.muted = true; v.play().catch(function(){}); }); }
-      if (u) { v.muted = false; mu.textContent = "🔊"; }
-      var p = v.play();
-      if (p && p.then) {
-        p.then(function () { switching = false; }).catch(function () {
-          v.muted = true; mu.textContent = "🔇";
-          v.play().catch(function () {});
-          switching = false;
-        });
-      } else { switching = false; }
+      if (!pending) prepare();
+      var url = pending; pending = null;
+      var incoming = back, outgoing = v;
+      if (poster) poster.src = posterOf(url);
+      incoming.muted = !u; mu.textContent = u ? "🔊" : "🔇";
+      try { incoming.currentTime = 0; } catch (e) {}
+      var done = false;
+      function swap() {
+        if (done) return; done = true;
+        incoming.classList.add("is-front"); outgoing.classList.remove("is-front");
+        v = incoming; back = outgoing; switching = false; syncBg(url);
+        setTimeout(function () { try { outgoing.pause(); } catch (e) {} prepare(); }, 600);
+      }
+      incoming.addEventListener("playing", swap, { once: true });
+      var pr = incoming.play();
+      if (pr && pr.catch) pr.catch(function () { incoming.muted = true; mu.textContent = "🔇"; incoming.play().then(swap).catch(function () { switching = false; }); });
+      setTimeout(function () { if (!done) { done = true; switching = false; } }, 6000);
     }
-    v.addEventListener("ended", function () { pl(false); });
-    v.addEventListener("error", function () { switching = false; setTimeout(function () { pl(false); }, 300); });
+    Array.prototype.forEach.call(vids, function (el) {
+      el.addEventListener("ended", function () { if (el === v) pl(false); });
+      el.addEventListener("error", function () { if (el === v || el === back) { switching = false; setTimeout(function () { pl(false); }, 300); } });
+    });
     mu.addEventListener("click", function (e) {
       e.stopPropagation();
       v.muted = !v.muted;
@@ -735,14 +754,14 @@
     if (!l.querySelector(".nx-legal-disclaimer")) {
       var disc = document.createElement("div");
       disc.className = "nx-legal-disclaimer";
-      disc.innerHTML = '<strong>Aviso de Responsabilidade:</strong> A NEXORA.AI entrega criativos e roteiros protegidos pelo nosso sistema anti-banimento nativo. Não nos responsabilizamos por bloqueios, restrições ou banimentos de conta caso o usuário edite, altere textos, áudios, imagens ou modifique qualquer elemento gerado antes ou depois da publicação.';
+      disc.innerHTML = '<strong>Aviso de Responsabilidade:</strong> A NEXORA.AI oferece recursos de prevenção e conformidade com as regras das plataformas, mas não garante a aprovação de conteúdo nem a ausência de bloqueios, restrições ou banimentos. O resultado depende das políticas de cada plataforma e do uso que o usuário faz do material gerado, inclusive de edições feitas antes ou depois da publicação.';
       l.appendChild(disc);
     }
     if (!document.getElementById("nxGlobalLegalFooter")) {
       var gf = document.createElement("footer");
       gf.id = "nxGlobalLegalFooter";
       gf.className = "nx-legal-disclaimer nx-legal-global";
-      gf.innerHTML = '<strong>Aviso de Responsabilidade:</strong> A NEXORA.AI aplica blindagem anti-banimento nativa nos vídeos e criativos gerados. Não nos responsabilizamos por restrições ou banimentos caso o usuário edite qualquer coisa no material gerado.';
+      gf.innerHTML = '<strong>Aviso de Responsabilidade:</strong> Os recursos de prevenção e conformidade da NEXORA.AI não garantem imunidade a restrições ou banimentos. A responsabilidade pela publicação e por eventuais edições do material gerado é do usuário.';
       document.body.appendChild(gf);
     }
     pl(false);
@@ -778,12 +797,17 @@
     if (state && state.timer) clearInterval(state.timer);
     state = { fold: fold, wrap: wrap, par: par, layers: layers, idx: 0, tx: 0, ty: 0, cx: 0, cy: 0, raf: 0, timer: 0 };
     var st = state;
+    st.pinned = false;
+    st.activate = function (i) {
+      if (i === st.idx) return;
+      st.layers[st.idx].classList.remove("is-active");
+      st.idx = i;
+      st.layers[st.idx].classList.add("is-active"); st.wrap.setAttribute("data-active", String(st.idx));
+    };
     st.timer = setInterval(function () {
       if (!st.fold.isConnected) { clearInterval(st.timer); return; }
-      if (document.hidden || (reduce && reduce.matches)) return;
-      st.layers[st.idx].classList.remove("is-active");
-      st.idx = (st.idx + 1) % st.layers.length;
-      st.layers[st.idx].classList.add("is-active"); st.wrap.setAttribute("data-active", String(st.idx));
+      if (document.hidden || st.pinned || (reduce && reduce.matches)) return;
+      st.activate((st.idx + 1) % st.layers.length);
     }, INTERVAL);
     function tick() {
       st.cx += (st.tx - st.cx) * 0.06; st.cy += (st.ty - st.cy) * 0.06;
@@ -798,6 +822,11 @@
       if (!st.raf) st.raf = requestAnimationFrame(tick);
     }, { passive: true });
   }
+  // Sincronia com o comercial do iPhone: pin(i) fixa o produto correspondente; unpin() devolve ao ciclo normal de 8 s
+  window.NX_HEROBG = {
+    pin: function (i) { if (!state || !(i >= 0 && i < state.layers.length)) return; state.pinned = true; state.activate(i); },
+    unpin: function () { if (state) state.pinned = false; }
+  };
   function boot() {
     mount();
     new MutationObserver(function () { if (!document.querySelector(".nx-fold1 > .nx-herobg") && document.querySelector(".nx-fold1")) mount(); })
