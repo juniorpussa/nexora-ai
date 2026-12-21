@@ -753,3 +753,54 @@
   setTimeout(go, 80);
   setTimeout(go, 400);
 })();
+
+/* === v43: GHOSTED PRODUCT BACKGROUND ROTATIVO + PARALLAX SUAVE === */
+(function initNxGhostedBg() {
+  function mount() {
+    var landing = document.getElementById("nxLanding");
+    if (!landing || landing.querySelector(".nx-ghost-wrap")) return;
+    var imgs = [
+      "showcase/bg-watch.png",
+      "showcase/bg-headphone.png",
+      "showcase/bg-styler.png"
+    ];
+    var wrap = document.createElement("div");
+    wrap.className = "nx-ghost-wrap";
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.innerHTML = '<div class="nx-ghost-layer is-active" style="background-image:url(' + imgs[0] + ')"></div><div class="nx-ghost-layer" style="background-image:url(' + imgs[1] + ')"></div>';
+    landing.insertBefore(wrap, landing.firstChild);
+
+    var layers = wrap.querySelectorAll(".nx-ghost-layer");
+    var idx = 0, active = 0;
+    setInterval(function () {
+      if (document.hidden) return;
+      idx = (idx + 1) % imgs.length;
+      var nextLayer = 1 - active;
+      layers[nextLayer].style.backgroundImage = "url(" + imgs[idx] + ")";
+      layers[nextLayer].classList.add("is-active");
+      layers[active].classList.remove("is-active");
+      active = nextLayer;
+    }, 6500);
+
+    var tx = 0, ty = 0, cx = 0, cy = 0, raf = null;
+    function tick() {
+      cx += (tx - cx) * 0.06;
+      cy += (ty - cy) * 0.06;
+      wrap.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0) scale(1.04)";
+      if (Math.abs(tx - cx) > 0.05 || Math.abs(ty - cy) > 0.05) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        raf = null;
+      }
+    }
+    landing.addEventListener("mousemove", function (e) {
+      var r = landing.getBoundingClientRect();
+      tx = ((e.clientX - r.left) / r.width - 0.5) * -22;
+      ty = ((e.clientY - r.top) / r.height - 0.5) * -14;
+      if (!raf) raf = requestAnimationFrame(tick);
+    }, { passive: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
+  else mount();
+  setTimeout(mount, 400);
+})();
