@@ -87,8 +87,25 @@
     var on = doc.documentElement.classList.contains("nx-landing-on");
     var studio = doc.querySelectorAll("main.shell > :not(#nxLanding), footer.site-footer, #nxGlobalLegalFooter, #nxRecBar");
     Array.prototype.forEach.call(studio, function (e) {
-      if (on) { if (!e.hasAttribute("hidden")) { e.setAttribute("hidden", ""); e.setAttribute("data-nx-lh", "1"); } if (e.inert !== undefined) e.inert = true; }
-      else if (e.getAttribute("data-nx-lh") === "1") { e.removeAttribute("hidden"); e.removeAttribute("data-nx-lh"); if (e.inert !== undefined) e.inert = false; }
+      if (on) {
+        if (!e.hasAttribute("hidden")) {
+          e.setAttribute("hidden", "");
+          e.setAttribute("data-nx-lh", "1");
+        }
+        if (e.inert !== undefined && !e.inert) {
+          e.inert = true;
+          e.setAttribute("data-nx-li", "1");
+        }
+      } else {
+        if (e.getAttribute("data-nx-lh") === "1") {
+          e.removeAttribute("hidden");
+          e.removeAttribute("data-nx-lh");
+        }
+        if (e.getAttribute("data-nx-li") === "1") {
+          e.inert = false;
+          e.removeAttribute("data-nx-li");
+        }
+      }
     });
     var L = doc.getElementById("nxLanding"); if (L) { if (on) { L.removeAttribute("hidden"); if (L.inert !== undefined) L.inert = false; } else { L.setAttribute("hidden", ""); if (L.inert !== undefined) L.inert = true; } }
   }
