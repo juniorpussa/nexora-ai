@@ -253,11 +253,47 @@
       ]));
     });
   }
-  function load() {
-    state.loading = true; render();
-    return call("GET", "type=" + state.type + "&limit=100").then(function (d) {
-      state.items = d.items || []; state.total = d.total || state.items.length; state.loading = false; toast(""); render();
-    }).catch(function (e) { state.loading = false; render(); toast(e.code === "NAO_AUTENTICADO" ? e.message : "Não foi possível carregar a biblioteca: " + e.message, "err"); });
+  function load(manual) {
+    var btn = manual === true ? $("mlRefresh") : null;
+    if (btn && btn.disabled) return Promise.resolve();
+
+    var lang = (window.nxI18n && window.nxI18n.lang) || "pt";
+    var labels = {
+      pt: ["Atualizando...", "Biblioteca atualizada com sucesso."],
+      en: ["Refreshing...", "Library refreshed successfully."],
+      es: ["Actualizando...", "Biblioteca actualizada correctamente."]
+    }[lang] || ["Atualizando...", "Biblioteca atualizada com sucesso."];
+
+    var original = btn ? btn.textContent : "";
+
+    if (btn) {
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+      btn.textContent = labels[0];
+      toast(labels[0]);
+    }
+
+    state.loading = true;
+    render();
+
+    return call("GET", "type=" + state.type + "&limit=100")
+      .then(function (d) {
+        state.items = d.items || [];
+        state.total = d.total || state.items.length;
+        state.loading = false;
+        toast(btn ? labels[1] : "", btn ? "ok" : undefined);
+        render();
+      }).catch(function (e) {
+        state.loading = false;
+        render();
+        toast(e.code === "NAO_AUTENTICADO" ? e.message : "Não foi possível carregar a biblioteca: " + e.message, "err");
+      }).finally(function () {
+        if (btn) {
+          btn.disabled = false;
+          btn.removeAttribute("aria-busy");
+          btn.textContent = original;
+        }
+      });
   }
   var CSS = [
     ".nx-ml-tab{background:linear-gradient(155deg,rgba(167,139,250,.20),rgba(11,24,20,.96));border:1.5px solid #a78bfa;border-radius:var(--radius-md,12px);padding:12px 14px;cursor:pointer;text-align:left;color:#ede9fe;display:flex;flex-direction:column;gap:3px;min-height:66px;font:inherit}",
@@ -302,7 +338,7 @@
       '<div class="ml-row"><button type="button" id="mlF_all" class="on">Todos</button><button type="button" id="mlF_video">🎬 Vídeos</button><button type="button" id="mlF_image">🖼️ Imagens PNG</button><input type="text" id="mlSearch" placeholder="🔎 Buscar por nome ou origem…"><button type="button" id="mlRefresh">↻ Atualizar</button><button type="button" id="mlSaveNow" title="Força o salvamento da imagem/vídeo que já está carregado na tela">+ Salvar mídia atual</button><span class="ml-count" id="mlCount"></span></div>' +
       '<div class="ml-msg err" id="mlBanner" hidden style="font-weight:700"></div><div class="ml-msg" id="mlMsg" hidden></div><div class="ml-grid" id="mlGrid"></div>';
     nav.insertAdjacentElement("afterend", panel);
-    $("mlBack").onclick = close; tab.onclick = open; $("mlRefresh").onclick = load; $("mlSaveNow").onclick = saveCurrent; banner();
+    $("mlBack").onclick = close; tab.onclick = open; $("mlRefresh").onclick = function () { load(true); }; $("mlSaveNow").onclick = saveCurrent; banner();
     ["all", "video", "image"].forEach(function (k) { $("mlF_" + k).onclick = function () { setType(k); }; });
     $("mlSearch").addEventListener("input", function () { state.q = this.value.trim(); render(); });
     // Qualquer outra aba apenas fecha este painel; o handler original dela continua intacto.
