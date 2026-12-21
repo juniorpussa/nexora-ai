@@ -133,7 +133,7 @@
     tab.addEventListener("click", openStudio);
     $("nxCiBack").addEventListener("click", closeStudio);
     // Any other mode button simply leaves the Creative Studio; its own handler (setMode) still runs untouched.
-    nav.addEventListener("click", function (ev) { if (ev.target && ev.target.closest && ev.target.closest(".mode-btn")) closeStudio(); }, true);
+    nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && opened) closeStudio(); }, true);
     window.addEventListener("message", function (ev) {
       if (ev.origin !== location.origin || !frame || ev.source !== frame.contentWindow) return;
       var m = ev.data; if (!m || typeof m !== "object") return;
