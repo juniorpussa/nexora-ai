@@ -874,3 +874,12 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
 
 /* === v59: contraste do titulo da hero — sombra suave localizada (drop-shadow preserva o degradê do texto) === */
 .nx-fold1 .nx-land-title { filter: drop-shadow(0 0 2px rgba(2, 3, 8, .7)) drop-shadow(0 2px 12px rgba(2, 3, 8, .95)) drop-shadow(0 4px 30px rgba(2, 3, 8, .9)); }
+
+/* === v60: reforco localizado de contraste atras do titulo apenas no slide do secador (3o) + protecao de quebra no mobile === */
+.nx-herobg::before { content: ""; position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 2s ease-in-out; pointer-events: none; background: radial-gradient(ellipse 46% 40% at 26% 62%, rgba(2, 3, 8, .62) 0%, rgba(2, 3, 8, .38) 45%, transparent 75%); }
+.nx-herobg[data-active="2"]::before { opacity: 1; }
+@media (max-width: 900px) {
+  .nx-herobg::before { background: radial-gradient(ellipse 80% 22% at 40% 44%, rgba(2, 3, 8, .62) 0%, rgba(2, 3, 8, .36) 50%, transparent 78%); }
+  .nx-fold1 .nx-land-title, .nx-fold1 .nx-land-sub { max-width: 100%; overflow-wrap: break-word; }
+}
+@media (prefers-reduced-motion: reduce) { .nx-herobg::before { transition: none; } }

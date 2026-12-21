@@ -765,7 +765,7 @@
     var fold = document.querySelector(".nx-fold1");
     if (!fold || fold.querySelector(":scope > .nx-herobg")) return;
     var wrap = document.createElement("div");
-    wrap.className = "nx-herobg"; wrap.setAttribute("aria-hidden", "true");
+    wrap.className = "nx-herobg"; wrap.setAttribute("aria-hidden", "true"); wrap.setAttribute("data-active", "0");
     var par = document.createElement("div"); par.className = "nx-herobg-par";
     var layers = IMGS.map(function (src, i) {
       var d = document.createElement("div");
@@ -776,14 +776,14 @@
     wrap.appendChild(par);
     fold.insertBefore(wrap, fold.firstChild);
     if (state && state.timer) clearInterval(state.timer);
-    state = { fold: fold, par: par, layers: layers, idx: 0, tx: 0, ty: 0, cx: 0, cy: 0, raf: 0, timer: 0 };
+    state = { fold: fold, wrap: wrap, par: par, layers: layers, idx: 0, tx: 0, ty: 0, cx: 0, cy: 0, raf: 0, timer: 0 };
     var st = state;
     st.timer = setInterval(function () {
       if (!st.fold.isConnected) { clearInterval(st.timer); return; }
       if (document.hidden || (reduce && reduce.matches)) return;
       st.layers[st.idx].classList.remove("is-active");
       st.idx = (st.idx + 1) % st.layers.length;
-      st.layers[st.idx].classList.add("is-active");
+      st.layers[st.idx].classList.add("is-active"); st.wrap.setAttribute("data-active", String(st.idx));
     }, INTERVAL);
     function tick() {
       st.cx += (st.tx - st.cx) * 0.06; st.cy += (st.ty - st.cy) * 0.06;
