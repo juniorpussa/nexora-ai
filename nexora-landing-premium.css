@@ -265,3 +265,50 @@
   #nxLanding .nx-story .nx-sstep:hover, #nxLanding .nx-bento6 .nx-bcard:hover, #nxLanding .nx-gal-i:hover, #nxLanding .nx-final-btn:hover { transform: none !important; }
   #nxLanding .nx-ip-bezel .nx-ip-vid { transition: none; }
 }
+
+/* ---------- 7. SEPARAÇÃO REAL: nós marcados por JS (hidden + inert) nunca renderizam ---------- */
+[data-nx-lh] { display: none !important; }
+
+/* ---------- 8. GALERIA: textos publicitários independentes (traduzíveis) ---------- */
+#nxLanding .nx-gal-t { position: absolute; left: 0; top: 0; bottom: 0; width: 45%; overflow-wrap: anywhere; z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 0 0 clamp(14px, 1.9vw, 28px); text-align: left; pointer-events: none;
+  background: linear-gradient(90deg, rgba(4, 5, 12, .72), rgba(4, 5, 12, .38) 62%, transparent); }
+#nxLanding .nx-gal-t b { display: block; font: 800 clamp(12px, 1.12vw, 17px)/1.1 var(--nx-font-display); letter-spacing: .05em; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, .75);
+  background: linear-gradient(100deg, #fff 30%, #f0d9a6 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .7)); }
+#nxLanding .nx-gal-t span { display: block; font: 500 clamp(10.5px, .85vw, 13px)/1.3 var(--nx-font-body, inherit); color: rgba(235, 240, 255, .86); text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
+#nxLanding .nx-gal-i.g1 .nx-gal-t { width: 42%; }
+#nxLanding .nx-gal-i.g1 .nx-gal-t b { font-size: clamp(18px, 2.4vw, 36px); }
+#nxLanding .nx-gal-i.g1 .nx-gal-t span { font-size: clamp(12px, 1.2vw, 17px); }
+/* revelação cinematográfica ao entrar na tela (classe .in aplicada por JS) e microinteração no hover */
+#nxLanding .nx-gal-t b, #nxLanding .nx-gal-t span { opacity: 0; transform: translateY(12px); clip-path: inset(0 100% 0 0); transition: opacity .9s var(--ease), transform .9s var(--ease), clip-path 1s var(--ease); }
+#nxLanding .nx-gal-t span { transition-delay: .25s; }
+#nxLanding .nx-gal-i.in .nx-gal-t b, #nxLanding .nx-gal-i.in .nx-gal-t span { opacity: 1; transform: none; clip-path: inset(-20% -20% -20% 0); }
+#nxLanding .nx-gal-i.in:hover .nx-gal-t b { transform: translate3d(4px, -2px, 24px); }
+#nxLanding .nx-gal-i.in:hover .nx-gal-t span { transform: translate3d(8px, 0, 14px); }
+#nxLanding .nx-gal-i::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .13) 50%, transparent 60%) -120% 0 / 60% 100% no-repeat; transition: background-position 1s var(--ease), opacity .3s; }
+#nxLanding .nx-gal-i:hover::before { opacity: 1; background-position: 220% 0; }
+@media (prefers-reduced-motion: reduce) { #nxLanding .nx-gal-t b, #nxLanding .nx-gal-t span { opacity: 1 !important; transform: none !important; clip-path: none !important; transition: none !important; } }
+
+/* ---------- 9. PARA QUEM É — Afiliados: iPhone 3D com comercial demonstrativo ---------- */
+#nxLanding .sc0 .ipx { left: 50%; top: 50%; width: 82px; height: 168px; margin: -84px 0 0 -41px; --d: 12; transform-style: preserve-3d; animation: nxIpxFloat 6s ease-in-out infinite; }
+@keyframes nxIpxFloat { 0%, 100% { transform: perspective(700px) rotateY(-16deg) rotateX(5deg) translateY(0); } 50% { transform: perspective(700px) rotateY(10deg) rotateX(3deg) translateY(-6px); } }
+#nxLanding .sc0 .ipx-fr { position: absolute; inset: 0; border-radius: 17px; padding: 3.5px; background: linear-gradient(145deg, #c9ccd6 0%, #5b6070 18%, #2a2d38 45%, #8a8f9e 70%, #31343f 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .28) inset, 0 0 0 2px #0a0b10, 0 22px 40px rgba(0, 0, 0, .6), 0 0 36px rgba(107, 61, 240, .45); overflow: hidden; }
+#nxLanding .sc0 .ipx-fr::before { content: ""; position: absolute; inset: 3.5px; border-radius: 13.5px; background: #02030a; }
+#nxLanding .sc0 .ipx-poster, #nxLanding .sc0 .ipx-v { position: absolute; left: 3.5px; top: 3.5px; width: calc(100% - 7px); height: calc(100% - 7px); object-fit: cover; border-radius: 13.5px; background: #02030a; }
+#nxLanding .sc0 .ipx-v { opacity: 0; transition: opacity .5s ease; }
+#nxLanding .sc0 .ipx-v.on { opacity: 1; }
+#nxLanding .sc0 .ipx-isl { position: absolute; left: 50%; top: 8px; width: 26px; height: 7px; margin-left: -13px; border-radius: 6px; background: #000; z-index: 3; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06); }
+#nxLanding .sc0 .ipx-gl { position: absolute; inset: 0; z-index: 4; border-radius: 17px; pointer-events: none; background: linear-gradient(125deg, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, .06) 22%, transparent 38%, transparent 70%, rgba(255, 255, 255, .1) 100%); mix-blend-mode: screen; }
+#nxLanding .sc0 .ipx-bt { position: absolute; width: 2.5px; border-radius: 2px; background: linear-gradient(180deg, #8a8f9e, #3a3d49); }
+#nxLanding .sc0 .ipx-bt.b1 { left: -2px; top: 34px; height: 14px; } #nxLanding .sc0 .ipx-bt.b2 { left: -2px; top: 54px; height: 22px; } #nxLanding .sc0 .ipx-bt.b3 { right: -2px; top: 48px; height: 32px; }
+#nxLanding .sc0 .a1 { right: calc(50% + 50px); } #nxLanding .sc0 .a2 { left: calc(50% + 50px); }
+@media (prefers-reduced-motion: reduce) { #nxLanding .sc0 .ipx { animation: none; transform: perspective(700px) rotateY(-10deg) rotateX(4deg); } }
+
+/* ---------- 10. CINEMA ENGINE: imagem com texto incorporado (PT/EN/ES) ---------- */
+#nxLanding .nx-bcard.c4 .nx-cine-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; z-index: 0; display: none; transform: scale(1); transition: transform 1.3s var(--ease), filter .6s; border-radius: inherit; }
+#nxLanding .nx-bcard.c4.has-cine-img { padding: 0; aspect-ratio: 2.5 / 1; min-height: 0; overflow: hidden; }
+#nxLanding .nx-bcard.c4.has-cine-img .nx-cine-img { display: block; }
+#nxLanding .nx-bcard.c4.has-cine-img:hover .nx-cine-img { transform: scale(1.035) translate(calc(var(--px, 0px) * -.6), calc(var(--py, 0px) * -.6)); filter: saturate(1.08) brightness(1.04); }
+#nxLanding .nx-bcard.c4.has-cine-img > :not(.nx-cine-img) { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap; margin: 0 !important; padding: 0 !important; border: 0 !important; } /* texto acessível (leitores de tela) sem duplicar visualmente o texto da imagem */
+#nxLanding .nx-bcard.c4.has-cine-img .nx-cine-bg, #nxLanding .nx-bcard.c4.has-cine-img .nx-cine-shade { display: none; }
+#nxLanding .nx-bcard.c4.has-cine-img::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 40px 6px rgba(8, 10, 20, .55); }
