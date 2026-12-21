@@ -805,3 +805,69 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
+
+/* === v62: MENU MOBILE COMPACTO (<=690px) — reaproveita os botoes/handlers existentes (Planos, Extrato, Indicar, Apresentacao, Som, Saldo) === */
+(function initNxMobileMenu() {
+  var doc = document, pop = null, btn = null;
+  function q(s) { return doc.querySelector(s); }
+  function txt(s, fb) { var e = q(s), t = e && (e.textContent || "").trim(); return t || fb; }
+  function bar() { return doc.getElementById("nxExecTopBar"); }
+  function isOpen() { return !!pop && !pop.hidden; }
+  function close(refocus) {
+    if (!pop || pop.hidden) return;
+    pop.hidden = true; if (btn) btn.setAttribute("aria-expanded", "false");
+    if (refocus && btn) btn.focus();
+  }
+  // Os popovers de Indicar e Som ancoram no botao de origem (oculto no mobile): ancora temporaria logo abaixo da barra
+  function viaAnchor(src) {
+    if (!src) return;
+    var b = bar(), top = b ? b.getBoundingClientRect().bottom - 6 : 50, old = src.getAttribute("style");
+    src.style.cssText = (old || "") + ";display:block!important;position:fixed!important;left:12px!important;top:" + top + "px!important;width:1px!important;height:1px!important;visibility:hidden!important;";
+    try { src.click(); } finally { if (old === null) src.removeAttribute("style"); else src.setAttribute("style", old); }
+  }
+  function clickSrc(sel) { var e = q(sel); if (e) e.click(); }
+  function items() {
+    var logged = doc.documentElement.classList.contains("nx-logged");
+    var credits = txt("#nxExecCreditsPill", "Saldo").replace(/^[^\p{L}\p{N}]+/u, "");
+    var snd = q(".nx-snd-btn"), sndOn = snd && snd.getAttribute("aria-pressed") === "true";
+    var share = txt(".nx-share-btn", "Indicar").replace(/^[^\p{L}\p{N}]+/u, "");
+    return [
+      { ico: "🪙", label: credits, cls: "nx-mm-bal", run: function () { clickSrc(logged ? "#nxExecBtnLedger" : "#nxExecBtnAuth"); } },
+      { ico: "💳", label: txt("#nxExecBtnPlans", "Planos e Recarga"), run: function () { clickSrc("#nxExecBtnPlans"); } },
+      { ico: "🧾", label: txt("#nxExecBtnLedger", "Extrato"), run: function () { clickSrc("#nxExecBtnLedger"); } },
+      { ico: "🎁", label: share, run: function () { viaAnchor(q(".nx-share-btn")); } },
+      { ico: "✨", label: txt(".nx-apres-btn", "Apresentação"), run: function () { clickSrc(".nx-apres-btn"); } },
+      { ico: sndOn ? "🔊" : "🔈", label: (snd && snd.getAttribute("aria-label")) || "Som da interface", run: function () { viaAnchor(snd); } }
+    ];
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function open() {
+    if (!pop) return;
+    var list = items(), b = bar();
+    pop.innerHTML = list.map(function (it, i) { return '<button type="button" role="menuitem" class="nx-mm-item ' + (it.cls || "") + '" data-i="' + i + '"><span class="ico" aria-hidden="true">' + it.ico + '</span><span class="lb">' + esc(it.label) + "</span></button>"; }).join("");
+    pop._items = list;
+    pop.style.top = ((b ? b.getBoundingClientRect().bottom : 50) + 6) + "px";
+    pop.hidden = false; btn.setAttribute("aria-expanded", "true");
+    var f = pop.querySelector(".nx-mm-item"); if (f) f.focus({ preventScroll: true });
+  }
+  function build() {
+    var right = q(".nx-exec-right"); if (!right) return false;
+    if (right.querySelector(".nx-mm-btn")) return true;
+    btn = doc.createElement("button"); btn.type = "button"; btn.className = "nx-mm-btn";
+    btn.setAttribute("aria-label", "Menu"); btn.setAttribute("aria-haspopup", "menu"); btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+    pop = doc.createElement("div"); pop.className = "nx-mm-pop"; pop.setAttribute("role", "menu"); pop.setAttribute("aria-label", "Menu"); pop.hidden = true;
+    btn.addEventListener("click", function () { isOpen() ? close(false) : open(); });
+    pop.addEventListener("click", function (e) {
+      var el = e.target.closest && e.target.closest(".nx-mm-item"); if (!el) return;
+      var it = pop._items && pop._items[+el.getAttribute("data-i")]; close(false);
+      if (it) setTimeout(function () { try { it.run(); } catch (x) {} }, 0);
+    });
+    doc.addEventListener("pointerdown", function (e) { if (isOpen() && !pop.contains(e.target) && !btn.contains(e.target)) close(false); });
+    doc.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOpen()) { e.stopPropagation(); close(true); } }, true);
+    window.addEventListener("resize", function () { if (window.innerWidth > 690) close(false); });
+    right.appendChild(btn); doc.body.appendChild(pop); return true;
+  }
+  var n = 0, t = setInterval(function () { n++; if (build() || n >= 60) clearInterval(t); }, 400);
+  build();
+})();
