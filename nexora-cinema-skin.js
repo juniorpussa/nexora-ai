@@ -652,10 +652,9 @@
     return L;
   }
   function sc() {
-    var l = document.getElementById("nxLanding");
-    if (!l || !document.documentElement.classList.contains("nx-landing-on")) {
-      document.documentElement.classList.remove("nx-past-landing");
-      return;
+      var rect = l ? l.getBoundingClientRect() : null;
+      var past = rect ? (rect.bottom <= 220) : (window.scrollY > 420);
+      document.documentElement.classList.toggle("nx-past-landing", past);
     }
     var y = l.getBoundingClientRect().bottom + window.scrollY - window.innerHeight * 0.45;
     document.documentElement.classList.toggle("nx-past-landing", window.scrollY >= Math.max(250, y));
@@ -688,35 +687,45 @@
     l.querySelectorAll("button,a").forEach(function (b) {
       if (!demoBtn && /Ver Demo/i.test(b.textContent || "")) demoBtn = b;
     });
-    if (demoBtn && !l.querySelector(".nx-antiban-hero")) {
+    var heroH1 = l.querySelector("h1");
+    if (heroH1 && !l.querySelector(".nx-antiban-hero")) {
       var ab = document.createElement("div");
       ab.className = "nx-antiban-hero";
-      ab.innerHTML = '<span class="nx-ab-badge">🛡️ EXCLUSIVO</span> <strong>A única plataforma com Sistema Anti-Banimento nativo para TikTok Shop.</strong>';
-      var anchor = demoBtn.parentElement && demoBtn.parentElement !== h ? demoBtn.parentElement : demoBtn;
-      anchor.parentNode.insertBefore(ab, anchor);
+      ab.innerHTML = '<div class="nx-ab-top"><span class="nx-ab-badge">🛡️ EXCLUSIVO NO BRASIL</span><span class="nx-ab-live">● PROTEÇÃO ATIVA</span></div><div class="nx-ab-text">A única plataforma com <strong>Sistema Anti-Banimento nativo</strong> para TikTok Shop</div>';
+      heroH1.parentNode.insertBefore(ab, heroH1);
     }
     var m = rawMock.cloneNode(false);
     rawMock.parentNode.replaceChild(m, rawMock);
     m.classList.add("nx-iphone-pro");
-    m.innerHTML = '<div class="nx-ip-btn nx-ip-btn-l1"></div><div class="nx-ip-btn nx-ip-btn-l2"></div><div class="nx-ip-btn nx-ip-btn-r"></div><div class="nx-ip-bezel"><div class="nx-ip-island"><span></span></div><video class="nx-ip-vid" muted playsinline preload="metadata"></video><div class="nx-ip-glare"></div><div class="nx-ip-hud"><span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span><button type="button" class="nx-ip-mute">🔇</button><button type="button" class="nx-ip-next">↻</button></div></div>';
+    m.innerHTML = '<div class="nx-ip-btn nx-ip-btn-l1"></div><div class="nx-ip-btn nx-ip-btn-l2"></div><div class="nx-ip-btn nx-ip-btn-r"></div><div class="nx-ip-bezel"><div class="nx-ip-island"><span></span></div><video class="nx-ip-vid" autoplay muted loop playsinline webkit-playsinline preload="auto"></video><div class="nx-ip-glare"></div><div class="nx-ip-hud"><span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span><button type="button" class="nx-ip-mute">🔇</button><button type="button" class="nx-ip-next">↻</button></div></div>';
     var v = m.querySelector(".nx-ip-vid"), mu = m.querySelector(".nx-ip-mute"), nx = m.querySelector(".nx-ip-next");
+    v.loop = false;
+    var preVid = document.createElement("video");
+    preVid.preload = "auto";
+    preVid.muted = true;
+    var nextSrc = nxt();
+    preVid.src = nextSrc;
     var switching = false;
     function pl(u) {
       if (switching) return;
       switching = true;
-      v.src = nxt();
+      var curSrc = nextSrc;
+      nextSrc = nxt();
+      v.src = curSrc;
+      v.load();
       if (u) { v.muted = false; mu.textContent = "🔊"; }
+      var done = function () { switching = false; preVid.src = nextSrc; preVid.load(); };
       var p = v.play();
       if (p && p.then) {
-        p.then(function () { switching = false; }).catch(function () {
+        p.then(done).catch(function () {
           v.muted = true; mu.textContent = "🔇";
           v.play().catch(function () {});
-          switching = false;
+          done();
         });
-      } else { switching = false; }
+      } else { done(); }
     }
     v.addEventListener("ended", function () { pl(false); });
-    v.addEventListener("error", function () { switching = false; setTimeout(function () { pl(false); }, 300); });
+    v.addEventListener("error", function () { switching = false; setTimeout(function () { pl(false); }, 250); });
     mu.addEventListener("click", function (e) {
       e.stopPropagation();
       v.muted = !v.muted;
