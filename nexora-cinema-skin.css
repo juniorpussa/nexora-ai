@@ -744,3 +744,8 @@ html:not(.nx-landing-on) .card input:not([type="checkbox"]):not([type="radio"]):
   background: rgba(28, 36, 62, .82) !important; border-color: rgba(96, 165, 250, .55) !important; box-shadow: 0 0 18px rgba(56, 189, 248, .2) !important; }
 html.nx-side nav.mode-switch .mode-btn:hover:not(.active) { background: linear-gradient(135deg, rgba(56, 189, 248, .16), rgba(139, 92, 246, .16)) !important; border-color: rgba(96, 165, 250, .55) !important; transform: translateY(-2px); box-shadow: 0 0 22px rgba(56, 189, 248, .2), inset 0 1px 0 rgba(255, 255, 255, .14); }
 @media (prefers-reduced-motion: reduce) { html:not(.nx-landing-on) .card:hover, html:not(.nx-landing-on) .nx-dur-pill:hover, html.nx-side nav.mode-switch .mode-btn:hover { transform: none !important; } }
+
+/* v=29 Vitrine Real 9:16 */
+.nx-cmp { aspect-ratio: 9 / 16 !important; max-width: 390px !important; width: 100% !important; height: auto !important; margin: 0 auto !important; }
+.nx-cmp-layer img { width: 100% !important; height: 100% !important; object-fit: cover !important; display: block !important; }
+
