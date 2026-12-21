@@ -18,6 +18,18 @@
     d.innerHTML = '<i class="a1"></i><i class="a2"></i><i class="a3"></i><div class="dots"></div><div class="grid"></div><div class="flat"></div>';
     doc.body.insertBefore(d, doc.body.firstChild);
   }
+  // Cards do estúdio: --mx/--my locais iluminam apenas a borda e o brilho interno do próprio card (nenhum elemento flutuante no ponteiro)
+  function cardGlow() {
+    if (!fine || reduce) return;
+    var raf = 0, ev = null, cur = null;
+    doc.addEventListener("pointermove", function (e) { ev = e; if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
+    function tick() {
+      raf = 0; if (!ev || !ev.target || !ev.target.closest) return;
+      var c = ev.target.closest(".card"); if (cur && cur !== c) { cur.style.removeProperty("--mx"); cur.style.removeProperty("--my"); } cur = c; if (!c) return;
+      var r = c.getBoundingClientRect(); c.style.setProperty("--mx", (ev.clientX - r.left) + "px"); c.style.setProperty("--my", (ev.clientY - r.top) + "px");
+    }
+    doc.documentElement.addEventListener("pointerleave", function () { if (cur) { cur.style.removeProperty("--mx"); cur.style.removeProperty("--my"); cur = null; } });
+  }
   function tilt(card) {
     if (!fine || reduce) return;
     card.addEventListener("pointermove", function (e) {
@@ -591,6 +603,6 @@
     var map = [[".nx-cmd-btn", "Busca e comandos"], ["#nxExecBtnPlans", "Planos e recarga de créditos"], [".nx-share-btn", "Indique a NEXORA.AI"], [".nx-apres-btn", "Voltar à apresentação"]];
     map.forEach(function (m) { var e = doc.querySelector(m[0]); if (e && !e.getAttribute("data-tip")) e.setAttribute("data-tip", m[1]); });
   }
-  function init() { try { fonts(); background(); hero(); skipLink(); landing(); sidebar() || retry(sidebar, 400, 40); commandPalette(); cmdButton() || retry(cmdButton, 400, 40); skeletons() || retry(skeletons, 600, 60); studioChrome() || retry(studioChrome, 400, 25); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); soundHooks(); shortcuts(); soundUI() || retry(soundUI, 400, 40); tips(); retry(function () { tips(); return false; }, 1500, 6); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
+  function init() { try { fonts(); background(); cardGlow(); hero(); skipLink(); landing(); sidebar() || retry(sidebar, 400, 40); commandPalette(); cmdButton() || retry(cmdButton, 400, 40); skeletons() || retry(skeletons, 600, 60); studioChrome() || retry(studioChrome, 400, 25); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); soundHooks(); shortcuts(); soundUI() || retry(soundUI, 400, 40); tips(); retry(function () { tips(); return false; }, 1500, 6); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
 })();

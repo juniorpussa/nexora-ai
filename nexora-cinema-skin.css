@@ -625,3 +625,51 @@ html:not(.nx-landing-on) .card, html:not(.nx-landing-on) .nx-glass { -webkit-bac
   background: radial-gradient(320px circle at var(--mx) var(--my), rgba(59, 130, 246, .10), rgba(124, 58, 237, .05) 45%, transparent 70%); }
 .nx-bcard:hover::before, .nx-bcard:hover::after { opacity: 1; }
 @media (hover: none), (prefers-reduced-motion: reduce) { .nx-bcard::before, .nx-bcard::after { display: none; } }
+
+/* ======== ESTÚDIO — SPATIAL WORKSPACE (v25): paleta psicológica de alta conversão ======== */
+:root { --n-cy: #00e5ff; --n-sap: #3b82f6; --n-vio: #8b5cf6; --n-mag: #ec4899; --n-em: #10b981; --n-em2: #059669; --n-gold: #fbbf24; --n-gold2: #f59e0b;
+  --nx-create: linear-gradient(135deg, #00e5ff 0%, #3b82f6 35%, #8b5cf6 70%, #ec4899 100%); --nx-convert: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+/* 1) Fundo obsidiana #06070C + auroras volumétricas vivas (ciano atrás da sidebar, violeta no estúdio, magenta ao fundo à direita) */
+.nx-cin-bg { background: #06070c; }
+.nx-cin-bg i { opacity: 1; }
+.nx-cin-bg .a1 { background: radial-gradient(circle, rgba(139, 92, 246, .15), transparent 64%); left: 22vw; top: -26vmax; }
+.nx-cin-bg .a2 { background: radial-gradient(circle, rgba(0, 229, 255, .13), transparent 64%); left: -22vmax; right: auto; top: 14vh; }
+.nx-cin-bg .a3 { background: radial-gradient(circle, rgba(236, 72, 153, .08), transparent 64%); left: auto; right: -20vmax; bottom: -26vmax; }
+/* 2) Liquid Glass nos cards: reflexo especular no topo, sombra interna e luz local só na borda/brilho interno */
+html:not(.nx-landing-on) .card { position: relative; background-color: rgba(13, 17, 28, .68); border-top: 1px solid rgba(255, 255, 255, .18) !important;
+  box-shadow: 0 24px 70px -22px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 28px rgba(139, 92, 246, .05); }
+html:not(.nx-landing-on) .card::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity .3s ease;
+  background: radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(0, 229, 255, .85), rgba(139, 92, 246, .5) 45%, transparent 72%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+html:not(.nx-landing-on) .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s ease;
+  background: radial-gradient(340px circle at var(--mx, -999px) var(--my, -999px), rgba(0, 229, 255, .06), rgba(139, 92, 246, .05) 45%, transparent 70%); }
+html:not(.nx-landing-on) .card:hover::before, html:not(.nx-landing-on) .card:hover::after { opacity: 1; }
+@media (hover: none), (prefers-reduced-motion: reduce) { html:not(.nx-landing-on) .card::before, html:not(.nx-landing-on) .card::after { display: none; } }
+/* 3) Hierarquia das ações — CRIAÇÃO/GERAÇÃO: ciano → safira → violeta → magenta com Border Beam e glow difuso */
+.btn-generate, .nx-cin-cta { background: linear-gradient(rgba(5, 8, 20, .2), rgba(5, 8, 20, .2)), var(--nx-create) !important; color: #fff !important; text-shadow: 0 1px 3px rgba(2, 6, 23, .7);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16) inset, 0 14px 40px rgba(59, 130, 246, .35), 0 0 54px rgba(139, 92, 246, .3) !important; }
+.btn-generate::before, .nx-cin-cta::before { background: conic-gradient(from var(--nx-beam), transparent 0 62%, rgba(0, 229, 255, .95) 78%, #fff 88%, rgba(236, 72, 153, .9) 94%, transparent 100%); }
+.btn-generate:hover:not(:disabled), .nx-cin-cta:hover { box-shadow: 0 0 0 1px rgba(255, 255, 255, .26) inset, 0 18px 52px rgba(0, 229, 255, .35), 0 0 70px rgba(236, 72, 153, .32) !important; }
+.btn-generate:disabled { background: linear-gradient(rgba(5, 8, 20, .5), rgba(5, 8, 20, .5)), var(--nx-create) !important; }
+/* CONVERSÃO, PLANOS E CONFIRMAÇÕES: verde esmeralda */
+#nxExecBtnPlans, .nx-buy-btn, #nxExecAuthSubmit, .nx-modal-card .nx-nav-btn-primary { background: var(--nx-convert) !important; border-color: rgba(110, 231, 183, .5) !important; color: #fff !important; text-shadow: 0 1px 2px rgba(2, 44, 34, .55);
+  box-shadow: 0 8px 26px rgba(16, 185, 129, .35), inset 0 1px 0 rgba(255, 255, 255, .25) !important; }
+#nxExecBtnPlans:hover, .nx-buy-btn:hover, #nxExecAuthSubmit:hover, .nx-modal-card .nx-nav-btn-primary:hover { filter: brightness(1.08); box-shadow: 0 12px 34px rgba(16, 185, 129, .5), inset 0 1px 0 rgba(255, 255, 255, .3) !important; }
+/* CRÉDITOS E DESTAQUES DE VALOR: dourado champanhe */
+#nxExecTopBar .nx-credits-pill { color: var(--n-gold) !important; border-color: rgba(251, 191, 36, .4) !important; background: linear-gradient(135deg, rgba(251, 191, 36, .12), rgba(245, 158, 11, .05)) !important; box-shadow: 0 0 18px rgba(245, 158, 11, .16); }
+.brand-name .brand-tag { background: linear-gradient(135deg, #fbbf24, #f59e0b) !important; color: #1a1202 !important; -webkit-text-fill-color: #1a1202 !important; border: 0 !important; box-shadow: 0 0 14px rgba(245, 158, 11, .35); }
+.nx-price, .nx-plan-option.featured .nx-plan-price { color: var(--n-gold); }
+/* 4) Sidebar: item ativo com brilho ciano/violeta */
+html.nx-side nav.mode-switch .mode-btn.active { background: linear-gradient(135deg, rgba(0, 229, 255, .16), rgba(139, 92, 246, .24)) !important; border-color: rgba(0, 229, 255, .45) !important; box-shadow: 0 0 24px rgba(0, 229, 255, .22), 0 0 34px rgba(139, 92, 246, .2), inset 0 1px 0 rgba(255, 255, 255, .18) !important; }
+/* 5) Dropzone "Enviar Foto do Produto": vidro com gradiente, borda reativa e ícone iluminado */
+.upload-area, .video-drop-box { background: linear-gradient(160deg, rgba(0, 229, 255, .08), rgba(139, 92, 246, .1) 55%, rgba(236, 72, 153, .05)) padding-box, linear-gradient(#0d111c, #0d111c) padding-box,
+  repeating-linear-gradient(90deg, rgba(0, 229, 255, .85) 0 10px, rgba(139, 92, 246, .85) 10px 20px) border-box !important; background-size: auto, auto, 40px 100% !important; transition: box-shadow .3s ease, transform .3s ease; }
+.upload-area:hover, .video-drop-box:hover { box-shadow: 0 0 36px rgba(0, 229, 255, .28), 0 0 48px rgba(139, 92, 246, .26); transform: translateY(-2px); }
+.upload-icon { filter: drop-shadow(0 0 14px rgba(0, 229, 255, .8)) drop-shadow(0 0 22px rgba(139, 92, 246, .55)); }
+/* 6) Monitor "Preview 9:16 & Download MP4": moldura de vidro espelhado, brilho ambiental e timeline vibrante */
+html:not(.nx-landing-on) .preview-col { box-shadow: 0 30px 90px -24px rgba(0, 0, 0, .85), 0 0 70px rgba(0, 229, 255, .08), 0 0 90px rgba(139, 92, 246, .1), inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(255, 255, 255, .05);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .06), transparent 18%); }
+.nx-tl-clips b { background: linear-gradient(90deg, #00e5ff, #3b82f6); border-color: rgba(255, 255, 255, .25); box-shadow: 0 0 10px rgba(0, 229, 255, .35); }
+.nx-tl-clips b:nth-child(2) { background: linear-gradient(90deg, #3b82f6, #8b5cf6); box-shadow: 0 0 10px rgba(139, 92, 246, .4); }
+.nx-tl-clips b:nth-child(3) { background: linear-gradient(90deg, #8b5cf6, #ec4899); box-shadow: 0 0 10px rgba(236, 72, 153, .38); }
+.nx-tl-clips b:nth-child(4) { background: linear-gradient(90deg, #ec4899, #fbbf24); box-shadow: 0 0 10px rgba(251, 191, 36, .3); }
