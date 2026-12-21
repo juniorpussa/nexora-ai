@@ -651,7 +651,7 @@
     L = B.shift();
     return L;
   }
-  function sc() { var r = l ? l.getBoundingClientRect() : null; if (r && r.bottom <= 260) { document.documentElement.classList.add("nx-past-landing"); return; }
+  function sc() { var r = l ? l.getBoundingClientRect() : null; if (r && r.bottom <= window.innerHeight * 0.88) { document.documentElement.classList.add("nx-past-landing"); return; }
     var l = document.getElementById("nxLanding");
     if (!l || !document.documentElement.classList.contains("nx-landing-on")) {
       document.documentElement.classList.remove("nx-past-landing");
@@ -692,8 +692,8 @@
       var ab = document.createElement("div");
       ab.className = "nx-antiban-hero";
       ab.innerHTML = '<div class="nx-ab-top"><span class="nx-ab-badge">🛡️ EXCLUSIVO</span><span class="nx-ab-live">● ANTI-BANIMENTO ATIVO</span></div><div class="nx-ab-text">A única plataforma com <strong>Sistema Anti-Banimento nativo</strong> para TikTok Shop.</div>';
-      var heroH1 = l.querySelector("h1");
-      if (heroH1) heroH1.parentNode.insertBefore(ab, heroH1);
+      var titleEl = Array.from(l.querySelectorAll("h1,h2,div,p")).find(function(el){ return el.children.length <= 2 && /Transforme produtos/i.test(el.textContent || ""); });
+      if (titleEl && titleEl.parentNode) { titleEl.parentNode.insertBefore(ab, titleEl); } else { l.insertBefore(ab, l.firstChild); }
     }
     var m = rawMock.cloneNode(false);
     rawMock.parentNode.replaceChild(m, rawMock);
@@ -704,7 +704,7 @@
     function pl(u) {
       if (switching) return;
       switching = true;
-      if (!window._nxPre) { window._nxPre = document.createElement("video"); window._nxPre.preload = "auto"; window._nxPre.muted = true; window._nxNext = nxt(); } var cur = window._nxNext; window._nxNext = nxt(); v.src = cur; window._nxPre.src = window._nxNext;
+      document.querySelectorAll("video").forEach(function(ov){ if (ov !== v) { try { ov.pause(); ov.src = ""; } catch(e){} } }); window._nxBlobCache = window._nxBlobCache || {}; var rawUrl = nxt(); if (window._nxBlobCache[rawUrl]) { v.src = window._nxBlobCache[rawUrl]; } else { v.src = rawUrl; fetch(rawUrl).then(function(r){ return r.blob(); }).then(function(b){ var bu = URL.createObjectURL(b); window._nxBlobCache[rawUrl] = bu; }).catch(function(){}); }
       if (u) { v.muted = false; mu.textContent = "🔊"; }
       var p = v.play();
       if (p && p.then) {
