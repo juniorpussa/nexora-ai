@@ -891,15 +891,15 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
-  object-position: 68% center !important;
-  mix-blend-mode: screen !important;
-  filter: brightness(1.65) contrast(1.18) saturate(1.35) !important;
+  object-position: 54% center !important;
+  mix-blend-mode: normal !important;
+  filter: contrast(1.12) saturate(1.25) !important;
   opacity: 0;
   transition: opacity 1.8s ease;
   will-change: opacity;
 }
 .nx-fold1 .nx-ghost-img.is-active {
-  opacity: 0.45 !important;
+  opacity: 0.16 !important;
 }
 .nx-fold1 > *:not(.nx-ghost-wrap) {
   position: relative !important;
