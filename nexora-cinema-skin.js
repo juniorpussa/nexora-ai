@@ -634,7 +634,8 @@
 })();
 
 
-/* ==== v=35 ==== */
+
+/* ==== v=36 ==== */
 (function () {
   var V = ["./showcase/demo-1.mp4", "./showcase/demo-2.mp4", "./showcase/demo-3.mp4", "./showcase/demo-4.mp4", "./showcase/demo-5.mp4"];
   var B = [], L = "";
@@ -660,15 +661,16 @@
     document.documentElement.classList.toggle("nx-past-landing", window.scrollY >= Math.max(250, y));
   }
   function go() {
+    if (window.__nxV36Done) return;
     var l = document.getElementById("nxLanding");
-    if (!l || l.dataset.v35 === "1") return;
-    var m = l.querySelector(".nx-mock");
-    if (!m) return;
-    l.dataset.v35 = "1";
+    if (!l) return;
+    var rawMock = l.querySelector(".nx-mock");
+    if (!rawMock) return;
+    window.__nxV36Done = true;
     l.querySelectorAll("button,a").forEach(function (e) {
       if (/^(Começar Agora|Voltar ao Estúdio|Start Now|Back to Studio|Empezar Ahora|Volver al Estudio)$/i.test((e.textContent || "").trim())) e.remove();
     });
-    var h = l.querySelector(".nx-hero") || m.closest("section") || l;
+    var h = l.querySelector(".nx-hero") || rawMock.closest("section") || l;
     h.classList.add("nx-hero-has-bg");
     h.querySelectorAll("canvas,.nx-crystal,.nx-gem,.nx-3d-wrap").forEach(function (e) {
       var p = e.parentElement;
@@ -682,18 +684,39 @@
         if (p && p !== h && !p.children.length && !(p.textContent || "").trim()) p.remove();
       }
     });
+    var demoBtn = null;
+    l.querySelectorAll("button,a").forEach(function (b) {
+      if (!demoBtn && /Ver Demo/i.test(b.textContent || "")) demoBtn = b;
+    });
+    if (demoBtn && !l.querySelector(".nx-antiban-hero")) {
+      var ab = document.createElement("div");
+      ab.className = "nx-antiban-hero";
+      ab.innerHTML = '<span class="nx-ab-badge">🛡️ EXCLUSIVO</span> <strong>A única plataforma com Sistema Anti-Banimento nativo para TikTok Shop.</strong>';
+      var anchor = demoBtn.parentElement && demoBtn.parentElement !== h ? demoBtn.parentElement : demoBtn;
+      anchor.parentNode.insertBefore(ab, anchor);
+    }
+    var m = rawMock.cloneNode(false);
+    rawMock.parentNode.replaceChild(m, rawMock);
     m.classList.add("nx-iphone-pro");
-    m.innerHTML = '<div class="nx-ip-btn nx-ip-btn-l1"></div><div class="nx-ip-btn nx-ip-btn-l2"></div><div class="nx-ip-btn nx-ip-btn-r"></div><div class="nx-ip-bezel"><div class="nx-ip-island"><span></span></div><video class="nx-ip-vid" muted playsinline preload="auto"></video><div class="nx-ip-glare"></div><div class="nx-ip-hud"><span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span><button type="button" class="nx-ip-mute">🔇</button><button type="button" class="nx-ip-next">↻</button></div></div>';
+    m.innerHTML = '<div class="nx-ip-btn nx-ip-btn-l1"></div><div class="nx-ip-btn nx-ip-btn-l2"></div><div class="nx-ip-btn nx-ip-btn-r"></div><div class="nx-ip-bezel"><div class="nx-ip-island"><span></span></div><video class="nx-ip-vid" muted playsinline preload="metadata"></video><div class="nx-ip-glare"></div><div class="nx-ip-hud"><span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span><button type="button" class="nx-ip-mute">🔇</button><button type="button" class="nx-ip-next">↻</button></div></div>';
     var v = m.querySelector(".nx-ip-vid"), mu = m.querySelector(".nx-ip-mute"), nx = m.querySelector(".nx-ip-next");
+    var switching = false;
     function pl(u) {
-      var s = nxt();
-      v.pause(); v.src = s; v.load();
+      if (switching) return;
+      switching = true;
+      v.src = nxt();
       if (u) { v.muted = false; mu.textContent = "🔊"; }
       var p = v.play();
-      if (p && p.catch) p.catch(function () { v.muted = true; mu.textContent = "🔇"; v.play().catch(function () {}); });
+      if (p && p.then) {
+        p.then(function () { switching = false; }).catch(function () {
+          v.muted = true; mu.textContent = "🔇";
+          v.play().catch(function () {});
+          switching = false;
+        });
+      } else { switching = false; }
     }
     v.addEventListener("ended", function () { pl(false); });
-    v.addEventListener("error", function () { pl(false); });
+    v.addEventListener("error", function () { switching = false; setTimeout(function () { pl(false); }, 300); });
     mu.addEventListener("click", function (e) {
       e.stopPropagation();
       v.muted = !v.muted;
@@ -702,20 +725,31 @@
     });
     nx.addEventListener("click", function (e) { e.stopPropagation(); pl(false); });
     m.addEventListener("click", function () { pl(false); });
-    l.querySelectorAll("button,a").forEach(function (b) {
-      if (/Ver Demo/i.test(b.textContent || "")) {
-        b.addEventListener("click", function (e) {
-          e.preventDefault(); e.stopImmediatePropagation();
-          m.scrollIntoView({ behavior: "smooth", block: "center" });
-          pl(true);
-        }, true);
-      }
-    });
+    if (demoBtn) {
+      demoBtn.addEventListener("click", function (e) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        m.scrollIntoView({ behavior: "smooth", block: "center" });
+        pl(true);
+      }, true);
+    }
+    if (!l.querySelector(".nx-legal-disclaimer")) {
+      var disc = document.createElement("div");
+      disc.className = "nx-legal-disclaimer";
+      disc.innerHTML = '<strong>Aviso de Responsabilidade:</strong> A NEXORA.AI entrega criativos e roteiros protegidos pelo nosso sistema anti-banimento nativo. Não nos responsabilizamos por bloqueios, restrições ou banimentos de conta caso o usuário edite, altere textos, áudios, imagens ou modifique qualquer elemento gerado antes ou depois da publicação.';
+      l.appendChild(disc);
+    }
+    if (!document.getElementById("nxGlobalLegalFooter")) {
+      var gf = document.createElement("footer");
+      gf.id = "nxGlobalLegalFooter";
+      gf.className = "nx-legal-disclaimer nx-legal-global";
+      gf.innerHTML = '<strong>Aviso de Responsabilidade:</strong> A NEXORA.AI aplica blindagem anti-banimento nativa nos vídeos e criativos gerados. Não nos responsabilizamos por restrições ou banimentos caso o usuário edite qualquer coisa no material gerado.';
+      document.body.appendChild(gf);
+    }
     pl(false);
     sc();
   }
   window.addEventListener("scroll", sc, { passive: true });
   new MutationObserver(go).observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(go, 100);
-  setTimeout(go, 500);
+  setTimeout(go, 80);
+  setTimeout(go, 400);
 })();
