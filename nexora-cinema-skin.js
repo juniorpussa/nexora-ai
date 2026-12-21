@@ -774,8 +774,7 @@
         ".nx-fold1 .nx-ghost-img { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; object-fit: cover !important; object-position: right center !important; opacity: 0 !important; transition: opacity 1.5s ease !important; }",
         ".nx-fold1 .nx-ghost-img.is-active { opacity: 0.65 !important; }",
         ".nx-fold1 > *:not(.nx-ghost-wrap) { position: relative !important; z-index: 3 !important; }"
-      ].join("
-");
+      ].join(" ");
       document.body.appendChild(st);
     }
 
