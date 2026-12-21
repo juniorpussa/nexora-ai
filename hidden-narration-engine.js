@@ -106,7 +106,10 @@ function pickVoice(input, opts) {
     else if (/\b(feminin[oa]s?|mulher|mulheres|para ela|maquiagem|cabelo|bolsa|decora\w*|organiza\w*)\b/.test(t)) { gender = "female"; g = VOICE_BY_GROUP.generic; reason = "pista de público feminino"; }
     else reason = "sem pista de nicho: padrão feminino ágil";
   }
-  const voiceId = g.ids[hash(String(opts.seed == null ? shortName(input || {}) : opts.seed) + "voz") % g.ids.length];
+  let voiceId = g.ids[hash(String(opts.seed == null ? shortName(input || {}) : opts.seed) + "voz") % g.ids.length];
+  const vl = String(opts.lang || "pt").toLowerCase().slice(0, 2);
+  if (vl === "es") { const pool = gender === "male" ? ["em_alex", "em_santa"] : ["ef_dora"]; voiceId = pool[hash(String(opts.seed == null ? shortName(input || {}) : opts.seed) + "voz") % pool.length]; reason += " · voz nativa ES (Kokoro)"; }
+  else if (vl === "en") reason += " · ElevenLabs multilingual (en)";
   return { gender, voiceId, speed: gender === "male" ? 1.16 : 1.15, niche: id, group: grp, reason, direction: { energy: gender === "male" ? "energética, firme, de indicação direta" : "ágil, envolvente, próxima", avoid: "tom de locutor formal, pausas longas, leitura de ficha técnica" } };
 }
 
@@ -275,7 +278,9 @@ const AIDA_SPEED_10 = 1.2;
 const getP10 = () => { try { return require("./hidden-persuasion-10s.js"); } catch (_) { return (typeof self !== "undefined" && self.NX_HV_P10) || null; } };
 const getAida = () => { try { return require("./hidden-aida-engine.js"); } catch (_) { return (typeof self !== "undefined" && self.NX_HV_AIDA) || null; } };
 function planNarration(input, sec, opts) {
-  opts = opts || {}; const profile = opts.profile === "aida" ? "aida" : "legacy", voice = pickVoice(input, opts); let script, aida = null, cta = CTA;
+  opts = opts || {}; const L = ["en", "es"].indexOf(String(opts.lang || "pt").toLowerCase().slice(0, 2)) >= 0 ? String(opts.lang).toLowerCase().slice(0, 2) : "pt";
+  if (L !== "pt") opts = Object.assign({}, opts, { lang: L, profile: "aida", engine: "" }); /* EN/ES: só o motor AIDA localizado (perfis legacy e p10 são PT-BR) */
+  const profile = opts.profile === "aida" ? "aida" : "legacy", voice = pickVoice(input, opts); let script, aida = null, cta = CTA;
   if (profile === "aida") { /* perfil AIDA (opt-in): roteiro de N01–N50/C01–C30 com evidências; os demais perfis seguem intactos */
     const A = (sec === 10 && opts.engine === "p10" && getP10()) || getAida(); if (!A) throw new Error("AIDA_ENGINE_UNAVAILABLE"); /* v11.0: engine "p10" = motor persuasivo independente de 10 s (mesmo contrato) */
     let r; try { r = (opts.rewrite && opts.measured) ? A.rewriteForTiming(input, sec, opts.rewrite, opts.measured, opts) : A.buildAidaScript(input, sec, opts); } catch (e) { r = { ok: false, status: "ENGINE_ERROR", reason: String(e && e.message || e) }; }
@@ -286,7 +291,7 @@ function planNarration(input, sec, opts) {
     if (sec === 10) voice.speed = AIDA_SPEED_10; /* 10 s é a janela mais apertada: usa o teto de velocidade do ElevenLabs (1,2); acima disso o servidor limita — a reescrita por medição cobre o resto */
   } else script = buildScript(input, sec, opts);
   const track = opts.catalog ? pickTrack(opts.catalog, script.group, opts.seed == null ? script.productName : opts.seed, sec) : null;
-  return { profile, cta, cutTimes: promptCutTimes(sec), track, script, voice, aida, ttsRequest: { action: "submit_tts", text: script.text, voiceId: voice.voiceId, gender: voice.gender, speed: voice.speed }, then: "POST /api/generate {action:'transcribe_words', audio_url} → finalizeNarration(words, sec" + (profile === "aida" ? ", {profile:'aida', cta})" : ")") };
+  return { profile, cta, cutTimes: promptCutTimes(sec), track, script, voice, aida, lang: L, ttsRequest: { action: "submit_tts", text: script.text, voiceId: voice.voiceId, gender: voice.gender, speed: voice.speed, lang: L }, then: "POST /api/generate {action:'transcribe_words', audio_url} → finalizeNarration(words, sec" + (profile === "aida" ? ", {profile:'aida', cta})" : ")") };
 }
 /* v10.3: a CTA tem de cair nos 2 s finais. Gancho continua imediato (lead de 0,04 s); se a fala terminar cedo, o respiro vai ANTES da CTA (gapBefore no segmento), nunca no começo. */
 function placeCtaAtEnd(t, sec, opts) {

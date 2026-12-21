@@ -8,6 +8,13 @@
 let LIB = null; try { LIB = require("./hidden-aida-library.js"); } catch (_) { LIB = (typeof self !== "undefined" && self.NX_AIDA_LIB) || null; }
 let D = null; try { D = require("./nexora-director.js"); } catch (_) { D = null; }
 let HP = null; try { HP = require("./hidden-prompt-engine.js"); } catch (_) { HP = null; }
+let I18N = null; try { I18N = require("./hidden-aida-i18n.js"); } catch (_) { I18N = (typeof self !== "undefined" && self.NX_AIDA_I18N) || null; }
+/* Idioma da produção: opts.lang ("pt" padrão = comportamento original, sem alteração). EN/ES usam o pacote hidden-aida-i18n.js. CUR = pacote ativo durante a chamada (síncrono). */
+let CUR = null;
+function packOf(opts) { const l = String((opts && opts.lang) || "pt").toLowerCase().slice(0, 2); if (l === "pt") return null; const p = I18N && I18N.get ? I18N.get(l) : null; if (!p) throw new Error("AIDA_LANG: idioma não suportado (" + l + "); use pt, en ou es"); return p; }
+function withPack(opts, fn) { const prev = CUR; CUR = packOf(opts); try { return fn(); } finally { CUR = prev; } }
+function patternsFor() { if (!CUR) return LIB.patterns; return LIB.patterns.map((p) => { const t = CUR.patterns.find((x) => x.id === p.id); return t ? Object.assign({}, p, { name: t.name, aida: Object.assign({}, p.aida, t.aida) }) : null; }).filter(Boolean); }
+function ctasFor() { if (!CUR) return LIB.ctas; return LIB.ctas.map((c) => (CUR.ctas[c.id] ? Object.assign({}, c, { text: CUR.ctas[c.id] }) : null)).filter(Boolean); }
 
 /* meta do teste (ordem do proprietário): escala 260 caracteres em 15 s → ~173 / 260 / ~347 / 520. É a meta de TEXTO; a verdade final é a medição real (TTS/ASR). */
 const TARGET_CHARS = { 10: 173, 15: 260, 20: 347, 30: 520 };
@@ -51,11 +58,11 @@ const POLICY_RX = /\b(arma de fogo|munição|cigarro|vape|narguil[eé]|bebida al
 function eligibility(input) {
   const t = norm(input && input.title); if (t.length < 3) return { ok: false, status: "MISSING_EVIDENCE", reason: "título do produto ausente" };
   if (input.skuMismatch === true) return { ok: false, status: "BLOCKED_POLICY", reason: "vínculo de SKU incorreto" };
-  if (input.policyBlocked === true || POLICY_RX.test(t + " " + norm(input.category))) return { ok: false, status: "BLOCKED_POLICY", reason: "produto/categoria não permitido na política do TikTok Shop BR (verificar política vigente)" };
+  if (input.policyBlocked === true || (CUR ? CUR.policyRx : POLICY_RX).test(t + " " + norm(input.category))) return { ok: false, status: "BLOCKED_POLICY", reason: CUR ? "product/category not allowed by TikTok Shop policy (check the current policy)" : "produto/categoria não permitido na política do TikTok Shop BR (verificar política vigente)" };
   return { ok: true };
 }
 const BAD_FACT_RX = /r\$|%|\b(\d+\s?(g|kg|mg|ml|l|cm|mm|w|v|mah)|frete|garantia|brinde|cupom|desconto|promo[cç][aã]o|original|oficial|melhor|n[ºo]\s?1|premiado|aprovado|cura|emagrec|garantid)\b/i;
-function cleanFact(x) { x = norm(x).replace(/[.!?;:]+$/, ""); return x.length >= 4 && x.length <= 60 && !BAD_FACT_RX.test(x) && !/\[|\]/.test(x) ? x : ""; }
+function cleanFact(x) { x = norm(x).replace(/[.!?;:]+$/, ""); return x.length >= 4 && x.length <= 60 && !(CUR ? CUR.badFactRx : BAD_FACT_RX).test(x) && !/\[|\]/.test(x) ? x : ""; }
 /* fatos VERIFICADOS vêm de input.facts (diferenciais[], beneficios[], atividade, problema, funcao, material, tipo, demonstracao, itens, instrucao). Sem isso, extrai (conservador) do TÍTULO/descrição do anúncio como "ficha do anúncio". */
 function collectFacts(input) {
   const f = Object.assign({}, input.facts || {}), out = { diferenciais: [], beneficios: [], source: "none" };
@@ -92,6 +99,7 @@ function isFem(name) {
   return /(ção|são|dade|tude|gem|ez)$/.test(w) || /a$/.test(w);
 }
 function genderTpl(tpl, V) {
+  if (CUR) return String(tpl); /* EN/ES: sem concordância de gênero PT (os pacotes são escritos sem determinantes de gênero) */
   const fp = isFem(V["PRODUTO"]), ft = isFem(V["TIPO DE PRODUTO"] || V["PRODUTO"]); let t = String(tpl);
   const dem = (fem) => (m, pre, d, rest) => { const o = fem ? (d.toLowerCase() === "esse" ? "essa" : "esta") : d.toLowerCase(); return pre + (d[0] === d[0].toUpperCase() ? o[0].toUpperCase() + o.slice(1) : o) + rest; };
   t = t.replace(/\b(d?n?)(esse|este)(\s+\[PRODUTO\])/gi, (m, pre, d, rest) => dem(fp)(m, pre, d, rest)).replace(/\b(d?n?)(esse|este)(\s+\[TIPO DE PRODUTO\])/gi, (m, pre, d, rest) => dem(ft)(m, pre, d, rest));
@@ -116,7 +124,7 @@ const FACT_EXT = [(x) => "Repare em " + x + ".", (x) => "Veja " + x + ".", (x) =
 
 /* ───────── CTA: 1 única, substitui a ação do modelo (nunca anexa) ───────── */
 function pickCtas(ev, seed, durSec) {
-  let list = LIB.ctas.filter((c) => c.required_evidence.every((r) => ev.has(r) || r === "product_anchor_verified")); /* âncora verificada é portão de PUBLICAÇÃO (publish.ready), não de geração */
+  let list = ctasFor().filter((c) => c.required_evidence.every((r) => ev.has(r) || r === "product_anchor_verified")); /* âncora verificada é portão de PUBLICAÇÃO (publish.ready), não de geração */
   /* v10.7 — CTA matadora: curta (≤ 36 car. em 10 s), no IMPERATIVO e com 1 única ação de compra ("Garanta o seu!", "Escolha o seu!", "Peça o seu agora…", "Quer o seu?"); as demais ficam como reserva */
   const STRONG = new Set(["C01", "C07", "C05", "C03", "C02"]);
   list = list.map((c) => ({ c, o: hash(seed + "|cta|" + c.id) + (durSec <= 10 && c.text.length > 36 ? 1e10 : 0) + (STRONG.has(c.id) || c.required_evidence.length > 1 ? 0 : 5e9) })).sort((a, b) => a.o - b.o).map((x) => x.c);
@@ -128,11 +136,13 @@ function textIssues(text, name, sec, cta, win) {
   const out = [], t = norm(text);
   if (PH_RX.test(t)) out.push("placeholder não resolvido");
   if (t.length < win[0] || t.length > win[1]) out.push("tamanho " + t.length + " fora de " + win[0] + "–" + win[1]);
-  if (!t.endsWith(cta)) out.push("CTA não é a última frase"); if ((t.match(/sacolinha/gi) || []).length !== 1) out.push("'sacolinha' deve aparecer 1×"); if (t.split(cta).length !== 2) out.push("CTA duplicada");
-  if (/^\s*(oi|olá|ola|e aí|e ai|bom dia|boa tarde|boa noite|hoje eu vou|vou te mostrar)\b/i.test(t)) out.push("abertura com 'oi'/apresentação");
-  if (/\b(garantid[oa]|100%|resultado garantido|vendas? garantid|mais vendido|menor pre[cç]o|exclusiv[oa]s?|viral)\b/i.test(t.replace(cta, ""))) out.push("alegação sem comprovação (menor preço/garantido/exclusivo/viral/mais vendido)");
-  const tc = t.replace(/(^|[^a-zà-ú])procur(a|am|ar|ando|ou|o)(?![a-zà-ú])/gi, "$1busc$2"); /* CLAIM_RX do diretor casa "cura" dentro de "procura" (falso positivo; N29 da biblioteca usa "procura"): neutralizado só aqui, sem alterar o diretor do app */
-  if (D) { const lh = D.labelHits ? D.labelHits(t, name) : [], ch = D.clicheHits ? D.clicheHits(t, name) : [], ci = D.cartIssue ? D.cartIssue(t, name) : "", cl = D.claimIssues ? D.claimIssues(tc) : []; if (lh.length) out.push("descreve rótulo/ficha: " + lh.join(", ")); if (ch.length) out.push("clichê/locutor: " + ch.join(", ")); if (ci) out.push("referência proibida: " + ci); if (cl.length) out.push("alegação: " + cl.join(", ")); }
+  const wordRx = new RegExp(CUR ? CUR.ctaWordRx : "sacolinha", "gi");
+  if (!t.endsWith(cta)) out.push("CTA não é a última frase"); if ((t.match(wordRx) || []).length !== 1) out.push("'" + (CUR ? CUR.ctaWord : "sacolinha") + "' deve aparecer 1×"); if (t.split(cta).length !== 2) out.push("CTA duplicada");
+  if ((CUR ? CUR.openingRx : /^\s*(oi|olá|ola|e aí|e ai|bom dia|boa tarde|boa noite|hoje eu vou|vou te mostrar)\b/i).test(t)) out.push("abertura com 'oi'/apresentação");
+  if ((CUR ? CUR.claimRx : /\b(garantid[oa]|100%|resultado garantido|vendas? garantid|mais vendido|menor pre[cç]o|exclusiv[oa]s?|viral)\b/i).test(t.replace(cta, ""))) out.push("alegação sem comprovação (menor preço/garantido/exclusivo/viral/mais vendido)");
+  const tc = CUR ? t : t.replace(/(^|[^a-zà-ú])procur(a|am|ar|ando|ou|o)(?![a-zà-ú])/gi, "$1busc$2"); /* CLAIM_RX do diretor casa "cura" dentro de "procura" (falso positivo; N29 da biblioteca usa "procura"): neutralizado só aqui, sem alterar o diretor do app */
+  if (CUR) { if (CUR.forbiddenRefRx.test(t)) out.push("referência proibida (cart/link)"); }
+  else if (D) { const lh = D.labelHits ? D.labelHits(t, name) : [], ch = D.clicheHits ? D.clicheHits(t, name) : [], ci = D.cartIssue ? D.cartIssue(t, name) : "", cl = D.claimIssues ? D.claimIssues(tc) : []; if (lh.length) out.push("descreve rótulo/ficha: " + lh.join(", ")); if (ch.length) out.push("clichê/locutor: " + ch.join(", ")); if (ci) out.push("referência proibida: " + ci); if (cl.length) out.push("alegação: " + cl.join(", ")); }
   else if (/\b(carrinho|link (abaixo|na bio))\b/i.test(t)) out.push("referência proibida (carrinho/link)");
   const sents = t.split(/(?<=[.!?])\s+/).map((x) => x.toLowerCase()); if (new Set(sents).size !== sents.length) out.push("frase repetida");
   return out;
@@ -142,13 +152,14 @@ function textIssues(text, name, sec, cta, win) {
 const AIM_FRAC = 0.21, aimSec = (prof) => prof.voice_target_s[0] + AIM_FRAC * (prof.voice_target_s[1] - prof.voice_target_s[0]);
 
 /* ───────── roteirização AIDA ───────── */
-function buildAidaScript(input, sec, opts) {
+function buildAidaScript(input, sec, opts) { return withPack(opts, () => buildAidaScriptCore(input, sec, opts)); }
+function buildAidaScriptCore(input, sec, opts) {
   opts = opts || {}; sec = Number(sec);
   const prof = LIB && LIB.durations[sec]; if (!prof) throw new Error("AIDA_DURATION: use 10, 15, 20 ou 30");
   const el = eligibility(input || {}); if (!el.ok) return { ok: false, status: el.status, reason: el.reason, sec };
   const name = shortName(input), seed = String(opts.seed == null ? name : opts.seed), niche = nicheOf(input), nm = NICHE_MAP[niche];
   const facts = collectFacts(input), ev = evidenceSet(input, facts), V = varMap(input, facts);
-  let target = Math.round(opts.targetChars || TARGET_CHARS[sec]), narrow = opts.narrow === true; const calib = Number(opts.calibCps); /* calibração: caracteres/s REAIS medidos antes (inclui pausas); nunca passa da meta pedida */
+  let target = Math.round(opts.targetChars || TARGET_CHARS[sec] * (CUR ? CUR.charScale : 1)), narrow = opts.narrow === true; const calib = Number(opts.calibCps); /* calibração: caracteres/s REAIS medidos antes (inclui pausas); nunca passa da meta pedida */
   if (!opts.targetChars && calib >= 8 && calib <= 30) { const mid0 = aimSec(prof); target = Math.min(target, Math.round(mid0 * calib * 0.99)); narrow = true; }
   const model = opts.model && Number(opts.model.cpsSpeech) > 0 ? opts.model : null, midS = aimSec(prof); if (model) narrow = false; /* com modelo medido a janela de caracteres é larga e o ranking é pela duração PREVISTA */
   const predict = (t) => t.length / model.cpsSpeech + Math.max(0, (t.match(/[.!?]/g) || []).length - 1) * (Number(model.pause) || 0.25);
@@ -156,21 +167,21 @@ function buildAidaScript(input, sec, opts) {
   if (neutral && input.requireEvidence === true) return { ok: false, status: "MISSING_EVIDENCE", reason: "sem diferencial/benefício verificado (requireEvidence)", sec };
   /* candidatos: padrões elegíveis (evidência + variáveis resolvidas) ranqueados por nicho + diversidade; neutro = N29/N15 próprios */
   let cands = [];
-  if (neutral) cands = NEUTRAL.map((p, i) => ({ id: p.id, name: p.name, aida: p.aida, o: hash(seed + "|n|" + i), neutral: true }));
-  else LIB.patterns.forEach((p) => { if (!p.required_evidence.every((r) => ev.has(r))) return; const ph = {}; let ok = true; ["attention", "interest", "desire"].forEach((k) => { const x = expand(p.aida[k], V); if (!x.ok) ok = false; ph[k] = x.text; }); if (!ok) return; cands.push({ id: p.id, name: p.name, aida: ph, o: hash(seed + "|p|" + p.id) - (nm.pri.indexOf(p.id) >= 0 ? 4e9 : 0), neutral: false, category: p.category }); });
+  if (neutral) cands = (CUR ? CUR.neutral : NEUTRAL).map((p, i) => ({ id: p.id, name: p.name, aida: p.aida, o: hash(seed + "|n|" + i), neutral: true }));
+  else patternsFor().forEach((p) => { if (!p.required_evidence.every((r) => ev.has(r))) return; const ph = {}; let ok = true; ["attention", "interest", "desire"].forEach((k) => { const x = expand(p.aida[k], V); if (!x.ok) ok = false; ph[k] = x.text; }); if (!ok) return; cands.push({ id: p.id, name: p.name, aida: ph, o: hash(seed + "|p|" + p.id) - (nm.pri.indexOf(p.id) >= 0 ? 4e9 : 0), neutral: false, category: p.category }); });
   if (opts.patternId) cands = cands.filter((c) => c.id === opts.patternId);
   if (opts.avoidPatterns && opts.avoidPatterns.length) { const f = cands.filter((c) => opts.avoidPatterns.indexOf(c.id) < 0); if (f.length) cands = f; }
   cands.sort((a, b) => a.o - b.o);
   if (!cands.length) return { ok: false, status: "MISSING_EVIDENCE", reason: "nenhum padrão elegível para as evidências informadas", sec };
-  const ctas = pickCtas(ev, seed, sec), attempts = [], shortCtas = [], ctaPool = sec <= 10 ? [CTA_10] : ctas.slice(0, 8); /* v10.8: em 10 s a CTA é FIXA e obrigatória: "Clica na sacolinha!" */
+  const ctas = pickCtas(ev, seed, sec), attempts = [], shortCtas = [], CTA10 = CUR ? { id: "C00", text: CUR.cta10, required_evidence: ["product_anchor_verified"] } : CTA_10, HK10 = CUR ? CUR.hooks10 : HOOKS_10, ID10 = CUR ? CUR.ident10 : IDENT_10, ctaPool = sec <= 10 ? [CTA10] : ctas.slice(0, 8); /* v10.8: em 10 s a CTA é FIXA e obrigatória: "Clica na sacolinha!" */
   const ext = []; /* frases de extensão: fatos verificados primeiro; depois bancos neutros */
-  facts.diferenciais.slice(1).forEach((x, i) => ext.push(FACT_EXT[i % FACT_EXT.length](x))); facts.beneficios.slice(1).forEach((x, i) => ext.push(BEN_EXT[i % BEN_EXT.length](x)));
-  NEUTRAL_EXT.map((l, i) => ({ l: genderTpl(l, V), o: hash(seed + "|e|" + i) })).sort((a, b) => a.o - b.o).forEach((x) => ext.push(x.l));
+  const FX = CUR ? CUR.factExt : FACT_EXT, BX = CUR ? CUR.benExt : BEN_EXT; facts.diferenciais.slice(1).forEach((x, i) => ext.push(FX[i % FX.length](x))); facts.beneficios.slice(1).forEach((x, i) => ext.push(BX[i % BX.length](x)));
+  (CUR ? CUR.neutralExt : NEUTRAL_EXT).map((l, i) => ({ l: genderTpl(l, V), o: hash(seed + "|e|" + i) })).sort((a, b) => a.o - b.o).forEach((x) => ext.push(x.l));
   const E = ext.slice(0, 20); let steps = 0, gsteps = 0, best = null; const tol = model ? 12 : Math.max(3, Math.round(target * 0.02));
   outer: for (const p of cands.slice(0, 14)) {
     let A = expand(p.aida.attention, V).text; const I = expand(p.aida.interest, V).text, De = expand(p.aida.desire, V).text;
-    if (sec <= 10) { const hk = HOOKS_10[hash(seed + "|hook|" + p.id) % HOOKS_10.length], idn = expand(IDENT_10[hash(seed + "|id|" + p.id) % IDENT_10.length], V), nm1 = String(V["PRODUTO"] || "").toLowerCase(), hasName = nm1 && (I + " " + De).toLowerCase().includes(nm1); /* só identifica o produto se o padrão ainda não o menciona (nome de 2+ palavras: 1 menção) */
-      A = idn.ok && !hasName ? hk + " " + idn.text : hk; if (idn.ok && !hasName && textIssues(norm([A, I, De, CTA_10.text].join(" ")), name, sec, CTA_10.text, [0, 1e9]).length) A = hk; } /* gancho agressivo nos 2 primeiros segundos substitui a abertura do padrão ("Se você procura…") */
+    if (sec <= 10) { const hk = HK10[hash(seed + "|hook|" + p.id) % HK10.length], idn = expand(ID10[hash(seed + "|id|" + p.id) % ID10.length], V), nm1 = String(V["PRODUTO"] || "").toLowerCase(), hasName = nm1 && (I + " " + De).toLowerCase().includes(nm1); /* só identifica o produto se o padrão ainda não o menciona (nome de 2+ palavras: 1 menção) */
+      A = idn.ok && !hasName ? hk + " " + idn.text : hk; if (idn.ok && !hasName && textIssues(norm([A, I, De, CTA10.text].join(" ")), name, sec, CTA10.text, [0, 1e9]).length) A = hk; } /* gancho agressivo nos 2 primeiros segundos substitui a abertura do padrão ("Se você procura…") */
     for (const cta of ctaPool) {
       if (textIssues(norm([A, I, De, cta.text].join(" ")), name, sec, cta.text, [0, 1e9]).length) continue; /* base já reprovada (ex.: 'Conheça…' da regra v9.3): não gasta busca */
       for (const dropDesire of [false, true]) {
@@ -202,7 +213,7 @@ function finish(hit, input, sec, prof, niche, nm, facts, ev, neutral, target, wi
   const b = prof.phase_boundaries_s, idx = { attention: 0, interest: 1, desire: 2, action: 3 }, total = text.length; let acc = 0;
   const phases = ph.map((x) => { const s = acc / total * sec; acc += x.text.length + 1; return { phase: x.phase, text: x.text, window_s: [b[idx[x.phase]], b[idx[x.phase] + 1]], est_start_s: Number(s.toFixed(2)), est_end_s: Number(Math.min(sec, acc / total * sec).toFixed(2)), claim_ids: neutral ? [] : ["claim:" + (facts.source)], scene_ids: [] }; });
   const words = text.split(" ").length, est = Number((text.length / CPS).toFixed(2));
-  const res = { ok: true, status: "SCRIPT_READY", schema_version: LIB.schema_version, profile: "aida", sec, text, chars: text.length, words, targetChars: target, charWindow: win, estSeconds: est, wordTarget: prof.word_target, wordsInTarget: words >= prof.word_target[0] && words <= prof.word_target[1],
+  const res = { ok: true, status: "SCRIPT_READY", lang: CUR ? CUR.code : "pt", schema_version: LIB.schema_version, profile: "aida", sec, text, chars: text.length, words, targetChars: target, charWindow: win, estSeconds: est, wordTarget: prof.word_target, wordsInTarget: words >= prof.word_target[0] && words <= prof.word_target[1],
     templateId: hit.p.id, templateName: hit.p.name, ctaId: hit.cta.id, ctaText: hit.cta.text, voiceProfile: { id: "V" + String(nm.voice + 1).padStart(2, "0"), direction: LIB.voice_profiles[nm.voice] }, formats: nm.formats.map((i) => ({ id: "F" + String(i + 1).padStart(2, "0"), name: LIB.visual_formats[i] })),
     niche, nicheLabel: nm.label, neutral, evidence: { level: neutral ? "neutral" : facts.source, flags: Array.from(ev).sort() }, phases, timing: { voiceTarget_s: prof.voice_target_s, startMax_s: prof.voice_start_max_s, tailMin_s: prof.tail_min_s, frames: prof.frames, fps: prof.fps }, productName: name, attempts: attempts.length, seed,
     publish: ev.has("product_anchor_verified") ? { ready: true } : { ready: false, reason: "âncora do SKU não verificada — não publicar como TikTok Shop até validar (Manual §05)" } };
@@ -226,7 +237,8 @@ function measureTiming(rawWords, sec, opts) {
   return { ok: fails.length === 0, fails, startSec: Number(start.toFixed(3)), endSec: Number(end.toFixed(3)), voiceSec: Number(dur.toFixed(3)), trimLeadSec: Number((start - startAfterTrim).toFixed(3)), tailSec: Number((sec - endAfterTrim).toFixed(3)), wpm, wpmInReference: wpm >= LIB.audio.wpm_starting_range[0] && wpm <= LIB.audio.wpm_starting_range[1], action: fails.length ? (dur > prof.voice_target_s[1] || endAfterTrim > sec - prof.tail_min_s ? "rewrite_shorter" : "rewrite_longer") : "ok", factor: Number((mid / dur).toFixed(3)), audioCut: false, pauseSec: Number(pauseSec.toFixed(3)), pauseCount };
 }
 /* reescrita por duração real: nova meta de caracteres = anterior × (meio da janela ÷ duração medida); máx. 3 tentativas por configuração, depois FAILED_TIMING */
-function rewriteForTiming(input, sec, prev, measured, opts) {
+function rewriteForTiming(input, sec, prev, measured, opts) { return withPack(opts, () => rewriteCore(input, sec, prev, measured, opts)); }
+function rewriteCore(input, sec, prev, measured, opts) {
   opts = opts || {}; const attempt = (Number(prev && prev.attempt) || 1) + 1; if (attempt > MAX_ATTEMPTS) return { ok: false, status: "FAILED_TIMING", reason: "3 tentativas esgotadas — revisão humana", attempt: attempt - 1, sec };
   const m = measured && measured.voiceSec ? measured : null; if (!m) return { ok: false, status: "FAILED_TIMING", reason: "sem medição real do TTS", attempt: attempt - 1, sec };
   const prof = LIB.durations[sec], mid = aimSec(prof), prevChars = prev.chars || TARGET_CHARS[sec];
@@ -241,10 +253,11 @@ function rewriteForTiming(input, sec, prev, measured, opts) {
 }
 
 /* ───────── QA: portões duros (não compensáveis) + nota HEURÍSTICA (nunca prova de vendas) ───────── */
-function qaScore(r, opts) {
+function qaScore(r, opts) { return withPack({ lang: (r && r.lang) || (opts && opts.lang) }, () => qaCore(r, opts)); }
+function qaCore(r, opts) {
   const W = LIB.quality_weights, gates = [], gate = (n, ok, d) => gates.push({ gate: n, ok: Boolean(ok), detail: d || "" });
   gate("sem_placeholders", !PH_RX.test(r.text)); gate("quatro_fases_aida", r.phases.length >= 4 || (r.phases.length === 3 && r.phases[2].phase === "action"), r.phases.map((p) => p.phase).join(">"));
-  gate("cta_unica_final_audivel", r.text.endsWith(r.ctaText) && r.text.split(r.ctaText).length === 2 && (r.text.match(/sacolinha/gi) || []).length === 1); gate("duracao_e_frames", LIB.durations[r.sec].frames === r.sec * 30);
+  gate("cta_unica_final_audivel", r.text.endsWith(r.ctaText) && r.text.split(r.ctaText).length === 2 && (r.text.match(new RegExp(CUR ? CUR.ctaWordRx : "sacolinha", "gi")) || []).length === 1); gate("duracao_e_frames", LIB.durations[r.sec].frames === r.sec * 30);
   gate("alegacoes_rastreaveis", r.neutral || r.evidence.level === "verified_facts" || r.evidence.level === "listing"); gate("ancora_sku", r.publish.ready, r.publish.ready ? "" : r.publish.reason);
   const attN = r.phases[0].text.split(" ").length, sc = {
     gancho: /[!?]$/.test(r.phases[0].text) && attN <= 12 ? 1 : 0.6, desejo: r.phases.some((p) => p.phase === "desire") ? 1 : 0.7, beneficios: r.neutral ? 0.8 : 1, cta: 1, interpretacao: r.voiceProfile ? 1 : 0.5,

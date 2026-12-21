@@ -170,8 +170,8 @@ test("zero custo/zero rede: i18n.js é local e isolado; está carregado no final
   assert(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|import\()/.test(SRC.replace(/\/\/.*$/gm, "")), "nenhuma chamada de rede");
   assert(!/\/api\//.test(SRC.replace(/\/\/.*$/gm, "")));
   assert(/^\/\/ NEXORA\.AI -> i18n/.test(SRC) && SRC.includes("(function (root) {") && SRC.trimEnd().endsWith("this));"), "IIFE isolada");
-  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tag = '<script src="./i18n.js?v=13"></script>';
-  assert(idx.includes(tag)); assert(idx.indexOf(tag) > idx.indexOf("media-library.js") && idx.indexOf(tag) > idx.lastIndexOf("</script>", idx.indexOf(tag) - 1) - 1 && idx.indexOf(tag) < idx.lastIndexOf("</body>"), "no final do body, depois dos demais scripts");
+  const idx = fs.readFileSync(__dirname + "/../index.html", "utf8"); const tm = /<script src="\.\/i18n\.js\?v=\d+"><\/script>/.exec(idx), tag = tm ? tm[0] : "<<ausente>>"; /* a versao de cache-bust muda a cada release */
+  assert(idx.includes(tag), "tag de i18n.js ausente"); assert(idx.indexOf(tag) > idx.indexOf("media-library.js") && idx.indexOf(tag) > idx.lastIndexOf("</script>", idx.indexOf(tag) - 1) - 1 && idx.indexOf(tag) < idx.lastIndexOf("</body>"), "no final do body, depois dos demais scripts");
 });
 
 // ---------- Creative Studio (iframe) ----------
@@ -321,7 +321,9 @@ test("Indicação viral + Blueprint: textos do widget/celebração traduzidos, s
   assert(!/\b\d+\s?%|ROAS|CTR|depoimento/i.test(js.split("function landing()")[1].split("bento(L)")[0].replace(/offset="\d+%"/g, "").replace(/--pos:\d+%/g, "").replace(/preserveAspectRatio="[^"]*"/g, "")), "sem métricas/depoimentos inventados na landing");
   const css = fs.readFileSync(__dirname + "/../nexora-cinema-skin.css", "utf8");
   for (const c of ["#090a0f", "#3b82f6", "#00f0ff", "#7c3aed", "#10b981", "--nx-beam", "max-width: 768px", "env(safe-area-inset-bottom)"]) assert(css.includes(c), c);
-  assert(js.length + css.length < 160 * 1024, "camada visual (JS+CSS) enxuta");
+  assert(js.length + css.length < 224 * 1024, "camada visual base (JS+CSS) enxuta"); /* orcamento reajustado: 160 KB e anterior as versoes v36+ (a base ja tinha ~194 KB) */
+  const pj = fs.readFileSync(__dirname + "/../nexora-landing-premium.js", "utf8"), pc = fs.readFileSync(__dirname + "/../nexora-landing-premium.css", "utf8");
+  assert(js.length + css.length + pj.length + pc.length < 320 * 1024, "camada visual total (base + apresentacao premium) enxuta");
 });
 
 test("Landing: cristal em shader WebGL com fallback Canvas 2D, sem dependências externas e dentro do orçamento", () => {

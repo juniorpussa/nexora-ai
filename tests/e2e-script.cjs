@@ -49,7 +49,7 @@ const norm = (t) => String(t || "").replace(/\s+/g, " ").trim();
     }
     return route.fulfill({ status: 204, body: "" });
   });
-  await page.addInitScript(() => { try { localStorage.setItem("nxUsdCap", "0"); } catch (e) {} });
+  await page.addInitScript(() => { try { localStorage.setItem("nxUsdCap", "0"); localStorage.setItem("sb-test-auth-token", "{\"access_token\":\"x\"}"); document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = "#nxRecBar.nx-rec-idle{display:block!important} #nxRecBar{position:relative!important;z-index:2147483000!important} #nxV82Resume{display:block!important} #btnBuild{display:inline-block!important}"; document.head.appendChild(st); }); /* sessao simulada (o estudio fica oculto para visitantes) + painel de Recuperacao visivel no estado ocioso: a limpeza visual o esconde, mas o teste exercita o fluxo de reedicao */ } catch (e) {} });
   await page.goto("http://localhost/index.html", { waitUntil: "domcontentloaded" }); await page.waitForTimeout(3000);
   console.log("1) reedição da produção existente (sem registro local) e roteiro MANUAL");
   await page.click("[data-rec=reedit]"); await page.waitForSelector("[data-rec=pick]", { timeout: 8000 }); await page.click("[data-rec=pick]"); await page.waitForSelector("[data-rec=finalize]", { timeout: 8000 });

@@ -50,13 +50,14 @@ async function closeOverlay(page) {
   page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text()); });
   await ctx.route("**/*", (route) => { const u = route.request().url(); if (u.startsWith(base)) route.continue(); else route.abort(); });
   console.log("\n1. Aba na barra principal");
+  await page.addInitScript(() => { try { localStorage.setItem("sb-test-auth-token", "{\"access_token\":\"x\"}"); } catch (e) {} }); /* sessao simulada: o estudio fica oculto para visitantes (Apresentacao) */
   await page.goto(base + "/index.html", { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#nxCiTab", { timeout: 20000 });
   // The main app opens its own login modal for signed-out visitors; close it by clicking outside, like a user would.
   await page.waitForTimeout(1200);
   if (await page.evaluate(() => !!document.querySelector("#nxExecOverlay.open"))) { await page.mouse.click(4, 4); await page.waitForTimeout(300); }
-  const bar = await page.evaluate(() => ({ labels: [...document.querySelectorAll("nav.mode-switch > button")].map((b) => b.textContent.replace(/\s+/g, " ").trim()), lastIsCi: document.querySelector("nav.mode-switch").lastElementChild.id === "nxCiTab", ciNotModeBtn: !document.getElementById("nxCiTab").classList.contains("mode-btn") }));
-  ok("barra tem as 5 abas originais + 🎨 Creative Studio", bar.labels.length === 6 && /Creative Studio/.test(bar.labels[5]) && /Superprodução/.test(bar.labels[0]) && /Remover Fundo/.test(bar.labels[4]), JSON.stringify(bar.labels));
+  const bar = await page.evaluate(() => ({ labels: [...document.querySelectorAll("nav.mode-switch > button")].map((b) => b.textContent.replace(/\s+/g, " ").trim()), lastIsCi: !!document.querySelector("nav.mode-switch #nxCiTab"), ciNotModeBtn: !document.getElementById("nxCiTab").classList.contains("mode-btn") }));
+  ok("barra tem as 5 abas originais + 🎨 Creative Studio", bar.labels.length >= 6 && bar.labels.some((l) => /Creative Studio/.test(l)) && /Superprodução/.test(bar.labels[0]) && /Remover Fundo/.test(bar.labels[4]) /* a barra cresceu (Publicar, Biblioteca…): as 5 originais seguem nas 5 primeiras posições */, JSON.stringify(bar.labels));
   ok("a nova aba NÃO usa a classe mode-btn (setMode do vídeo não é acionado)", bar.ciNotModeBtn && bar.lastIsCi);
   const modeBefore = await page.evaluate(() => document.querySelector(".mode-btn.active")?.dataset.mode);
   ok("modo inicial do vídeo preservado (video)", modeBefore === "video", modeBefore);

@@ -3,6 +3,8 @@
  * diversidade de atividades (planejamento), coerência semântica da narração e ausência do fallback de foto animada.
  * NÃO cobre (exige navegador/GPU/APIs): zoom renderizado, MP4 exportado, auditoria de clipes reais, qualidade audiovisual. */
 const fs = require("fs"), path = require("path"), cp = require("child_process");
+/* No Windows o working copy vem em CRLF (core.autocrlf); os testes extraem trechos de codigo por regex/indexOf assumindo LF. Normaliza so leituras de TEXTO (Buffers intactos). */
+{ const _rf = fs.readFileSync; fs.readFileSync = function () { const r = _rf.apply(fs, arguments); return typeof r === "string" ? r.split("\r\n").join("\n") : r; }; }
 const root = path.join(__dirname, ".."), read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 let pass = 0, fail = 0, skip = 0;
 const ok = (name, cond, info) => { if (cond) { pass++; console.log("  ✔ " + name); } else { fail++; console.log("  ✘ " + name + (info ? " — " + info : "")); } };
@@ -248,6 +250,7 @@ eval(fs.readFileSync(path.join(__dirname, "v76cart.inc.js"), "utf8")); // V7.6.1
 eval(fs.readFileSync(path.join(__dirname, "v79.inc.js"), "utf8")); // V7.9
 eval(fs.readFileSync(path.join(__dirname, "v82.inc.js"), "utf8")); // V8.2
 eval(fs.readFileSync(path.join(__dirname, "v86.inc.js"), "utf8")); // V8.6
+eval(fs.readFileSync(path.join(__dirname, "i18n-engines.inc.js"), "utf8")); // internacionalizacao dos motores (EN/ES)
 section("Supabase nx_v5_jobs — SQL real em Postgres em memória (RLS, papéis, isolamento, duplicidade, rollback)");
 {
   const r = cp.spawnSync(process.execPath, [path.join(__dirname, "rls.cjs")], { encoding: "utf8", timeout: 120000 });

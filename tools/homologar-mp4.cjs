@@ -21,7 +21,7 @@ const appRow = (rx) => REL && REL.auditoriaApp && REL.auditoriaApp.linhas.find((
 // 2) produto reconhecível nos primeiros 1,2 s: histograma de cor do recorte vs. quadros 0,3/0,7/1,1 s (mesma função pura usada no app)
 function fidelidadeInicial() {
   if (!refPath || !fs.existsSync(refPath)) return null;
-  const v5 = fs.readFileSync(path.join(root, "nexora-v5-commercial.js"), "utf8"), a = v5.indexOf("  function colorHist("), lf = v5.indexOf("  function labelFidelity("), b = v5.indexOf("\n  }\n", lf) + 5;
+  const v5 = fs.readFileSync(path.join(root, "nexora-v5-commercial.js"), "utf8").split("\r\n").join("\n"), a = v5.indexOf("  function colorHist("), lf = v5.indexOf("  function labelFidelity("), b = v5.indexOf("\n  }\n", lf) + 5;
   const fn = new Function(v5.slice(a, b) + "; return labelFidelity;")();
   const W = 96, H = 170, raw = (args) => cp.spawnSync("ffmpeg", ["-v", "error", ...args, "-vf", `scale=${W}:${H}`, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"], { maxBuffer: 1 << 26 }).stdout;
   const ref = raw(["-i", refPath]); if (!ref || ref.length < W * H * 4) return null;

@@ -306,7 +306,7 @@ $("aiCopy").onclick=async event=>{
   if(!confirm("Gerar textos com IA? "+(isClient()?"Incluído, sem cobrança de créditos.":"Custo estimado: "+usd(COPY_ESTIMATE_USD)+".")+" Você pode editar tudo depois, sem custo."))return;
   lock(true);msg("Gerando textos em português…");
   try{
-    const res=await request({action:"creative-copy",runId:copyRun,copyKey:copyRun+"_copy_"+(++copyCount),product:p},true);
+    const res=await request({action:"creative-copy",runId:copyRun,copyKey:copyRun+"_copy_"+(++copyCount),product:p,lang:(()=>{try{const l=localStorage.getItem("nx_lang");return l==="en"||l==="es"?l:"pt"}catch(_){return"pt"}})()},true);
     setTexts(res.copy);copyTouched=true;showPoster();takeCredits(res.credits);msg("Textos sugeridos ("+(res.credits?"incluído no seu plano":"estimativa "+usd(res.charged))+"). Edite livremente.","ok");
   }catch(e){msg((e.message==="COPY_INVALIDA"?"A IA devolveu um texto fora das regras (preço, link ou contato). ":"")+(codeMessages[e.message]||e.message)+(e.estimate&&!isClient()?" · cobrança estimada pendente: "+usd(e.estimate):""),"error");}
   finally{lock(false);}

@@ -62,7 +62,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     }
     return route.fulfill({ status: 204, body: "" });
   });
-  await page.addInitScript(() => { try { localStorage.setItem("nxUsdCap", "0"); } catch (e) {} });
+  await page.addInitScript(() => { try { localStorage.setItem("nxUsdCap", "0"); localStorage.setItem("sb-test-auth-token", "{\"access_token\":\"x\"}"); document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = "#nxRecBar.nx-rec-idle{display:block!important} #nxRecBar{position:relative!important;z-index:2147483000!important} #nxV82Resume{display:block!important} #btnBuild{display:inline-block!important}"; document.head.appendChild(st); }); /* sessao simulada (o estudio fica oculto para visitantes) + painel de Recuperacao visivel no estado ocioso: a limpeza visual o esconde, mas o teste exercita o fluxo de reedicao */ } catch (e) {} });
   await page.goto("http://localhost/index.html", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2500);
   ok("página carregou sem ReferenceError/SyntaxError", !errs.some((e) => /ReferenceError|SyntaxError/.test(e)), errs.slice(0, 3));

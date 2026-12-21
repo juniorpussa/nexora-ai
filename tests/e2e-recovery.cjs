@@ -56,7 +56,7 @@ const PAIDSET = new Set(["v5_step", "submit_scene", "generate_angle", "submit_cl
     }
     return route.fulfill({ status: 204, body: "" });
   });
-  await page.addInitScript(() => { try { localStorage.setItem("nxUsdCap", "0"); } catch (e) {} });
+  await page.addInitScript(() => { try { localStorage.setItem("nxUsdCap", "0"); localStorage.setItem("sb-test-auth-token", "{\"access_token\":\"x\"}"); document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = "#nxRecBar.nx-rec-idle{display:block!important} #nxRecBar{position:relative!important;z-index:2147483000!important} #nxV82Resume{display:block!important} #btnBuild{display:inline-block!important}"; document.head.appendChild(st); }); /* sessao simulada (o estudio fica oculto para visitantes) + painel de Recuperacao visivel no estado ocioso: a limpeza visual o esconde, mas o teste exercita o fluxo de reedicao */ } catch (e) {} });
   const load = async (ms) => { await page.goto("http://localhost/index.html", { waitUntil: "domcontentloaded" }); await page.waitForTimeout(ms || 3000); };
   const bar = () => page.evaluate(() => (document.getElementById("nxRecBar") || {}).innerText || "");
   const stage = () => page.evaluate(() => (document.getElementById("stage") || {}).innerText || "");
@@ -80,7 +80,7 @@ const PAIDSET = new Set(["v5_step", "submit_scene", "generate_angle", "submit_cl
   const p0 = paidReq.length; MODE = "402";
   await page.click("[data-rec=resume]"); await page.waitForTimeout(9000);
   const pr1 = paidReq.slice(p0);
-  ok("a confirmação mostrou custo adicional (US$ e créditos) ANTES de qualquer chamada paga", dialogs.some((d) => /^Retomar SOMENTE/.test(d) && /US\$ \d+\.\d\d \+ \d+ créditos/.test(d)), dialogs);
+  ok("a confirmação mostrou o consumo adicional em CRÉDITOS (a interface não exibe mais US$) ANTES de qualquer chamada paga", dialogs.some((d) => /^Retomar SOMENTE/.test(d) && /Consumo adicional previsto: \d+ créditos/.test(d) && !/US\$/.test(d)), dialogs);
   ok("somente o clipe faltante foi solicitado (nenhum concluído)", pr1.length > 0 && pr1.every((p) => p.task === "v5_step" && p.step === MISSING), pr1);
   ok("toda chamada paga saiu com autorização explícita (x-nx-intent)", pr1.every((p) => p.intent === "user"), pr1);
   ok("após o 402 a retomada permanece armada e persistida (8/9, 15 s)", await page.evaluate(() => { const r = window.__nxV5ResumeRun; return !!r && r.count === 8 && r.sec === 15 && !!localStorage.getItem("nxV5ResumePersist"); }));

@@ -110,7 +110,10 @@
 (function () {
   "use strict";
   function lang() { var l = (window.nxI18n && window.nxI18n.lang) || "pt"; return /^(pt|en|es)$/.test(l) ? l : "pt"; }
-  window.NX_LANG = { get: lang, engines: { script: ["pt"], tts: ["pt"], captions: ["pt"], stills: ["pt"] }, supports: function (engine) { return (this.engines[engine] || []).indexOf(lang()) >= 0; } };
+  /* Prontidão por idioma. `implemented` = código pronto e testado SEM custo (roteiro, catálogo de vozes, TTS/ASR por idioma no servidor).
+     `homologated` = validado com saída REAL paga (narração + legenda + MP4). Enquanto homologated[l] for false, a geração é bloqueada com aviso (sem cobrança).
+     Para liberar um idioma, o proprietário autoriza os testes pagos e muda homologated.en / homologated.es para true. */
+  window.NX_LANG = { get: lang, implemented: { pt: true, en: true, es: true }, homologated: { pt: true, en: false, es: false }, engines: { script: ["pt", "en", "es"], tts: ["pt", "en", "es"], captions: ["pt", "en", "es"], stills: ["pt"] }, supports: function (engine) { return (this.engines[engine] || []).indexOf(lang()) >= 0; } };
   var of = window.fetch;
   window.fetch = function (input, init) {
     try {
@@ -120,16 +123,46 @@
     return of.call(window, input, init);
   };
   var MSG = {
-    en: "Language notice: scripts, hooks, narration (voice), captions and texts inside creatives are currently produced only in Brazilian Portuguese. Nothing has been generated or charged.\n\nSwitch to Portuguese (PT-BR) and generate now?\n(Cancel keeps your language and does not start any production.)",
-    es: "Aviso de idioma: los guiones, ganchos, la narración (voz), los subtítulos y los textos de los creativos se producen actualmente solo en portugués de Brasil. No se ha generado ni cobrado nada.\n\n¿Cambiar a Portugués (PT-BR) y generar ahora?\n(Cancelar mantiene tu idioma y no inicia ninguna producción.)"
+    en: "Language notice: EN-US production (scripts, narration, captions) is built but not yet validated with real paid output, so full production is only enabled in Brazilian Portuguese for now. Nothing has been generated or charged.\n\nSwitch to Portuguese (PT-BR) and generate now?\n(Cancel keeps your language and does not start any production.)",
+    es: "Aviso de idioma: la producción en español (guiones, narración, subtítulos) está construida pero aún no se validó con resultados reales de pago, por lo que la producción completa solo está habilitada en portugués de Brasil por ahora. No se ha generado ni cobrado nada.\n\n¿Cambiar a Portugués (PT-BR) y generar ahora?\n(Cancelar mantiene tu idioma y no inicia ninguna producción.)"
   };
   document.addEventListener("click", function (e) {
     var t = e.target && e.target.closest ? e.target.closest("#btnBuild, #btnBuildMirror, #btnDockBuild, .nx-qs-btn") : null; if (!t) return;
-    var l = lang(); if (l === "pt" || t.__nxLangOk) return;
+    var l = lang(); if (l === "pt" || t.__nxLangOk || (window.NX_LANG.homologated && window.NX_LANG.homologated[l])) return;
     e.preventDefault(); e.stopImmediatePropagation();
     var ok = false; try { ok = window.confirm(MSG[l] || MSG.en); } catch (x) {}
     if (!ok) return;
     try { window.nxI18n.set("pt"); } catch (x) {}
     t.__nxLangOk = true; setTimeout(function () { try { t.click(); } finally { t.__nxLangOk = false; } }, 250);
   }, true);
+})();
+
+/* ===== Gerador de roteiro EN/ES (motor AIDA localizado; GRATUITO, local) =====
+   Carrega sob demanda (só quando o idioma ≠ PT) a biblioteca + pacote de idiomas + motor e passa a responder window.buildAidaScript no idioma da interface.
+   Em PT nada muda (função original). Se o motor ainda não carregou, devolve "" em vez de misturar com português. */
+(function () {
+  "use strict";
+  var loading = null, orig = null, wrapped = false;
+  function lang() { var l = (window.nxI18n && window.nxI18n.lang) || "pt"; return /^(pt|en|es)$/.test(l) ? l : "pt"; }
+  function load(src) { return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+  function ensure() {
+    if (window.NX_HV_AIDA && window.NX_AIDA_I18N) return Promise.resolve();
+    if (loading) return loading;
+    loading = load("./hidden-aida-library.js?v=1").then(function () { return load("./hidden-aida-i18n.js?v=1"); }).then(function () { return load("./hidden-aida-engine.js?v=1"); }).catch(function () { loading = null; });
+    return loading;
+  }
+  function build(prod, sec, l) {
+    var A = window.NX_HV_AIDA; if (!A) return "";
+    var r = A.buildAidaScript({ title: String(prod || "").trim(), description: "", category: "" }, Number(sec) || 10, { lang: l, seed: String(prod || "") + "|" + Date.now() % 9973 });
+    return r && r.ok ? r.text : "";
+  }
+  window.NX_SCRIPT_I18N = { ensure: ensure, build: function (p, s, l) { return build(p, s, l || lang()); } };
+  function wrap() {
+    if (wrapped || typeof window.buildAidaScript !== "function") return; wrapped = true; orig = window.buildAidaScript;
+    var f = function (prod, sec) { var l = lang(); if (l === "pt") return orig.apply(this, arguments); ensure(); return build(prod, sec, l); };
+    f.__nxLang = true; window.buildAidaScript = f;
+  }
+  function onLang() { if (lang() !== "pt") ensure(); }
+  window.addEventListener("load", function () { setTimeout(function () { wrap(); onLang(); }, 1500); });
+  new MutationObserver(onLang).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 })();

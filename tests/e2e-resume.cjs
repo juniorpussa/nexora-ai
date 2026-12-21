@@ -40,7 +40,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     }
     return route.fulfill({ status: 204, body: "" });
   });
-  await page.addInitScript(() => { try { localStorage.setItem("nxUsdCap", "0"); } catch (e) {} });
+  await page.addInitScript(() => { try { localStorage.setItem("nxUsdCap", "0"); localStorage.setItem("sb-test-auth-token", "{\"access_token\":\"x\"}"); document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = "#nxRecBar.nx-rec-idle{display:block!important} #nxRecBar{position:relative!important;z-index:2147483000!important} #nxV82Resume{display:block!important} #btnBuild{display:inline-block!important}"; document.head.appendChild(st); }); /* sessao simulada (o estudio fica oculto para visitantes) + painel de Recuperacao visivel no estado ocioso: a limpeza visual o esconde, mas o teste exercita o fluxo de reedicao */ } catch (e) {} });
   const load = async () => { await page.goto("http://localhost/index.html", { waitUntil: "domcontentloaded" }); await page.waitForTimeout(2500); };
   const txt = () => page.evaluate(() => (document.getElementById("nxV82Msg") || {}).innerText || "");
   const stage = () => page.evaluate(() => (document.getElementById("stage") || {}).innerText || "");
@@ -49,7 +49,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   await page.click("#nxV82BtnResume"); await page.waitForSelector("#nxV82Msg button[data-run]", { timeout: 8000 }); await page.click("#nxV82Msg button[data-run]"); await page.waitForSelector("#nxV85BtnPartial", { timeout: 8000 });
   let t = await txt();
   ok("painel mostra 8 recuperados e o pendente exato (bp:1)", /8\/9/.test(t) && /Pendentes:\s*bp:1/.test(t), t.slice(0, 400));
-  ok("painel mostra recursos recuperados, ausentes indispensáveis e custo adicional ANTES de qualquer chamada", /Recursos recuperados/.test(t) && /Ausentes indispensáveis/.test(t) && /Custo adicional previsto: US\$ \d/.test(t) && /Nada é cobrado até você confirmar/.test(t));
+  ok("painel mostra recursos recuperados, ausentes indispensáveis e custo adicional ANTES de qualquer chamada", /Recursos recuperados/.test(t) && /Ausentes indispensáveis/.test(t) && /Consumo adicional previsto: \d+ créditos/.test(t) && !/US\$/.test(t) && /Nada é cobrado até você confirmar/.test(t));
   ok("botões RETOMAR SOMENTE ETAPAS PENDENTES e FINALIZAR existem; FINALIZAR bloqueado com 8/9", !!(await page.$("#nxV85BtnPartial")) && (await page.$eval("#nxV83BtnFinalize", (b) => b.disabled)) === true);
   ok("armar não chamou nenhum serviço pago", paid.length === 0, paid);
   console.log("2) atualizar a página: a retomada persiste");
@@ -70,7 +70,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   RUN = seed; await page.evaluate((r) => localStorage.setItem("nxV5ResumePersist", JSON.stringify({ runKey: r, at: Date.now() })), RUN); await page.waitForTimeout(500); await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForTimeout(3500);
   const snapOk = await page.evaluate(() => { const r = window.__nxV5ResumeRun; return r ? { count: r.count, snap: !!r.snap, hero: !!window.__nxHeroPngDataUrl } : null; });
   ok("snapshot local restaurado na retomada (foto/Hero e mockups voltam sem nova chamada)", !!snapOk && snapOk.count === 8 && snapOk.snap && snapOk.hero, snapOk);
-  const t4 = await txt(); ok("com snapshot o custo adicional cai e a foto deixa de ser dependência ausente", !/foto higienizada\/Hero PNG e mockups \(não foram persistidos/.test(t4) && /Custo adicional previsto/.test(t4), t4.slice(0, 500));
+  const t4 = await txt(); ok("com snapshot o custo adicional cai e a foto deixa de ser dependência ausente", !/foto higienizada\/Hero PNG e mockups \(não foram persistidos/.test(t4) && /Custo adicional previsto|\(0 créditos\)/.test(t4), t4.slice(0, 500)); /* a UI mostra custo em créditos (sem US$) e, com snapshot completo, "0 créditos" */
   paid.length = 0; steps.length = 0;
   await page.click("#nxV85BtnPartial"); await page.waitForTimeout(9000);
   ok("a geração parcial NÃO pediu higienização/recorte/mockups/imagens/clipes dos recursos prontos (somente o pendente)", steps.every((s) => /bp:1|bp1/.test(s)) && !steps.some((s) => /video_b1|video_b2|video_b3|video_bp:0|still_hook|still_action|cutout|hand/.test(s)), steps);

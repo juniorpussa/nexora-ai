@@ -423,6 +423,18 @@ function nxLangCfg(body) {
   return { en: { code: "en", boost: "English", asr: "en" }, es: { code: "es", boost: "Spanish", asr: "es" } }[l] || { code: "pt", boost: "Portuguese", asr: "pt" };
 }
 
+// Kokoro por idioma (vozes documentadas na fal.ai: brazilian-portuguese pf_/pm_; american-english af_/am_; spanish ef_/em_). Voz de outro idioma NUNCA é usada: cai no padrão do idioma da produção.
+function nxKokoroPlan(lang, voiceIdRaw, gender) {
+  const T = {
+    pt: { endpoint: "fal-ai/kokoro/brazilian-portuguese", rx: /^(pf_|pm_)/i, f: "pf_dora", m: "pm_alex" },
+    en: { endpoint: "fal-ai/kokoro/american-english", rx: /^(af_|am_)/i, f: "af_heart", m: "am_adam" },
+    es: { endpoint: "fal-ai/kokoro/spanish", rx: /^(ef_|em_)/i, f: "ef_dora", m: "em_alex" },
+  }[lang] || null;
+  const p = T || { endpoint: "fal-ai/kokoro/brazilian-portuguese", rx: /^(pf_|pm_)/i, f: "pf_dora", m: "pm_alex" };
+  const own = p.rx.test(String(voiceIdRaw || ""));
+  return { endpoint: p.endpoint, voice: own ? String(voiceIdRaw) : gender === "female" ? p.f : p.m, ownVoice: own };
+}
+
 function sanitizeTrademarks(input, lang = "pt") {
   let text = String(input ?? "");
   if (!text.trim()) return { text: "", removed: [] };
@@ -434,7 +446,7 @@ function sanitizeTrademarks(input, lang = "pt") {
     text = text.replace(re, (match, prep, models, offset, whole) => {
       removed.push(match.trim());
       const hasModel = Boolean(models && models.trim());
-      const noun = hasModel || rule.bare ? (lang === "en" ? rule.en : rule.pt) || "" : "";
+      const noun = hasModel || rule.bare ? (lang === "en" ? rule.en : lang === "es" ? "" : rule.pt) || "" : "";
       if (!noun) return " ";
       const before = String(whole).slice(Math.max(0, offset - 40), offset).toLowerCase().replace(/\s+$/u, "");
       const nouns = [rule.pt, rule.en].filter(Boolean).map((n) => n.toLowerCase());
@@ -7351,8 +7363,10 @@ export async function onRequestPost(context) {
       });
     } else if (action === "submit_tts") {
       // BLINDAGEM ANTI-MARCA: remove Invicta, Rolex, Apple, Nike, Dior... antes de narrar
-      const brandScan = sanitizeTrademarks(String(body.text || ""), "pt");
-      const textClean = expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text, { specs: body.specsSummary || "" })).slice(0, 800);
+      const ttsLang = nxLangCfg(body).code;
+      const brandScan = sanitizeTrademarks(String(body.text || ""), ttsLang);
+      // PT-BR: pipeline original (claims + unidades por extenso). EN/ES: só remove marcas e normaliza espaços (os roteiros EN/ES já saem do motor AIDA sem alegações; unidades em PT não se aplicam).
+      const textClean = (ttsLang === "pt" ? expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text, { specs: body.specsSummary || "" })) : String(brandScan.text).replace(/\s+/g, " ").trim()).slice(0, 800);
       if (!textClean) {
         if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Texto vazio após remover marcas");
         return jsonResponse({
@@ -7403,17 +7417,18 @@ export async function onRequestPost(context) {
         customVoiceId ||
         MINIMAX_MAP[voiceIdRaw] ||
         (gender === "female" ? "Lively_Girl" : "Deep_Voice_Man");
-      const kokoroVoice = gender === "female" ? "pf_dora" : "pm_alex";
+      const kokoroPlan = nxKokoroPlan(ttsLang, voiceIdRaw, gender);
+      const kokoroVoice = kokoroPlan.voice;
       const wantsEconomicKokoro =
         body.economicTts === true ||
         String(body.ttsMode || "").toLowerCase() === "economic" ||
-        /^(kokoro|pf_|pm_)/i.test(voiceIdRaw);
+        /^kokoro/i.test(voiceIdRaw) || kokoroPlan.ownVoice;
 
       if (wantsEconomicKokoro && engIdx === 0 && !customVoiceId) {
-        usedEndpoint = "fal-ai/kokoro/brazilian-portuguese";
+        usedEndpoint = kokoroPlan.endpoint;
         upstream = await falFetch(usedEndpoint, falKey, "POST", {
           prompt: textClean,
-          voice: /^(pf_|pm_)/i.test(voiceIdRaw) ? voiceIdRaw : kokoroVoice,
+          voice: kokoroVoice,
           speed: Math.min(1.35, Math.max(0.75, reqSpeed)),
         });
       } else if ((engIdx === 0 && isMiniMaxChoice) || (engIdx === 1 && !isMiniMaxChoice)) {
@@ -7438,9 +7453,10 @@ export async function onRequestPost(context) {
           similarity_boost: v86VoiceDirection(body).similarity,
           style: v86VoiceDirection(body).style,
           speed: Math.min(1.2, Math.max(0.7, reqSpeed * v86VoiceDirection(body).speedBias)),
+          ...(ttsLang !== "pt" ? { language_code: ttsLang } : {}),
         });
       } else {
-        usedEndpoint = "fal-ai/kokoro/brazilian-portuguese";
+        usedEndpoint = kokoroPlan.endpoint;
         upstream = await falFetch(usedEndpoint, falKey, "POST", {
           prompt: textClean,
           voice: kokoroVoice,
