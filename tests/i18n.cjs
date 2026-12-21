@@ -346,5 +346,5 @@ test("Guia de Design: tokens, Ctrl/⌘+K, sidebar sem mover nós, skeleton e 6 s
   assert(!/appendChild\(b\)|removeChild\(b\)/.test(js.split("function sidebar()")[1].split("function tidy")[0]), "sidebar não move os botões de módulo (listeners das abas dependem do nav)");
   for (const sec of ["nx-fold1", "nx-cred", "nx-bento6", "nx-cmp", "nx-tabs", "nx-footer"]) assert(js.includes(sec), sec);
   assert(js.includes("./termos.html") && js.includes("./privacidade.html") && fs.existsSync(__dirname + "/../termos.html") && fs.existsSync(__dirname + "/../privacidade.html"));
-  for (const k of ["Buscar ou ir para…", "CRIAR", "Recolher menu", "Idioma: Español", "Ver Demo de 15s", "Antes vs. Depois"]) { assert.notEqual(translate(k, "en"), k, k); }
+  for (const k of ["Buscar ou ir para…", "CRIAR", "Recolher menu", "Idioma: Español", "Ver Demo de 10s", "Antes vs. Depois"]) { assert.notEqual(translate(k, "en"), k, k); }
 });

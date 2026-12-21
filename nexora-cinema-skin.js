@@ -150,7 +150,7 @@
       '<div class="nx-land-brand">NEXORA.AI</div>' +
       '<h2 class="nx-land-title">Transforme produtos em <em class="nx-serif">campanhas extraordinárias.</em></h2>' +
       '<p class="nx-land-sub">Da foto do produto ao comercial pronto e publicado: vídeo, criativos e distribuição em um só estúdio.</p>' +
-      '<div class="nx-hero-cta"><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">CONHEÇA A PLATAFORMA ↓</button><button type="button" class="nx-btn-glass" id="nxLandDemo">Ver Demo de 15s</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
+      '<div class="nx-hero-cta"><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">CONHEÇA A PLATAFORMA ↓</button><button type="button" class="nx-btn-glass" id="nxLandDemo">Ver Demo de 10s</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
       '</div><div class="nx-mock" aria-hidden="true"><div class="nx-mock-bar"><i></i><i></i><i></i></div><div class="nx-mock-body"><div class="nx-mock-side"><b></b><b></b><b></b><b></b></div><div class="nx-mock-phone"><span class="nx-mock-play"></span></div><div class="nx-mock-panel"><b></b><b></b><b class="s"></b><u></u></div></div><div class="nx-mock-tl"><i></i><i></i><i></i></div></div>' +
       '<div class="nx-viewer" id="nxViewer" role="img" aria-label="Estúdio 3D interativo"><canvas id="nxViewerCanvas"></canvas><div class="nx-viewer-hint">Arraste para girar</div></div></section>' +
       '<section class="nx-cred" aria-label="NEXORA.AI"><div><b class="nx-mono">1080×1920 Full HD · 30 FPS</b></div><div><b>20 formatos publicitários</b></div><div><b>Higienização fiel do produto</b></div><div><b>Publicação em 4 redes</b></div></section>' +
@@ -723,7 +723,7 @@
     m.innerHTML = '<div class="nx-ip-btn nx-ip-btn-l1"></div><div class="nx-ip-btn nx-ip-btn-l2"></div><div class="nx-ip-btn nx-ip-btn-r"></div><div class="nx-ip-bezel"><div class="nx-ip-island"><span></span></div><img class="nx-ip-poster" alt="" decoding="async"><video class="nx-ip-vid is-front" muted playsinline webkit-playsinline preload="auto"></video><video class="nx-ip-vid" muted playsinline webkit-playsinline preload="auto"></video><div class="nx-ip-glare"></div><div class="nx-ip-hud"><span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span><button type="button" class="nx-ip-mute">🔇</button><button type="button" class="nx-ip-next">↻</button></div></div>';
     var vids = m.querySelectorAll(".nx-ip-vid"), poster = m.querySelector(".nx-ip-poster"), mu = m.querySelector(".nx-ip-mute"), nx = m.querySelector(".nx-ip-next");
     var v = vids[0], back = vids[1], pending = null, switching = false;
-    // Estado de áudio COMPARTILHADO pela sequência: nasce silencioso; "Ver Demo de 15s" liga uma vez e vale para todas as trocas/repetições até o usuário silenciar no ícone do iPhone
+    // Estado de áudio COMPARTILHADO pela sequência: nasce silencioso; "Ver Demo de 10s" liga uma vez e vale para todas as trocas/repetições até o usuário silenciar no ícone do iPhone
     var audioOn = false;
     function armUnlock() { if (armUnlock.on) return; armUnlock.on = 1; function f() { armUnlock.on = 0; document.removeEventListener("pointerdown", f, true); document.removeEventListener("keydown", f, true); if (audioOn && v.muted) { v.muted = false; syncMu(); } } document.addEventListener("pointerdown", f, true); document.addEventListener("keydown", f, true); }
     // Sincronia fundo x comercial: SOMENTE clipes com produto correspondente (demo-2 e demo-3 = relógio; índice 0 do fundo). Sem par => fundo segue o ciclo próprio, sem associação forçada.
@@ -767,7 +767,7 @@
     });
     function syncMu() { mu.textContent = (v.muted || v.volume === 0) ? "🔇" : "🔊"; }
     Array.prototype.forEach.call(vids, function (el) { el.addEventListener("volumechange", function () { if (el === v) syncMu(); }); });
-    // Ver Demo de 15s: reinicia o comercial atual COM áudio, direto do clique (gesto do usuário); nenhum outro vídeo fica com som
+    // Ver Demo de 10s: reinicia o comercial atual COM áudio, direto do clique (gesto do usuário); nenhum outro vídeo fica com som
     function demoWithSound() {
       try { back.muted = true; back.pause(); } catch (e) {}
       var ip = document.querySelector(".ipx-v"); if (ip) ip.muted = true;

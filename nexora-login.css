@@ -1,60 +1,83 @@
-/* NEXORA.AI — Login cinematográfico em tela cheia (apenas #nxExecOverlay.nx-auth-full; demais modais intactos) */
+/* NEXORA.AI — Login cinematográfico em tela cheia (somente #nxExecOverlay.nx-auth-full; demais modais intactos) */
 @font-face{font-family:'NxPlayfair';font-style:normal;font-weight:600 700;font-display:swap;src:url(./fonts/playfair-display-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
-#nxExecOverlay.nx-auth-full{padding:0!important;background:#04060d!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;align-items:stretch!important;justify-content:stretch!important;--px:0px;--py:0px}
+#nxExecOverlay.nx-auth-full{padding:0!important;background:#03050b!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;align-items:stretch!important;justify-content:stretch!important;--px:0px;--py:0px;--rx:0deg;--ry:0deg}
 #nxExecOverlay.nx-auth-full #nxExecModalCard{max-width:none;max-height:none;width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:hidden;color:#f8fafc}
-.nxl-wrap{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);height:100%;width:100%;font-family:"Manrope","Plus Jakarta Sans","Inter",system-ui,sans-serif}
-/* ESQUERDA */
-.nxl-left{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:flex-start;padding:clamp(40px,7vh,84px) clamp(32px,4.5vw,76px)}
-.nxl-bg{position:absolute;inset:-3% -3% -3% -3%;z-index:-3;background:#04060d url(./showcase/nexora-login-bg.webp) left bottom/cover no-repeat;transform:translate3d(var(--px),var(--py),0) scale(1.04);transition:transform .35s ease-out;animation:nxlKen 26s ease-in-out infinite alternate}
-.nxl-left::before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,rgba(4,6,13,.78) 0%,rgba(4,6,13,.25) 38%,rgba(4,6,13,0) 62%),linear-gradient(90deg,rgba(4,6,13,.15),rgba(4,6,13,.55))}
-.nxl-left::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;box-shadow:inset -90px 0 90px -40px #04060d}
-.nxl-glow{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(520px 340px at 18% 82%,rgba(245,196,81,.20),transparent 70%),radial-gradient(560px 380px at 70% 12%,rgba(59,130,246,.22),transparent 70%),radial-gradient(480px 340px at 8% 55%,rgba(139,92,246,.22),transparent 70%);animation:nxlGlow 9s ease-in-out infinite alternate}
-.nxl-parts{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.nxl-wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);height:100%;width:100%;font-family:"Space Grotesk","Manrope","Inter",system-ui,sans-serif;isolation:isolate}
+/* PALCO ÚNICO (sem divisão entre imagem e formulário) */
+.nxl-stage{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.nxl-bg{position:absolute;inset:-4%;background:#03050b url(./showcase/nexora-login-bg.webp) 30% bottom/cover no-repeat;transform:translate3d(var(--px),var(--py),0) scale(1.04);transition:transform .45s cubic-bezier(.2,.7,.2,1);animation:nxlKen 30s ease-in-out infinite alternate}
+.nxl-beam{position:absolute;mix-blend-mode:screen;filter:blur(40px);opacity:.55;transform:translate3d(calc(var(--px)*-.6),calc(var(--py)*-.6),0);transition:transform .5s ease-out}
+.nxl-beam.b1{top:-30%;right:-8%;width:62%;height:120%;background:conic-gradient(from 200deg at 70% 0%,transparent 0 12%,rgba(56,189,248,.42) 20%,transparent 34%,rgba(139,92,246,.30) 44%,transparent 58%);animation:nxlBeam 14s ease-in-out infinite alternate}
+.nxl-beam.b2{bottom:-20%;left:-6%;width:70%;height:70%;background:radial-gradient(closest-side,rgba(245,196,81,.28),transparent 72%);animation:nxlGlow 8s ease-in-out infinite alternate}
+.nxl-glow{position:absolute;inset:0;background:radial-gradient(520px 360px at 12% 58%,rgba(139,92,246,.24),transparent 70%),radial-gradient(640px 420px at 82% 18%,rgba(59,130,246,.22),transparent 70%);transform:translate3d(calc(var(--px)*-.4),calc(var(--py)*-.4),0)}
+.nxl-streak{position:absolute;top:-20%;left:-40%;width:34%;height:150%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.06),rgba(186,230,253,.10),transparent);transform:skewX(-16deg);filter:blur(6px);animation:nxlStreak 11s ease-in-out infinite}
+.nxl-parts{position:absolute;inset:0;transform:translate3d(calc(var(--px)*1.7),calc(var(--py)*1.7),0);transition:transform .35s ease-out}
 .nxl-parts i{position:absolute;bottom:-12px;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle,#fde68a,rgba(245,196,81,0) 70%);opacity:0;animation:nxlRise var(--d) linear var(--l) infinite}
 .nxl-parts i:nth-child(3n){background:radial-gradient(circle,#a5b4fc,rgba(139,92,246,0) 70%)}
 .nxl-parts i:nth-child(4n){background:radial-gradient(circle,#7dd3fc,rgba(56,189,248,0) 70%)}
-.nxl-copy{max-width:640px;animation:nxlIn .9s cubic-bezier(.2,.7,.2,1) both}
-.nxl-title{margin:0;font-weight:700;line-height:1.04;letter-spacing:-.02em;text-shadow:0 4px 30px rgba(0,0,0,.6)}
-.nxl-t1{display:block;font-family:"NxPlayfair","Playfair Display",Georgia,serif;font-size:clamp(34px,4.2vw,66px);color:#fff}
-.nxl-t2{display:block;margin-top:.1em;font-family:"Instrument Serif","NxPlayfair",Georgia,serif;font-style:italic;font-weight:400;font-size:clamp(34px,4.4vw,70px);background:linear-gradient(95deg,#7dd3fc 0%,#a78bfa 48%,#f5c451 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;padding-bottom:.08em}
-.nxl-sub{margin:clamp(14px,2.2vh,24px) 0 0;max-width:520px;font-family:"Space Grotesk","Manrope",system-ui,sans-serif;font-size:clamp(14px,1.15vw,18px);line-height:1.55;color:rgba(226,232,240,.92);text-shadow:0 2px 14px rgba(0,0,0,.7)}
-/* DIREITA */
-.nxl-right{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,28px);padding:clamp(24px,4vh,48px) clamp(20px,3vw,56px);overflow-y:auto;background:radial-gradient(700px 520px at 60% 20%,rgba(59,130,246,.16),transparent 70%),radial-gradient(600px 460px at 70% 95%,rgba(139,92,246,.18),transparent 70%),linear-gradient(180deg,#070b17,#04060d)}
-.nxl-close{position:absolute;top:18px;right:20px;z-index:3;padding:8px 16px;border-radius:999px;border:1px solid rgba(148,163,184,.32);background:rgba(15,23,42,.55);color:#e2e8f0;font:600 13px "Space Grotesk",system-ui,sans-serif;cursor:pointer;transition:.2s}
+.nxl-vig{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,5,11,.80) 0%,rgba(3,5,11,.30) 30%,rgba(3,5,11,0) 52%,rgba(3,5,11,.45) 100%),linear-gradient(90deg,rgba(3,5,11,.10) 0%,rgba(3,5,11,.0) 45%,rgba(3,5,11,.55) 100%),radial-gradient(120% 90% at 50% 50%,transparent 55%,rgba(3,5,11,.65) 100%)}
+/* ESQUERDA — texto */
+.nxl-left{display:flex;align-items:flex-start;padding:clamp(40px,7vh,84px) clamp(32px,4.5vw,76px) 0}
+.nxl-copy{max-width:660px;transform:translate3d(calc(var(--px)*.3),calc(var(--py)*.3),0);animation:nxlIn .9s cubic-bezier(.2,.7,.2,1) both}
+.nxl-title{margin:0;line-height:1.02;letter-spacing:-.025em;text-shadow:0 6px 40px rgba(0,0,0,.7)}
+.nxl-t1{display:block;font-family:"Space Grotesk","Manrope",system-ui,sans-serif;font-weight:600;font-size:clamp(34px,4vw,62px);color:#fff}
+.nxl-t2{display:block;margin-top:.04em;font-family:"Instrument Serif","NxPlayfair",Georgia,serif;font-style:italic;font-weight:400;font-size:clamp(38px,4.8vw,76px);letter-spacing:-.01em;background:linear-gradient(95deg,#7dd3fc 0%,#a78bfa 42%,#f5c451 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;padding-bottom:.1em;animation:nxlShine 9s ease-in-out infinite alternate}
+.nxl-sub{margin:clamp(12px,2vh,22px) 0 0;max-width:540px;font-size:clamp(14px,1.12vw,17.5px);line-height:1.6;color:rgba(226,232,240,.94);text-shadow:0 2px 16px rgba(0,0,0,.8)}
+.nxl-feat{list-style:none;margin:clamp(16px,2.6vh,28px) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.nxl-feat li{display:flex;align-items:center;gap:9px;padding:8px 14px 8px 9px;border-radius:999px;background:rgba(10,16,34,.5);border:1px solid rgba(148,163,184,.22);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:border-color .25s,transform .25s,background .25s}
+.nxl-feat li:hover{border-color:rgba(125,211,252,.6);transform:translateY(-2px);background:rgba(14,22,46,.65)}
+.nxl-feat .ic{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,rgba(56,189,248,.28),rgba(139,92,246,.28));border:1px solid rgba(125,211,252,.35)}
+.nxl-feat svg{width:15px;height:15px;fill:none;stroke:#bae6fd;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nxl-feat b{font-weight:600;font-size:13px;color:#e2e8f0;letter-spacing:.01em}
+/* DIREITA — formulário */
+.nxl-right{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,26px);padding:clamp(24px,4vh,48px) clamp(20px,3.4vw,64px);overflow-y:auto}
+.nxl-close{position:absolute;top:18px;right:20px;z-index:3;padding:8px 16px;border-radius:999px;border:1px solid rgba(148,163,184,.32);background:rgba(15,23,42,.5);color:#e2e8f0;font:600 13px "Space Grotesk",system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px);transition:.2s}
 .nxl-close:hover{border-color:rgba(125,211,252,.7);color:#fff;background:rgba(30,41,59,.8)}
-.nxl-logo{display:flex;align-items:center;gap:12px;animation:nxlIn .8s .1s cubic-bezier(.2,.7,.2,1) both}
-.nxl-logo svg{width:46px;height:46px;filter:drop-shadow(0 0 14px rgba(139,92,246,.7));animation:nxlPulse 3.4s ease-in-out infinite}
-.nxl-logo b{font:700 28px/1 "Space Grotesk",system-ui,sans-serif;letter-spacing:.04em;color:#fff}
-.nxl-logo b span{background:linear-gradient(95deg,#38bdf8,#8b5cf6 60%,#f5c451);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;background-size:200% 100%;animation:nxlShine 5s linear infinite}
-.nxl-glass{position:relative;width:min(100%,440px);padding:clamp(22px,3.4vh,34px) clamp(20px,2.2vw,32px);border-radius:24px;background:linear-gradient(160deg,rgba(30,41,75,.55),rgba(10,14,28,.72));border:1px solid rgba(148,163,184,.22);box-shadow:0 30px 80px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.03),inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 60px rgba(99,102,241,.08);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);animation:nxlIn .9s .15s cubic-bezier(.2,.7,.2,1) both}
-.nxl-glass::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(135deg,rgba(125,211,252,.75),rgba(139,92,246,.1) 38%,rgba(245,196,81,.55) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.7}
-.nxl-h{margin:0 0 6px;font:700 clamp(21px,1.7vw,26px)/1.15 "Space Grotesk",system-ui,sans-serif;color:#fff;letter-spacing:-.01em}
-.nxl-p{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:#b6c2d6}
-.nxl-f{display:block;margin:0 0 12px}
-.nxl-f>span{display:block;margin:0 0 6px;font:600 12px "Space Grotesk",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8}
-.nxl-in{width:100%;box-sizing:border-box;padding:13px 15px;border-radius:13px;border:1px solid rgba(148,163,184,.28);background:rgba(2,6,23,.55);color:#f8fafc;font:500 15px "Manrope","Inter",system-ui,sans-serif;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
+.nxl-logo{display:flex;align-items:center;gap:14px;perspective:600px;animation:nxlIn .8s .1s cubic-bezier(.2,.7,.2,1) both}
+.nxl-mark{position:relative;display:grid;place-items:center;width:54px;height:54px;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform .3s ease-out}
+.nxl-mark svg{position:relative;width:50px;height:50px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6)) drop-shadow(0 0 16px rgba(139,92,246,.65));animation:nxlPulse 3.6s ease-in-out infinite}
+.nxl-orbit{position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 55%,rgba(56,189,248,.8),rgba(139,92,246,.8),rgba(245,196,81,.9),transparent 90%);-webkit-mask:radial-gradient(circle,transparent 62%,#000 64%,#000 68%,transparent 70%);mask:radial-gradient(circle,transparent 62%,#000 64%,#000 68%,transparent 70%);filter:blur(.4px);animation:nxlSpin 7s linear infinite;opacity:.9}
+.nxl-logo b{font:700 30px/1 "Space Grotesk",system-ui,sans-serif;letter-spacing:.04em;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.6)}
+.nxl-logo b span{background:linear-gradient(95deg,#38bdf8,#8b5cf6 55%,#f5c451);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:nxlShine 5s linear infinite}
+.nxl-glass{position:relative;overflow:hidden;width:min(100%,444px);padding:clamp(22px,3.4vh,34px) clamp(20px,2.2vw,32px);border-radius:26px;background:linear-gradient(155deg,rgba(40,52,96,.46),rgba(9,13,28,.62) 55%,rgba(14,18,40,.55));border:1px solid rgba(148,163,184,.2);box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.03),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(125,211,252,.08),inset 0 0 70px rgba(99,102,241,.10);backdrop-filter:blur(26px) saturate(160%) brightness(1.05);-webkit-backdrop-filter:blur(26px) saturate(160%) brightness(1.05);--gx:50%;--gy:0%;animation:nxlIn .9s .15s cubic-bezier(.2,.7,.2,1) both}
+.nxl-glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(135deg,rgba(125,211,252,.85),rgba(139,92,246,.12) 38%,rgba(245,196,81,.6) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.75}
+.nxl-sheen{position:absolute;inset:0;pointer-events:none;background:radial-gradient(360px circle at var(--gx) var(--gy),rgba(186,230,253,.13),transparent 60%);transition:opacity .3s}
+.nxl-glass>*:not(.nxl-sheen){position:relative}
+.nxl-h{margin:0 0 6px;font:700 clamp(22px,1.8vw,28px)/1.15 "Space Grotesk",system-ui,sans-serif;color:#fff;letter-spacing:-.015em}
+.nxl-p{margin:0 0 18px;font-size:13.5px;line-height:1.55;color:#b6c2d6}
+.nxl-f{display:block;margin:0 0 13px}
+.nxl-f>span{display:block;margin:0 0 6px;font:600 11.5px "Space Grotesk",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#8ea0ba;transition:color .2s}
+.nxl-f:focus-within>span{color:#7dd3fc}
+.nxl-in{width:100%;box-sizing:border-box;padding:14px 15px;border-radius:14px;border:1px solid rgba(148,163,184,.26);background:rgba(2,6,23,.5);color:#f8fafc;font:500 15px "Manrope","Inter",system-ui,sans-serif;outline:none;transition:border-color .2s,box-shadow .25s,background .2s,transform .2s}
 .nxl-in::placeholder{color:#64748b}
-.nxl-in:focus{border-color:#7dd3fc;background:rgba(2,6,23,.75);box-shadow:0 0 0 3px rgba(56,189,248,.18),0 0 22px rgba(99,102,241,.22)}
+.nxl-in:hover{border-color:rgba(148,163,184,.5)}
+.nxl-in:focus{border-color:#7dd3fc;background:rgba(2,6,23,.78);box-shadow:0 0 0 3px rgba(56,189,248,.16),0 0 26px rgba(99,102,241,.25);transform:translateY(-1px)}
 .nxl-in:-webkit-autofill{-webkit-text-fill-color:#f8fafc;box-shadow:0 0 0 40px #0b1226 inset;caret-color:#fff}
 .nxl-pw{position:relative}.nxl-pw .nxl-in{padding-right:48px}
 .nxl-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:10px;border:0;background:none;color:#94a3b8;font-size:17px;cursor:pointer;opacity:.85;transition:.2s}
 .nxl-eye:hover,.nxl-eye.on{color:#7dd3fc;background:rgba(56,189,248,.1);opacity:1}
-.nxl-go{position:relative;overflow:hidden;width:100%;margin-top:6px;padding:15px 18px;border:0;border-radius:14px;cursor:pointer;color:#fff;font:700 15px "Space Grotesk",system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;background:linear-gradient(95deg,#0ea5e9,#6366f1 55%,#8b5cf6);box-shadow:0 12px 32px rgba(99,102,241,.45),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .2s,box-shadow .2s}
-.nxl-go::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-18deg);animation:nxlSweep 4.2s ease-in-out infinite}
-.nxl-go:hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(99,102,241,.6),inset 0 1px 0 rgba(255,255,255,.35)}
-.nxl-go:active{transform:translateY(0)}
-.nxl-alt{display:block;width:100%;margin-top:12px;padding:11px;border-radius:12px;border:1px solid rgba(148,163,184,.3);background:rgba(15,23,42,.35);color:#cbd5e1;font:600 14px "Space Grotesk",system-ui,sans-serif;cursor:pointer;transition:.2s}
-.nxl-alt:hover{border-color:rgba(245,196,81,.7);color:#fde68a}
+.nxl-go{position:relative;overflow:hidden;width:100%;margin-top:8px;padding:16px 18px;border:0;border-radius:15px;cursor:pointer;color:#fff;font:700 14.5px "Space Grotesk",system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;background:linear-gradient(95deg,#0ea5e9,#6366f1 45%,#8b5cf6 75%,#0ea5e9);background-size:220% 100%;box-shadow:0 14px 34px rgba(99,102,241,.45),inset 0 1px 0 rgba(255,255,255,.32);transition:transform .22s,box-shadow .22s,background-position .6s cubic-bezier(.2,.7,.2,1)}
+.nxl-go::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.38),transparent);transform:skewX(-18deg);animation:nxlSweep 4.6s ease-in-out infinite}
+.nxl-go:hover{transform:translateY(-2px);background-position:100% 0;box-shadow:0 18px 44px rgba(99,102,241,.62),inset 0 1px 0 rgba(255,255,255,.4)}
+.nxl-go:active{transform:translateY(0) scale(.99)}
+.nxl-alt{display:block;width:100%;margin-top:12px;padding:12px;border-radius:13px;border:1px solid rgba(148,163,184,.28);background:rgba(15,23,42,.3);color:#cbd5e1;font:600 14px "Space Grotesk",system-ui,sans-serif;cursor:pointer;transition:.22s}
+.nxl-alt:hover{border-color:rgba(245,196,81,.7);color:#fde68a;background:rgba(245,196,81,.06);transform:translateY(-1px)}
+#nxExecOverlay.nx-auth-full #nxExecAuthSubmit.nxl-go{background:linear-gradient(95deg,#0ea5e9,#6366f1 45%,#8b5cf6 75%,#0ea5e9) 0 0/220% 100%!important;color:#fff!important;border:0!important;padding:16px 18px!important;box-shadow:0 14px 34px rgba(99,102,241,.45),inset 0 1px 0 rgba(255,255,255,.32)!important}
+#nxExecOverlay.nx-auth-full #nxExecAuthSubmit.nxl-go:hover{background-position:100% 0!important}
 #nxExecOverlay.nx-auth-full #nxExecAuthFb:empty{display:none}
 #nxExecOverlay.nx-auth-full #nxExecAuthFb{margin-bottom:12px}
 .nxl-close:focus-visible,.nxl-go:focus-visible,.nxl-alt:focus-visible,.nxl-eye:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
 @keyframes nxlIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-@keyframes nxlKen{from{scale:1}to{scale:1.06}}
-@keyframes nxlGlow{from{opacity:.75}to{opacity:1}}
+@keyframes nxlKen{from{scale:1}to{scale:1.05}}
+@keyframes nxlGlow{from{opacity:.6}to{opacity:1}}
+@keyframes nxlBeam{from{opacity:.4;rotate:-2deg}to{opacity:.7;rotate:2deg}}
+@keyframes nxlStreak{0%,40%{left:-40%;opacity:0}55%{opacity:1}100%{left:120%;opacity:0}}
 @keyframes nxlRise{0%{transform:translateY(0);opacity:0}12%{opacity:.85}85%{opacity:.5}100%{transform:translateY(-105vh);opacity:0}}
-@keyframes nxlPulse{0%,100%{filter:drop-shadow(0 0 10px rgba(139,92,246,.55))}50%{filter:drop-shadow(0 0 22px rgba(56,189,248,.85))}}
+@keyframes nxlPulse{0%,100%{filter:drop-shadow(0 6px 14px rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(139,92,246,.5))}50%{filter:drop-shadow(0 6px 14px rgba(0,0,0,.6)) drop-shadow(0 0 24px rgba(56,189,248,.85))}}
+@keyframes nxlSpin{to{transform:rotate(360deg)}}
 @keyframes nxlShine{to{background-position:-200% 0}}
 @keyframes nxlSweep{0%,55%{left:-60%}100%{left:130%}}
-@media (max-width:900px){.nxl-wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}.nxl-left{padding:26px 22px;min-height:0}.nxl-sub{display:none}.nxl-t1,.nxl-t2{font-size:clamp(26px,7vw,38px)}.nxl-right{justify-content:flex-start}}
-@media (prefers-reduced-motion:reduce){.nxl-bg,.nxl-glow,.nxl-logo svg,.nxl-logo b span,.nxl-go::after,.nxl-copy,.nxl-logo,.nxl-glass{animation:none!important}.nxl-bg{transition:none}.nxl-parts{display:none}}
-#nxExecOverlay.nx-auth-full #nxExecAuthSubmit.nxl-go{background:linear-gradient(95deg,#0ea5e9,#6366f1 55%,#8b5cf6)!important;color:#fff!important;border:0!important;box-shadow:0 12px 32px rgba(99,102,241,.45),inset 0 1px 0 rgba(255,255,255,.3)!important;padding:15px 18px!important}
+@media (max-width:900px){.nxl-wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}.nxl-left{padding:24px 22px 0}.nxl-sub,.nxl-feat{display:none}.nxl-t1{font-size:clamp(24px,6.5vw,34px)}.nxl-t2{font-size:clamp(26px,7vw,38px)}.nxl-right{justify-content:flex-start}}
+@media (prefers-reduced-motion:reduce){.nxl-bg,.nxl-beam,.nxl-glow,.nxl-streak,.nxl-mark svg,.nxl-orbit,.nxl-logo b span,.nxl-t2,.nxl-go::after,.nxl-copy,.nxl-logo,.nxl-glass{animation:none!important}.nxl-bg,.nxl-parts,.nxl-mark{transition:none;transform:none}.nxl-parts{display:none}}
+/* o skin aplica blur(12px) global a section/.nx-modal-card: dentro do login ele borrava a imagem de fundo */
+#nxExecOverlay.nx-auth-full #nxExecModalCard,#nxExecOverlay.nx-auth-full .nxl-wrap,#nxExecOverlay.nx-auth-full section.nxl-left,#nxExecOverlay.nx-auth-full section.nxl-right{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}

@@ -598,27 +598,33 @@
     const parts = Array.from({ length: 16 }, (_, k) => `<i style="--x:${(k * 37 + 11) % 100}%;--s:${3 + (k % 4)}px;--d:${9 + (k * 7) % 11}s;--l:${-(k * 1.7)}s"></i>`).join("");
     openModal(`
       <div class="nxl-wrap">
-        <section class="nxl-left" aria-hidden="false">
-          <div class="nxl-bg"></div><div class="nxl-glow"></div><div class="nxl-parts" aria-hidden="true">${parts}</div>
+        <div class="nxl-stage" aria-hidden="true"><div class="nxl-bg"></div><div class="nxl-beam b1"></div><div class="nxl-beam b2"></div><div class="nxl-glow"></div><div class="nxl-streak"></div><div class="nxl-parts">${parts}</div><div class="nxl-vig"></div></div>
+        <section class="nxl-left">
           <div class="nxl-copy">
-            <h2 class="nxl-title"><span class="nxl-t1">Seu produto.</span><em class="nxl-t2">Sua próxima grande campanha.</em></h2>
-            <p class="nxl-sub">Transforme uma simples fotografia em comerciais cinematográficos, criativos publicitários e conteúdo para suas redes sociais.</p>
+            <h2 class="nxl-title"><span class="nxl-t1">Uma foto.</span><em class="nxl-t2">Uma campanha extraordinária.</em></h2>
+            <p class="nxl-sub">Transforme seus produtos em comerciais cinematográficos, criativos publicitários e campanhas com qualidade profissional.</p>
+            <ul class="nxl-feat">
+              <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v11H3zM3 8l2.2-4.2 3.6.9L6.6 8.9M8.8 4.7l3.6.9L10.2 9.8M12.4 5.6l3.6.9-2.2 4.2M16 6.5l3.2.8-1.9 3.6"/></svg></span><b>Produção cinematográfica</b></li>
+              <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><b>Inteligência artificial criativa</b></li>
+              <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/></svg></span><b>Campanhas multiplataforma</b></li>
+            </ul>
           </div>
         </section>
         <section class="nxl-right">
           <button type="button" class="nxl-close" onclick="window.NexoraSaas.closeModal()">Fechar</button>
-          <div class="nxl-logo" aria-label="NEXORA.AI"><svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><defs><linearGradient id="nxlG" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#38bdf8"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#f5c451"/></linearGradient></defs><rect x="2" y="2" width="40" height="40" rx="12" fill="#0B1324" stroke="url(#nxlG)" stroke-width="2.2"/><path d="M13 30V14L23.5 26.5V14" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 14l5 8-5 8" stroke="url(#nxlG)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><b>NEXORA<span>.AI</span></b></div>
+          <div class="nxl-logo" aria-label="NEXORA.AI"><span class="nxl-mark"><i class="nxl-orbit"></i><svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><defs><linearGradient id="nxlG" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#38bdf8"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#f5c451"/></linearGradient></defs><rect x="2" y="2" width="40" height="40" rx="12" fill="#0B1324" stroke="url(#nxlG)" stroke-width="2.2"/><path d="M13 30V14L23.5 26.5V14" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 14l5 8-5 8" stroke="url(#nxlG)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>NEXORA<span>.AI</span></b></div>
           <div class="nxl-glass">
-            <h3 class="nxl-h">${isRegister ? "Criar Conta Profissional" : "Acessar NEXORA.AI"}</h3>
+            <i class="nxl-sheen" aria-hidden="true"></i>
+            <h3 class="nxl-h">${isRegister ? "Criar Conta Profissional" : "Bem-vindo à NEXORA.AI"}</h3>
             <p class="nxl-p">${isRegister
               ? "Crie sua conta agora e receba créditos iniciais para produzir seus primeiros anúncios."
-              : "Entre com seu e-mail e senha para carregar seus créditos e criar vídeos e imagens."}</p>
+              : "Entre na sua conta e transforme suas ideias em campanhas."}</p>
             <div id="nxExecAuthFb"></div>
             ${isRegister ? '<label class="nxl-f"><input id="nxExecName" type="text" class="nxl-in" placeholder="Seu nome ou nome da loja" autocomplete="name" /></label>' : ""}
             <label class="nxl-f"><span>E-mail</span><input id="nxExecEmail" type="email" class="nxl-in" placeholder="seu@email.com" autocomplete="email" /></label>
             <label class="nxl-f"><span>Senha</span><div class="nxl-pw"><input id="nxExecPass" type="password" class="nxl-in" placeholder="Sua senha (mínimo 6 caracteres)" autocomplete="${isRegister ? "new-password" : "current-password"}" /><button type="button" class="nxl-eye" id="nxExecPassEye" aria-label="Mostrar senha" title="Mostrar senha" aria-pressed="false">&#128065;</button></div></label>
             <button id="nxExecAuthSubmit" type="button" class="nxl-go">${isRegister ? "Criar Minha Conta" : "ENTRAR NA NEXORA.AI"}</button>
-            <button type="button" class="nxl-alt" onclick="window.NexoraSaas.openAuthModal('${isRegister ? "login" : "register"}')">${isRegister ? "Já tenho conta" : "Criar conta"}</button>
+            <button type="button" class="nxl-alt" onclick="window.NexoraSaas.openAuthModal('${isRegister ? "login" : "register"}')">${isRegister ? "Já tenho conta" : "Criar minha conta"}</button>
           </div>
         </section>
       </div>
@@ -630,7 +636,19 @@
     ["nxExecEmail", "nxExecPass", "nxExecName"].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("nxExecAuthSubmit").click(); } }); });
     if (!ov.__nxlBound) {
       ov.__nxlBound = 1;
-      ov.addEventListener("mousemove", (e) => { if (!ov.classList.contains("nx-auth-full") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; const x = (e.clientX / innerWidth - 0.5), y = (e.clientY / innerHeight - 0.5); ov.style.setProperty("--px", (x * -22).toFixed(1) + "px"); ov.style.setProperty("--py", (y * -14).toFixed(1) + "px"); }, { passive: true });
+      let raf = 0, mx = 0, my = 0;
+      ov.addEventListener("mousemove", (e) => {
+        if (!ov.classList.contains("nx-auth-full") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        mx = e.clientX; my = e.clientY;
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const x = mx / innerWidth - 0.5, y = my / innerHeight - 0.5;
+          ov.style.setProperty("--px", (x * -26).toFixed(1) + "px"); ov.style.setProperty("--py", (y * -16).toFixed(1) + "px");
+          ov.style.setProperty("--rx", (y * -7).toFixed(2) + "deg"); ov.style.setProperty("--ry", (x * 9).toFixed(2) + "deg");
+          const g = ov.querySelector(".nxl-glass"); if (g) { const r = g.getBoundingClientRect(); g.style.setProperty("--gx", (((mx - r.left) / r.width) * 100).toFixed(1) + "%"); g.style.setProperty("--gy", (((my - r.top) / r.height) * 100).toFixed(1) + "%"); }
+        });
+      }, { passive: true });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ov.classList.contains("open") && ov.classList.contains("nx-auth-full")) closeModal(); });
     }
     setTimeout(() => { const em = document.getElementById("nxExecEmail"); if (em && !em.value) { try { em.focus({ preventScroll: true }); } catch (_) {} } }, 60);
@@ -670,10 +688,18 @@
     };
   }
 
+  // Remove o token persistido do Supabase deste navegador (sb-*-auth-token): sem ele, atualizar a página não reautentica
+  function purgeStoredSession() {
+    try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (/^sb-.+-auth-token(-code-verifier)?$/.test(k || "")) localStorage.removeItem(k); } } catch (_) {}
+    try { sessionStorage.removeItem("nxStudioEntered"); } catch (_) {}
+  }
+
   async function handleLogout() {
     try {
-      if (state.sb) await state.sb.auth.signOut();
+      const sb = state.sb || (await initSupabaseClient()); // o cliente pode ainda não ter inicializado quando o usuário clica em Sair
+      if (sb) await sb.auth.signOut();
     } catch (_) {}
+    purgeStoredSession(); // mesmo que o signOut falhe (rede/401), a sessão local é encerrada
     state.session = null;
     state.user = null;
     state.credits = null;
@@ -868,6 +894,7 @@
           state.session = newSess || null;
           if (state.session) await refreshProfileFromServer();
           else {
+            if (_evt === "SIGNED_OUT") purgeStoredSession();
             state.user = null;
             state.credits = null;
             state.isAdmin = false;
