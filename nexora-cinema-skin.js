@@ -94,9 +94,23 @@
   }
   function openStudio() {
     var sw = doc.querySelector(".layout");
+    vt(function () { forced = false; applyLanding(); });
     if (!logged && window.NexoraSaas && window.NexoraSaas.openAuthModal) { try { window.NexoraSaas.openAuthModal("login"); } catch (e) {} }
-    if (logged) { vt(function () { forced = false; applyLanding(); }); }
     if (sw && sw.scrollIntoView) sw.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+  // O modal de login só pode abrir por ação do usuário: a varredura gratuita de produções (v5_start) devolve 401 a visitantes no carregamento e abria o modal sobre a Apresentação, bloqueando os cliques
+  function loginGuard() {
+    var ov = null;
+    function watch() {
+      if (ov) return true; ov = doc.getElementById("nxExecOverlay"); if (!ov) return false;
+      new MutationObserver(function () {
+        if (!ov.classList.contains("open") || logged) return;
+        var g = window.NX_PAID && window.NX_PAID.gestureAt || 0;
+        if (Date.now() - g > 2500 && doc.documentElement.classList.contains("nx-landing-on")) { try { window.NexoraSaas.closeModal(); } catch (e) { ov.classList.remove("open"); } }
+      }).observe(ov, { attributes: true, attributeFilter: ["class"] });
+      return true;
+    }
+    if (!watch()) { var n = 0, iv = setInterval(function () { if (watch() || ++n > 60) clearInterval(iv); }, 250); }
   }
   function showLanding() { vt(function () { forced = true; applyLanding(); }); try { window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); } catch (e) { window.scrollTo(0, 0); } }
   function landing() {
@@ -153,11 +167,21 @@
       '<section class="nx-fold nx-footer"><div class="nx-trust"><span>🔒 Pagamentos seguros via Stripe</span><span>🛡️ Estorno automático de créditos em caso de falha</span><span>👁️ Você vê o custo em créditos antes de gerar</span><span>🔐 Login seguro</span></div>' +
       '<div class="nx-foot-links"><b>NEXORA.AI</b><a href="./termos.html" rel="noopener">Termos de Uso</a><a href="./privacidade.html" rel="noopener">Política de Privacidade</a><a href="mailto:comercial@jcaatacadista.com.br">Suporte</a><a href="https://wa.me/5511975381981?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20na%20NEXORA.AI" target="_blank" rel="noopener">Suporte WhatsApp</a></div></section>';
     main.insertBefore(L, main.firstChild);
-    var cta = L.querySelector("#nxLandCta"), ctaIdle = cta.textContent;
-    cta.addEventListener("click", function () { if (cta.getAttribute("data-state") === "loading") return; cta.setAttribute("data-state", "loading"); cta.setAttribute("aria-busy", "true"); cta.textContent = "Abrindo estúdio…"; openStudio(); setTimeout(function () { cta.removeAttribute("data-state"); cta.removeAttribute("aria-busy"); cta.textContent = ctaIdle; }, 1400); });
     var mk = L.querySelector(".nx-mock"); if (mk) tilt(mk);
-    L.querySelector("#nxLandDemo").addEventListener("click", function () { var c = doc.getElementById("nxCmpSection"); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); });
-    L.querySelector("#nxLandClose").addEventListener("click", function () { vt(function () { forced = false; applyLanding(); }); var sw = doc.querySelector(".layout"); if (sw && sw.scrollIntoView) sw.scrollIntoView({ block: "start" }); });
+    var cta = L.querySelector("#nxLandCta"), ctaIdle = cta.textContent;
+    // Cliques da Apresentação por delegação (funcionam mesmo se os botões forem recriados/traduzidos)
+    doc.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest ? e.target.closest("#nxLandCta, #nxLandClose, #nxLandDemo") : null; if (!t) return;
+      if (t.id === "nxLandDemo") {
+        var c = doc.getElementById("nxCmpSection"); if (!c) return;
+        c.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); c.classList.remove("nx-hl"); void c.offsetWidth; c.classList.add("nx-hl"); setTimeout(function () { c.classList.remove("nx-hl"); }, 2600); return;
+      }
+      if (t.id === "nxLandCta") {
+        if (t.getAttribute("data-state") === "loading") return; t.setAttribute("data-state", "loading"); t.setAttribute("aria-busy", "true"); t.textContent = "Abrindo estúdio…";
+        setTimeout(function () { t.removeAttribute("data-state"); t.removeAttribute("aria-busy"); t.textContent = ctaIdle; }, 1400);
+      }
+      openStudio();
+    });
     compare(L); story(L); showcase(L); tabsInit(L); bento(L); viewer(L); thumbbar(); tilt(L.querySelector(".nx-mock"));
     logged = loggedHint(); applyLanding(); doc.documentElement.classList.add("nx-lp-ready");
     watchSession() || retry(watchSession, 300, 40);
@@ -603,6 +627,6 @@
     var map = [[".nx-cmd-btn", "Busca e comandos"], ["#nxExecBtnPlans", "Planos e recarga de créditos"], [".nx-share-btn", "Indique a NEXORA.AI"], [".nx-apres-btn", "Voltar à apresentação"]];
     map.forEach(function (m) { var e = doc.querySelector(m[0]); if (e && !e.getAttribute("data-tip")) e.setAttribute("data-tip", m[1]); });
   }
-  function init() { try { fonts(); background(); cardGlow(); hero(); skipLink(); landing(); sidebar() || retry(sidebar, 400, 40); commandPalette(); cmdButton() || retry(cmdButton, 400, 40); skeletons() || retry(skeletons, 600, 60); studioChrome() || retry(studioChrome, 400, 25); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); soundHooks(); shortcuts(); soundUI() || retry(soundUI, 400, 40); tips(); retry(function () { tips(); return false; }, 1500, 6); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
+  function init() { try { fonts(); background(); loginGuard(); cardGlow(); hero(); skipLink(); landing(); sidebar() || retry(sidebar, 400, 40); commandPalette(); cmdButton() || retry(cmdButton, 400, 40); skeletons() || retry(skeletons, 600, 60); studioChrome() || retry(studioChrome, 400, 25); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); soundHooks(); shortcuts(); soundUI() || retry(soundUI, 400, 40); tips(); retry(function () { tips(); return false; }, 1500, 6); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
 })();
