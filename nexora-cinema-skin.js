@@ -704,7 +704,7 @@
     function pl(u) {
       if (switching) return;
       switching = true;
-      document.querySelectorAll("video").forEach(function(ov){ if (ov !== v) { try { ov.pause(); ov.src = ""; } catch(e){} } }); window._nxBlobCache = window._nxBlobCache || {}; var rawUrl = nxt(); if (window._nxBlobCache[rawUrl]) { v.src = window._nxBlobCache[rawUrl]; } else { v.src = rawUrl; fetch(rawUrl).then(function(r){ return r.blob(); }).then(function(b){ var bu = URL.createObjectURL(b); window._nxBlobCache[rawUrl] = bu; }).catch(function(){}); }
+      v.muted = true; v.playsInline = true; v.src = nxt(); v.load(); var pr = v.play(); if (pr && pr.catch) { pr.catch(function(){ v.muted = true; v.play().catch(function(){}); }); }
       if (u) { v.muted = false; mu.textContent = "🔊"; }
       var p = v.play();
       if (p && p.then) {
