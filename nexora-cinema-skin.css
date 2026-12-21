@@ -920,7 +920,8 @@ html.nx-side nav.mode-switch .mode-btn:hover:not(.active) { background: linear-g
   margin: 0 !important;
 }
 
-/* ==== v=33 Sidebar 100% oculta na Apresentacao e revelada ao rolar para o Estudio ==== */
+
+/* ==== v=34 Sidebar oculta na Apresentacao + Estudio Principal limpo ao rolar ==== */
 html.nx-landing-on:not(.nx-past-landing) .nx-side,
 html.nx-landing-on:not(.nx-past-landing) aside,
 html.nx-landing-on:not(.nx-past-landing) [class*="sidebar"] {
@@ -939,6 +940,11 @@ html.nx-landing-on.nx-past-landing main.shell > *:not(#nxLanding) {
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;
+}
+/* Garante que paineis secundarios (Biblioteca / Publicar) fiquem fechados ate serem clicados */
+#nxMediaLibPanel:not(.nx-open):not([style*="display: block"]),
+#nxSocialPubPanel:not(.nx-open):not([style*="display: block"]) {
+  display: none !important;
 }
 #nxLanding {
   position: relative !important;

@@ -885,7 +885,8 @@
   setTimeout(applyV31, 600);
 })();
 
-/* ==== v=33 Botoes limpos + Sidebar oculta na Apresentacao ate passar do Antes vs Depois ==== */
+
+/* ==== v=34 Apresentacao Limpa + Transicao Direta para Estudio Principal ==== */
 (function () {
   function syncStudioReveal() {
     var landing = document.getElementById("nxLanding");
@@ -893,18 +894,15 @@
       document.documentElement.classList.remove("nx-past-landing");
       return;
     }
-    var cmp = landing.querySelector(".nx-cmp");
-    var triggerY = cmp
-      ? (cmp.getBoundingClientRect().bottom + window.scrollY - window.innerHeight * 0.35)
-      : (landing.getBoundingClientRect().bottom + window.scrollY - window.innerHeight * 0.5);
-    if (window.scrollY >= Math.max(200, triggerY)) {
+    var triggerY = landing.getBoundingClientRect().bottom + window.scrollY - window.innerHeight * 0.45;
+    if (window.scrollY >= Math.max(250, triggerY)) {
       document.documentElement.classList.add("nx-past-landing");
     } else {
       document.documentElement.classList.remove("nx-past-landing");
     }
   }
 
-  function applyV33() {
+  function applyV34() {
     var landing = document.getElementById("nxLanding");
     if (!landing) return;
     landing.querySelectorAll("button, a").forEach(function (el) {
@@ -918,8 +916,8 @@
 
   window.addEventListener("scroll", syncStudioReveal, { passive: true });
   window.addEventListener("resize", syncStudioReveal, { passive: true });
-  var obs = new MutationObserver(applyV33);
+  var obs = new MutationObserver(applyV34);
   obs.observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(applyV33, 80);
-  setTimeout(applyV33, 450);
+  setTimeout(applyV34, 80);
+  setTimeout(applyV34, 450);
 })();
