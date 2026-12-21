@@ -403,7 +403,7 @@
 
   function closeModal() {
     const overlay = document.getElementById("nxExecOverlay");
-    if (overlay) overlay.classList.remove("open");
+    if (overlay) { overlay.classList.remove("open"); overlay.classList.remove("nx-auth-full"); }
   }
 
   function openModal(html) {
@@ -411,6 +411,7 @@
     const overlay = document.getElementById("nxExecOverlay");
     const card = document.getElementById("nxExecModalCard");
     card.innerHTML = html;
+    overlay.classList.remove("nx-auth-full"); // só o login/cadastro usa a tela cheia (openAuthModal a reativa)
     overlay.classList.add("open");
   }
 
@@ -594,29 +595,45 @@
   function openAuthModal(mode = "login") {
     state.authMode = mode;
     const isRegister = mode === "register";
+    const parts = Array.from({ length: 16 }, (_, k) => `<i style="--x:${(k * 37 + 11) % 100}%;--s:${3 + (k % 4)}px;--d:${9 + (k * 7) % 11}s;--l:${-(k * 1.7)}s"></i>`).join("");
     openModal(`
-      <div class="nx-modal-header">
-        <h3 class="nx-modal-title">${isRegister ? "Criar Conta Profissional" : "Acessar NEXORA.AI"}</h3>
-        <button type="button" class="nx-nav-btn" onclick="window.NexoraSaas.closeModal()">Fechar</button>
-      </div>
-      <p class="nx-modal-subtitle">
-        ${isRegister
-          ? "Crie sua conta agora e receba créditos iniciais para produzir seus primeiros anúncios."
-          : "Entre com seu e-mail e senha para carregar seus créditos e criar vídeos e imagens."}
-      </p>
-      <div id="nxExecAuthFb"></div>
-      ${isRegister ? '<input id="nxExecName" type="text" class="nx-input-luxury" placeholder="Seu nome ou nome da loja" />' : ""}
-      <input id="nxExecEmail" type="email" class="nx-input-luxury" placeholder="seu@email.com" autocomplete="email" />
-      <input id="nxExecPass" type="password" class="nx-input-luxury" placeholder="Sua senha (mínimo 6 caracteres)" autocomplete="current-password" />
-      <div style="display:flex;gap:10px;margin-top:6px;">
-        <button id="nxExecAuthSubmit" type="button" class="nx-nav-btn nx-nav-btn-primary" style="flex:1;padding:12px;">
-          ${isRegister ? "Criar Minha Conta" : "Entrar no Estúdio"}
-        </button>
-        <button type="button" class="nx-nav-btn" onclick="window.NexoraSaas.openAuthModal('${isRegister ? "login" : "register"}')">
-          ${isRegister ? "Já tenho conta" : "Criar conta"}
-        </button>
+      <div class="nxl-wrap">
+        <section class="nxl-left" aria-hidden="false">
+          <div class="nxl-bg"></div><div class="nxl-glow"></div><div class="nxl-parts" aria-hidden="true">${parts}</div>
+          <div class="nxl-copy">
+            <h2 class="nxl-title"><span class="nxl-t1">Seu produto.</span><em class="nxl-t2">Sua próxima grande campanha.</em></h2>
+            <p class="nxl-sub">Transforme uma simples fotografia em comerciais cinematográficos, criativos publicitários e conteúdo para suas redes sociais.</p>
+          </div>
+        </section>
+        <section class="nxl-right">
+          <button type="button" class="nxl-close" onclick="window.NexoraSaas.closeModal()">Fechar</button>
+          <div class="nxl-logo" aria-label="NEXORA.AI"><svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><defs><linearGradient id="nxlG" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#38bdf8"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#f5c451"/></linearGradient></defs><rect x="2" y="2" width="40" height="40" rx="12" fill="#0B1324" stroke="url(#nxlG)" stroke-width="2.2"/><path d="M13 30V14L23.5 26.5V14" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 14l5 8-5 8" stroke="url(#nxlG)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><b>NEXORA<span>.AI</span></b></div>
+          <div class="nxl-glass">
+            <h3 class="nxl-h">${isRegister ? "Criar Conta Profissional" : "Acessar NEXORA.AI"}</h3>
+            <p class="nxl-p">${isRegister
+              ? "Crie sua conta agora e receba créditos iniciais para produzir seus primeiros anúncios."
+              : "Entre com seu e-mail e senha para carregar seus créditos e criar vídeos e imagens."}</p>
+            <div id="nxExecAuthFb"></div>
+            ${isRegister ? '<label class="nxl-f"><input id="nxExecName" type="text" class="nxl-in" placeholder="Seu nome ou nome da loja" autocomplete="name" /></label>' : ""}
+            <label class="nxl-f"><span>E-mail</span><input id="nxExecEmail" type="email" class="nxl-in" placeholder="seu@email.com" autocomplete="email" /></label>
+            <label class="nxl-f"><span>Senha</span><div class="nxl-pw"><input id="nxExecPass" type="password" class="nxl-in" placeholder="Sua senha (mínimo 6 caracteres)" autocomplete="${isRegister ? "new-password" : "current-password"}" /><button type="button" class="nxl-eye" id="nxExecPassEye" aria-label="Mostrar senha" title="Mostrar senha" aria-pressed="false">&#128065;</button></div></label>
+            <button id="nxExecAuthSubmit" type="button" class="nxl-go">${isRegister ? "Criar Minha Conta" : "ENTRAR NA NEXORA.AI"}</button>
+            <button type="button" class="nxl-alt" onclick="window.NexoraSaas.openAuthModal('${isRegister ? "login" : "register"}')">${isRegister ? "Já tenho conta" : "Criar conta"}</button>
+          </div>
+        </section>
       </div>
     `);
+    const ov = document.getElementById("nxExecOverlay");
+    ov.classList.add("nx-auth-full");
+    const eye = document.getElementById("nxExecPassEye"), pw = document.getElementById("nxExecPass");
+    if (eye && pw) eye.onclick = () => { const show = pw.type === "password"; pw.type = show ? "text" : "password"; eye.setAttribute("aria-pressed", show ? "true" : "false"); eye.classList.toggle("on", show); };
+    ["nxExecEmail", "nxExecPass", "nxExecName"].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("nxExecAuthSubmit").click(); } }); });
+    if (!ov.__nxlBound) {
+      ov.__nxlBound = 1;
+      ov.addEventListener("mousemove", (e) => { if (!ov.classList.contains("nx-auth-full") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; const x = (e.clientX / innerWidth - 0.5), y = (e.clientY / innerHeight - 0.5); ov.style.setProperty("--px", (x * -22).toFixed(1) + "px"); ov.style.setProperty("--py", (y * -14).toFixed(1) + "px"); }, { passive: true });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ov.classList.contains("open") && ov.classList.contains("nx-auth-full")) closeModal(); });
+    }
+    setTimeout(() => { const em = document.getElementById("nxExecEmail"); if (em && !em.value) { try { em.focus({ preventScroll: true }); } catch (_) {} } }, 60);
 
     document.getElementById("nxExecAuthSubmit").onclick = async () => {
       const fb = document.getElementById("nxExecAuthFb");

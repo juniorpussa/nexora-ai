@@ -100,7 +100,10 @@
     if (lastOn !== null && lastOn !== on) { try { window.scrollTo(0, 0); } catch (e) {} }  // troca de ambiente: sempre no topo da página de destino
     lastOn = on;
   }
-  function setLogged(v) { if (v === logged) return; logged = v; forced = v ? true : null; applyLanding(); if (v) { try { window.scrollTo(0, 0); } catch (e) {} } }  // login -> APRESENTAÇÃO (o estúdio só abre pelo ACESSAR STUDIO)
+  // Entrada no estúdio = ação explícita do usuário (ACESSAR STUDIO). Marca por aba (sessionStorage); novo login, logout e "Apresentação" a limpam
+  function stGet() { try { return sessionStorage.getItem("nxStudioEntered") === "1"; } catch (e) { return false; } }
+  function stSet(v) { try { if (v) sessionStorage.setItem("nxStudioEntered", "1"); else sessionStorage.removeItem("nxStudioEntered"); } catch (e) {} }
+  function setLogged(v) { if (v === logged) return; logged = v; stSet(false); forced = v ? true : null; applyLanding(); if (v) { try { window.scrollTo(0, 0); } catch (e) {} } }  // login -> APRESENTAÇÃO (o estúdio só abre pelo ACESSAR STUDIO)
   function watchSession() {
     var bar = doc.getElementById("nxExecTopBar"); if (!bar) return false;
     function check() { var e = doc.getElementById("nxExecUserEmail"), has = !!(e && e.textContent.trim()); if (has) { seenEmail = true; setLogged(true); } else if (seenEmail) { seenEmail = false; setLogged(false); } }
@@ -110,7 +113,7 @@
   function openStudio() {
     // visitante: abre o login existente e permanece na apresentação; ao autenticar, setLogged(true) leva à apresentação (topo). Autenticado: entra direto
     if (!logged) { if (window.NexoraSaas && window.NexoraSaas.openAuthModal) { try { window.NexoraSaas.openAuthModal("login"); } catch (e) {} } return; }
-    vt(function () { forced = false; applyLanding(); });
+    stSet(true); vt(function () { forced = false; applyLanding(); });
   }
   // O modal de login só pode abrir por ação do usuário: a varredura gratuita de produções (v5_start) devolve 401 a visitantes no carregamento e abria o modal sobre a Apresentação, bloqueando os cliques
   function loginGuard() {
@@ -126,7 +129,7 @@
     }
     if (!watch()) { var n = 0, iv = setInterval(function () { if (watch() || ++n > 60) clearInterval(iv); }, 250); }
   }
-  function showLanding() { vt(function () { forced = true; applyLanding(); }); try { window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); } catch (e) { window.scrollTo(0, 0); } }
+  function showLanding() { stSet(false); vt(function () { forced = true; applyLanding(); }); try { window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); } catch (e) { window.scrollTo(0, 0); } }
   function landing() {
     if (doc.getElementById("nxLanding")) return;
     var main = doc.querySelector("main.shell, main"); if (!main) return;
@@ -202,7 +205,7 @@
       openStudio();
     });
     compare(L); story(L); showcase(L); tabsInit(L); bento(L); viewer(L); thumbbar(); tilt(L.querySelector(".nx-mock"));
-    logged = loggedHint(); applyLanding(); doc.documentElement.classList.add("nx-lp-ready");
+    logged = loggedHint(); forced = (logged && !stGet()) ? true : null; applyLanding(); doc.documentElement.classList.add("nx-lp-ready");
     watchSession() || retry(watchSession, 300, 40);
     // botão "Apresentação" ao lado da logo + clique na logo reabrem a landing
     retry(function () {
@@ -487,7 +490,7 @@
   var cmdOpen = false, cmdIdx = 0, cmdList = [];
   function goStudio() {
     if (!logged) { if (window.NexoraSaas && window.NexoraSaas.openAuthModal) { try { window.NexoraSaas.openAuthModal("login"); } catch (e) {} } return false; }
-    if (doc.documentElement.classList.contains("nx-landing-on")) { forced = false; applyLanding(); }
+    if (doc.documentElement.classList.contains("nx-landing-on")) { stSet(true); forced = false; applyLanding(); }
     return true;
   }
   function clickMode(m) { return function () { if (!goStudio()) return; var b = doc.querySelector('.mode-btn[data-mode="' + m + '"]'); if (b) b.click(); }; }
@@ -753,17 +756,29 @@
     });
     mu.addEventListener("click", function (e) {
       e.stopPropagation();
-      v.muted = !v.muted;
-      mu.textContent = v.muted ? "🔇" : "🔊";
+      v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = 1;
+      syncMu();
       if (v.paused) v.play().catch(function () {});
     });
+    function syncMu() { mu.textContent = (v.muted || v.volume === 0) ? "🔇" : "🔊"; }
+    Array.prototype.forEach.call(vids, function (el) { el.addEventListener("volumechange", function () { if (el === v) syncMu(); }); });
+    // Ver Demo de 15s: reinicia o comercial atual COM áudio, direto do clique (gesto do usuário); nenhum outro vídeo fica com som
+    function demoWithSound() {
+      try { back.muted = true; back.pause(); } catch (e) {}
+      var ip = document.querySelector(".ipx-v"); if (ip) ip.muted = true;
+      v.removeAttribute("muted"); v.defaultMuted = false; v.muted = false; v.volume = 1;
+      try { v.currentTime = 0; } catch (e) {}
+      var pr = v.play();
+      if (pr && pr.catch) pr.catch(function () { v.muted = true; syncMu(); v.play().catch(function () {}); });
+      syncMu();
+    }
     nx.addEventListener("click", function (e) { e.stopPropagation(); pl(false); });
     m.addEventListener("click", function () { pl(false); });
     if (demoBtn) {
       demoBtn.addEventListener("click", function (e) {
         e.preventDefault(); e.stopImmediatePropagation();
         m.scrollIntoView({ behavior: "smooth", block: "center" });
-        pl(true);
+        demoWithSound();
       }, true);
     }
     if (!l.querySelector(".nx-legal-disclaimer")) {
