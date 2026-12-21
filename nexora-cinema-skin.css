@@ -871,3 +871,6 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
 .nx-herobg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 5, 10, .55) 0%, rgba(4, 5, 10, .15) 55%, transparent 100%); }
 @media (max-width: 768px) { .nx-herobg::after { background: linear-gradient(180deg, rgba(4, 5, 10, .45), rgba(4, 5, 10, .25)); } }
 @media (prefers-reduced-motion: reduce) { .nx-herobg-layer { transition: none; } .nx-herobg-par { transform: none !important; } }
+
+/* === v59: contraste do titulo da hero — sombra suave localizada (drop-shadow preserva o degradê do texto) === */
+.nx-fold1 .nx-land-title { filter: drop-shadow(0 0 2px rgba(2, 3, 8, .7)) drop-shadow(0 2px 12px rgba(2, 3, 8, .95)) drop-shadow(0 4px 30px rgba(2, 3, 8, .9)); }
