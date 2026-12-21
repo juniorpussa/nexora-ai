@@ -1458,7 +1458,7 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
           <!-- V55: CAPTURA 1-CLIQUE (Bookmarklet + galeria rápida) -->
           <div class="nx-bm-box" id="nxBmBox">
             <div class="nx-bm-row">
-              <a class="nx-bm-btn" id="nxBmLink" draggable="true" href="javascript:(function(){var w=null;try{w=window.open('about:blank','_blank')}catch(e){}try{var q=function(sel){return Array.prototype.slice.call(document.querySelectorAll(sel))};var meta=function(p){var e=document.querySelector('meta[property='+String.fromCharCode(34)+p+String.fromCharCode(34)+']');return e?e.content:''};var t=(meta('og:title')||(document.querySelector('h1')||{}).innerText||document.title||'').trim();var d=(meta('og:description')||(document.querySelector('meta[name=description]')||{}).content||'').trim();var s=q('table tr,li,dl div').map(function(e){return(e.innerText||'').replace(/\s+/g,' ').trim()}).filter(function(x){return x.length>5&amp;&amp;x.length<120&amp;&amp;x.indexOf(':')>0}).slice(0,16).join('; ');var seen={},im=[],el=[];var add=function(u,node){if(!u||u.indexOf('http')!==0)return;if(/avt|avatar|emoji|logo|icon|sprite/i.test(u))return;var k=u.split('~')[0].split('?')[0];if(seen[k])return;seen[k]=1;im.push(u);el.push(node||null)};add(meta('og:image'),null);q('img').forEach(function(i){var nw=i.naturalWidth||0;if(nw>=150||(!nw&amp;&amp;(i.width||0)>=150)){add(i.currentSrc||i.src||i.getAttribute('data-src'),i)}});im=im.slice(0,8);el=el.slice(0,8);var total=0;var conv=function(u,node,idx){return new Promise(function(res){if(idx>5){res('');return}var done=false;var fin=function(v){if(!done){done=true;res(v||'')}};setTimeout(function(){fin('')},4000);try{var m=new Image();m.crossOrigin='anonymous';m.onload=function(){try{var mx=Math.max(m.naturalWidth,m.naturalHeight);if(m.naturalWidth<150){fin('');return}var sc=mx>720?720/mx:1;var c=document.createElement('canvas');c.width=Math.round(m.naturalWidth*sc);c.height=Math.round(m.naturalHeight*sc);c.getContext('2d').drawImage(m,0,0,c.width,c.height);var dt=c.toDataURL('image/jpeg',0.85);if(total+dt.length>1300000){fin('');return}total+=dt.length;fin(dt)}catch(e){fin('')}};m.onerror=function(){fin('')};m.src=u}catch(e){fin('')}})};Promise.all(im.map(function(u,idx){return conv(u,el[idx],idx)})).then(function(x){var p={t:t.slice(0,200),d:d.slice(0,600),s:s.slice(0,700),i:im,x:x};if(!im.length){if(w)w.close();alert('Nenhuma foto encontrada. Abra a pagina do produto no TikTok Shop e clique de novo.');return}var url='https://nexora-ai-czd.pages.dev/#nexora_import='+encodeURIComponent(JSON.stringify(p));if(w){w.location.href=url}else{window.open(url,'_blank')}})}catch(e){if(w)w.close();alert('NEXORA: '+e.message)}})();" onclick="alert('Arraste este botão para a barra de favoritos do navegador. Depois, abra o produto no TikTok Shop e clique no favorito.');return false;">🧲 Puxar do TikTok Shop</a>
+              <a class="nx-bm-btn" id="nxBmLink" draggable="true" href="javascript:(function(){var w=null;try{w=window.open('about:blank','_blank')}catch(e){}try{var q=function(sel){return Array.prototype.slice.call(document.querySelectorAll(sel))};var meta=function(p){var e=document.querySelector('meta[property='+String.fromCharCode(34)+p+String.fromCharCode(34)+']');return e?e.content:''};var t=(meta('og:title')||(document.querySelector('h1')||{}).innerText||document.title||'').trim();var d=(meta('og:description')||(document.querySelector('meta[name=description]')||{}).content||'').trim();var s=q('table tr,li,dl div').map(function(e){return(e.innerText||'').replace(/\s+/g,' ').trim()}).filter(function(x){return x.length>5&amp;&amp;x.length<120&amp;&amp;x.indexOf(':')>0}).slice(0,16).join('; ');var seen={},im=[],el=[];var add=function(u,node){if(!u||u.indexOf('http')!==0)return;if(/avt|avatar|emoji|logo|icon|sprite/i.test(u))return;var k=u.split('~')[0].split('?')[0];if(seen[k])return;seen[k]=1;im.push(u);el.push(node||null)};add(meta('og:image'),null);q('img').forEach(function(i){var nw=i.naturalWidth||0;if(nw>=150||(!nw&amp;&amp;(i.width||0)>=150)){add(i.currentSrc||i.src||i.getAttribute('data-src'),i)}});im=im.slice(0,8);el=el.slice(0,8);var total=0;var conv=function(u,node,idx){return new Promise(function(res){if(idx>5){res('');return}var done=false;var fin=function(v){if(!done){done=true;res(v||'')}};setTimeout(function(){fin('')},4000);try{var m=new Image();m.crossOrigin='anonymous';m.onload=function(){try{var mx=Math.max(m.naturalWidth,m.naturalHeight);if(m.naturalWidth<150){fin('');return}var sc=mx>720?720/mx:1;var c=document.createElement('canvas');c.width=Math.round(m.naturalWidth*sc);c.height=Math.round(m.naturalHeight*sc);c.getContext('2d').drawImage(m,0,0,c.width,c.height);var dt=c.toDataURL('image/jpeg',0.85);if(total+dt.length>1300000){fin('');return}total+=dt.length;fin(dt)}catch(e){fin('')}};m.onerror=function(){fin('')};m.src=u}catch(e){fin('')}})};Promise.all(im.map(function(u,idx){return conv(u,el[idx],idx)})).then(function(x){var p={t:t.slice(0,200),d:d.slice(0,600),s:s.slice(0,700),i:im,x:x,url:location.href};if(!im.length){if(w)w.close();alert('Nenhuma foto encontrada. Abra a pagina do produto no TikTok Shop e clique de novo.');return}var url='https://nexora-ai-czd.pages.dev/#nexora_import='+encodeURIComponent(JSON.stringify(p));if(w){w.location.href=url}else{window.open(url,'_blank')}})}catch(e){if(w)w.close();alert('NEXORA: '+e.message)}})();" onclick="alert('Arraste este botão para a barra de favoritos do navegador. Depois, abra o produto no TikTok Shop e clique no favorito.');return false;">🧲 Puxar do TikTok Shop</a>
               <span class="nx-bm-hint">Arraste o botão para a barra de favoritos. No TikTok Shop, abra o produto e clique nele: título, descrição e até 8 fotos (com a assinatura original do TikTok) chegam aqui.</span>
             </div>
             <details id="nxCapDetails" style="display:none;">
@@ -8506,6 +8506,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     function renderResultStage(out, session, audioSummary, aiMusicUrl, aiVoiceUrl, noteMsg) {
+      window.NX_ML_MARK?.(out?.videoUrl,session?.mlContext,"video","Superprodução",session?.mlContext?.context.name||"Vídeo Superprodução");
       /* v8.5.3: a retomada só é encerrada quando o MP4 foi efetivamente montado e exportado */
       try { if (out && (out.videoUrl || out.videoBlob) && (window.__nxV5PartialGo || window.__nxV5FinalizeGo) && window.NX_V5 && window.NX_V5.resumeComplete) window.NX_V5.resumeComplete(); } catch (e) {}
       const isCleanOut = Boolean(out && out.isCleanMute);
@@ -8777,6 +8778,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function executeRemoveBackground() {
+      const mlContext=window.NX_ML_CONTEXT?.();
       if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
       activeRunController = new AbortController();
       setAllButtonsDisabled(true);
@@ -8794,6 +8796,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const pngBlob = await fetchMediaBlob(res.imageUrl);
         const pngDataUrl = await blobToDataUrl(pngBlob);
         const pngBase64 = pngDataUrl.split(",")[1] || "";
+        window.NX_ML_MARK?.(pngDataUrl,mlContext,"image","Remover Fundo",mlContext?.context.name||"PNG sem fundo");
 
         stage.innerHTML = `
           <img class="preview-png checker-bg" src="${pngDataUrl}" alt="PNG Sem Fundo" />
@@ -8895,6 +8898,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     });
 
     btnOnlyImg.addEventListener("click", async () => {
+      const mlContext=window.NX_ML_CONTEXT?.();
       if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
       const dna = generateUniqueDNA();
       activeRunController = new AbortController();
@@ -8908,6 +8912,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const q = await callApi({ task: "submit_scene", aspectRatio: "9:16", imageBase64: uploadedBase64, mimeType: uploadedMime, imagePrompt: buildStandaloneImagePrompt(selectedImgModel, dna) }, 30000, activeRunController.signal);
         const r = await pollFalJob(q, (s) => { stTxt = s; }, activeRunController.signal);
         clearInterval(uiClock);
+        window.NX_ML_MARK?.(r.imageUrl,mlContext,"image","Superprodução",mlContext?.context.name||"Imagem 9:16");
         stage.innerHTML = `
           <img class="preview-916" src="${r.imageUrl}" alt="Imagem 9:16" />
           <div class="dl-box">
@@ -9266,6 +9271,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const nxRR0 = window.__nxV5ResumeRun, finalizeMode = Boolean(window.__nxV5FinalizeGo && nxRR0 && Array.isArray(nxRR0.urls) && nxRR0.urls.length > 0 && nxRR0.urls.every(Boolean));
       /* v8.5.3: os marcadores de retomada (FinalizeGo/PartialGo) NÃO são consumidos aqui: só resumeComplete (após o MP4 exportado) ou 'Criar novo comercial' os limpam */
       const nxResumeActive = Boolean(window.__nxV5PartialGo && nxRR0 && nxRR0.sec && Array.isArray(nxRR0.urls));
+      const mlContext=(finalizeMode||nxResumeActive)?null:window.NX_ML_CONTEXT?.();
       // v8.5.2: RETOMADA PARCIAL — com foto higienizada/Hero e mockups restaurados do navegador, nada é refeito; sem eles, vale o fluxo normal (reenviar a MESMA foto) com custo já confirmado no painel
       const partialRestored = Boolean(window.__nxV5PartialGo && nxRR0 && nxRR0.snap && window.__nxHeroPngDataUrl && nxRR0.count < nxRR0.total);
       if (!uploadedBase64 && !finalizeMode && !partialRestored) { stage.innerHTML = nxResumeActive ? `<div class="err-msg">♻ Retomada (${nxRR0.sec}s, ${nxRR0.count}/${nxRR0.total} clipes salvos): envie a MESMA foto do produto e clique de novo em RETOMAR SOMENTE ETAPAS PENDENTES. Nada foi gerado nem cobrado.</div>` : `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
@@ -10510,6 +10516,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const exportVoiceBuf = isCleanExportNow ? null : voiceBuf;
 
         lastMasterSession = {
+          mlContext,
           nxV5On,
           mediaItems,
           targetSec,
@@ -11306,6 +11313,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // v5.5.2 SINGLE-FLIGHT por hash da imagem: o mesmo arquivo/link (importação dispara várias chamadas) nunca abre uma 2ª higienização em paralelo
       const nxImgSig = String(sourceCandidate.length) + ":" + String(sourceCandidate).slice(-48);
       if (nxPrevFlight && nxPrevFlightSig === nxImgSig) { window.__nxHeroGenPromise = nxPrevFlight; return nxPrevFlight; }
+      const mlContext=window.NX_ML_CONTEXT?.();
       const nxMyRunId = (window.__nxHeroRunSeq = (window.__nxHeroRunSeq || 0) + 1);
       window.__nxHeroRunId = nxMyRunId; window.__nxHeroGenSig = nxImgSig;
       const nxIsCurrentRun = () => window.__nxHeroRunId === nxMyRunId;
@@ -11649,6 +11657,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           };
           window.nexora3Angles = [heroEntry];
           window.nexora6Angles = [heroEntry];
+          window.NX_ML_MARK?.(transparent916DataUrl,mlContext,"image","Superprodução","Hero Frontal");
           window.__nxHeroPngDataUrl = transparent916DataUrl;
           window.__nxHeroPngRemoteUrl = angle1Url || "";
           window.__nxSideAnglePngDataUrl = "";
@@ -11744,6 +11753,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               };
               window.nexora3Angles = [heroEntry, sideEntry];
               window.nexora6Angles = [heroEntry, sideEntry];
+              window.NX_ML_MARK?.(sidePng916,mlContext,"image","Superprodução","2º ângulo");
               window.__nxSideAnglePngDataUrl = sidePng916;
               window.__nxSideAngleRemoteUrl = sideCutUrl || rSide.imageUrl || "";
               if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
@@ -11815,6 +11825,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             };
             window.nexora3Angles = [safeEntry];
             window.nexora6Angles = [safeEntry];
+            window.NX_ML_MARK?.(nxSafeUrl,mlContext,"image","Superprodução","Hero Frontal");
             window.__nxHeroPngDataUrl = nxSafeUrl; window.__nxHeroCleanOk = true; window.__nxHandCleanState = "ok";
             setAngleSlotState(0, `<img src="${nxSafeUrl}" alt="1. Frontal Hero (Higienizado)" />`, true);
             if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
@@ -18902,6 +18913,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   };
   // v98: reset TOTAL ao trocar de produto (Novo Produto / Puxar do Link / nova foto): nada do produto anterior sobrevive
   window.NX_HARD_RESET_PRODUCT = function () {
+    window.NX_ML_ORIGIN=null; window.NX_PAGE_CTX=null;
     try { window.NexoraPrints.clear(); } catch {}
     window.NX_PRODUCT_SPECS = null;
     window.__nxDirector = null; window.__nxLockedEnv = ""; window.nxProductEssence = ""; window.__nxDirectorImg = "";
@@ -19179,7 +19191,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (isTk && window.NX_EXT_PRESENT && typeof window.NX_EXT_FETCH === "function" && typeof window.NX_HANDLE_CAPTURE === "function") {
         linkMsg("Extensão NEXORA lendo o TikTok Shop em segundo plano...", "#fde047");
         const payload = await window.NX_EXT_FETCH(/^https?:/i.test(url) ? url : `https://${url}`);
-        if (payload) { window.NX_HANDLE_CAPTURE(payload); linkMsg("Produto capturado pela extensão — o vídeo começa a ser montado automaticamente.", "#86efac"); return; }
+        if (payload) { payload.url = /^https?:\/\//i.test(url) ? url : `https://${url}`; window.NX_HANDLE_CAPTURE(payload); linkMsg("Produto capturado pela extensão — o vídeo começa a ser montado automaticamente.", "#86efac"); return; }
       }
       const linkKey = "nx_link_v2_" + url.replace(/^https?:\/\//i, "").replace(/[?#].*$/, "").slice(0, 160);
       let data = null;
@@ -19224,11 +19236,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const imgs = data.images.filter((u) => /^https:\/\//i.test(String(u))).slice(0, 12);
         const x = imgs.map((u) => (u === data.imageUrl && data.imageDataUrl ? data.imageDataUrl : ""));
         linkMsg("Analisando TODAS as fotos da galeria (descartando variações lado a lado)...", "#fde047");
-        window.NX_HANDLE_CAPTURE({ t: data.productName || data.pageTitle || "", d: data.visualDescription || "", s: data.specsSummary || "", i: imgs, x });
+        window.NX_HANDLE_CAPTURE({ t: data.productName || data.pageTitle || "", d: data.visualDescription || "", s: data.specsSummary || "", i: imgs, x, url: /^https?:\/\//i.test(url) ? url : `https://${url}` });
         window.NX_PRODUCT_SPECS = { specsSummary: String(data.specsSummary || ""), restrictions: Array.isArray(data.restrictions) ? data.restrictions : [] };
         linkMsg(`Importado: ${data.productName || "produto"} — IA filtrando 1 única unidade e gerando os 2 ângulos PNG...`, "#86efac");
         return;
       }
+      window.NX_ML_SET_ORIGIN?.({sourceUrl:/^https?:\/\//i.test(url)?url:`https://${url}`,name:data.productName||data.pageTitle||"",description:data.visualDescription||"",specsSummary:data.specsSummary||"",restrictions:data.restrictions||[],imageUrls:Array.isArray(data.images)?data.images:[]});
       const needsIsoDirect = Boolean(data.needsIsolation);
       linkMsg(
         needsIsoDirect
@@ -19335,11 +19348,11 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=40"></script>
-  <script src="./nexora-cinema-ui.js?v=37"></script>
+  <script src="./nexora-cinema-ui.js?v=38"></script>
   <script src="./creative-intelligence-bridge.js?v=36"></script>
-  <script src="./creative-intelligence-embed.js?v=39"></script>
+  <script src="./creative-intelligence-embed.js?v=40"></script>
   <script src="./social-publisher.js?v=36"></script>
-  <script src="./media-library.js?v=37"></script>
+  <script src="./media-library.js?v=38"></script>
   <script src="./nexora-director.js?v=36"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>

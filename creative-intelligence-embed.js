@@ -7,7 +7,7 @@
 // pure CSS (body.nx-ci-open), so any running video job and every field keep their state.
 (function () {
   "use strict";
-  var FRAME_SRC = "/creative-intelligence.html?embed=1&v=13";
+  var FRAME_SRC = "/creative-intelligence.html?embed=1&v=14";
   var frame = null, panel = null, tab = null, nav = null, ready = false, opened = false, timer = 0, lastSig = "", lastInfo = "";
   function $(id) { return document.getElementById(id); }
   function val(id) { var e = $(id); return e && typeof e.value === "string" ? e.value.trim() : ""; }
@@ -93,7 +93,7 @@
       if (sig === lastSig) return;
       var data = hero || (photoSig() ? await readPhoto() : "");
       lastSig = sig;
-      frame.contentWindow.postMessage({ v: 1, type: "nx-ci-handoff", name: name, niche: n, visual: visual, image: data ? { data: data, kind: kind } : null }, location.origin);
+      frame.contentWindow.postMessage({ v: 1, type: "nx-ci-handoff", name: name, niche: n, visual: visual, image: data ? { data: data, kind: kind } : null, productContext: data ? window.NX_ML_CONTEXT_FOR?.(data) : null }, location.origin);
       setInfo(data
         ? "Herdado do NEXORA: " + (kind === "hero" ? "Hero PNG higienizado" : "foto original (o Hero ainda está processando — troca sozinho quando ficar pronto)") + (name ? " · " + name : "") + (n ? " · nicho: " + n : "") + (visual ? " · descrição visual" : "")
         : "Envie a foto ou o link do produto na tela principal; os dados aparecem aqui automaticamente.");

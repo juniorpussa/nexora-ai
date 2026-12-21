@@ -2433,6 +2433,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
     }
     // payload {t,d,s,i,x} vindo do favorito, da extensão (aba oculta) ou de qualquer outra captura
     function handlePayload(p) {
+      window.NX_ML_SET_ORIGIN?.({sourceUrl:typeof p.url==="string"?p.url:"",name:String(p.t||""),description:String(p.d||""),specsSummary:String(p.s||""),imageUrls:Array.isArray(p.i)?p.i:[]});
       p.x = (Array.isArray(p.x) ? p.x : []).filter((_, k) => /^https:\/\//i.test(String((p.i || [])[k] || "")));
       const urls = (Array.isArray(p.i) ? p.i : []).filter((u) => /^https:\/\//i.test(String(u))).slice(0, 12);
       const name = cleanText(p.t, 60);

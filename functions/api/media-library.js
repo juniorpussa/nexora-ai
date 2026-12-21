@@ -4,7 +4,7 @@ const BUCKET = "nexora-social-media";
 const MAX_BYTES = 50 * 1024 * 1024;
 const TYPES = { "image/png": ["image", "png"], "image/jpeg": ["image", "jpg"], "image/webp": ["image", "webp"], "video/mp4": ["video", "mp4"] };
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const COLS = "id,media_type,source_module,title,file_url,storage_path,mime_type,width,height,created_at";
+const COLS = "id,media_type,source_module,title,file_url,storage_path,mime_type,width,height,created_at,product_context";
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const fail = (code, status, extra) => json({ ok: false, code, ...(extra || {}) }, status);
@@ -20,6 +20,17 @@ function isPublicHttps(v) {
     const h = u.hostname.toLowerCase();
     return u.protocol === "https:" && !u.username && !u.password && !u.port && h.includes(".") && !/^(localhost|.*\.local|.*\.internal)$/.test(h) && !/^[\d.]+$/.test(h) && !h.startsWith("[");
   } catch (_) { return false; }
+}
+function productContext(raw) {
+  const p = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const out = {};
+  for (const [key, max] of Object.entries({ name: 500, description: 16000, visual: 8000, macro: 4000, niche: 250, specsSummary: 16000 })) {
+    if (typeof p[key] === "string" && p[key].trim()) out[key] = clean(p[key], max);
+  }
+  if (typeof p.sourceUrl === "string" && p.sourceUrl.length <= 4000 && isPublicHttps(p.sourceUrl)) out.sourceUrl = p.sourceUrl;
+  if (Array.isArray(p.imageUrls)) out.imageUrls = p.imageUrls.filter(u => typeof u === "string" && u.length <= 4000 && isPublicHttps(u)).slice(0, 12);
+  if (Array.isArray(p.restrictions)) out.restrictions = p.restrictions.filter(x => typeof x === "string").slice(0, 30).map(x => clean(x, 1000));
+  return out;
 }
 async function authUser(env, request) {
   const tok = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
@@ -72,23 +83,33 @@ async function register(env, uid, row) {
 }
 
 async function actCreate(env, user, request) {
-  const ct = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  let meta, bytes = null, mime = "";
+  let ct = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  let meta, bytes = null, mime = "", context = {};
   if (ct === "application/json") {
     const t = await request.text().catch(() => "");
-    if (t.length > 16 * 1024) return fail("PAYLOAD_GRANDE", 413);
+    if (t.length > 256 * 1024) return fail("PAYLOAD_GRANDE", 413);
     try { meta = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
     if (!isPublicHttps(meta?.fileUrl)) return fail("URL_PUBLICA_INVALIDA", 400, { message: "Informe uma URL pública https da mídia." });
     const mt = meta.mediaType === "video" ? "video" : meta.mediaType === "image" ? "image" : "";
     if (!mt) return fail("TIPO_DE_MIDIA_INVALIDO", 400);
-    const row = { media_type: mt, source_module: clean(meta.sourceModule, 60) || null, title: clean(meta.title, 160) || null, file_url: String(meta.fileUrl).slice(0, 2000), storage_path: null, mime_type: clean(meta.mimeType, 60) || null, width: dim(meta.width), height: dim(meta.height) };
+    const row = { media_type: mt, source_module: clean(meta.sourceModule, 60) || null, title: clean(meta.title, 160) || null, file_url: String(meta.fileUrl).slice(0, 2000), storage_path: null, mime_type: clean(meta.mimeType, 60) || null, width: dim(meta.width), height: dim(meta.height), product_context: productContext(meta.productContext) };
     const out = await register(env, user.id, row);
     return out.error ? fail("SALVAR_FALHOU", 502, { message: "Não foi possível salvar na biblioteca. Motivo: " + out.error }) : json({ ok: true, duplicate: out.duplicate, item: out.item });
+  }
+  if (ct === "multipart/form-data") {
+    if (Number(request.headers.get("content-length") || 0) > MAX_BYTES + 256 * 1024) return fail("ARQUIVO_GRANDE", 413);
+    const form = await request.formData().catch(() => null);
+    const file = form?.get("file"), raw = form?.get("productContext") || "{}";
+    if (!file || typeof file.arrayBuffer !== "function" || typeof raw !== "string" || raw.length > 256 * 1024) return fail("PAYLOAD_INVALIDO", 400);
+    if (file.size > MAX_BYTES) return fail("ARQUIVO_GRANDE", 413);
+    try { context = productContext(JSON.parse(raw)); } catch (_) { return fail("JSON_INVALIDO", 400); }
+    ct = String(file.type || "").toLowerCase();
+    bytes = await file.arrayBuffer();
   }
   const spec = TYPES[ct];
   if (!spec) return fail("TIPO_DE_ARQUIVO_INVALIDO", 415, { message: "Envie PNG, JPG, WebP ou MP4." });
   if (Number(request.headers.get("content-length") || 0) > MAX_BYTES) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
-  bytes = await request.arrayBuffer(); mime = ct;
+  if (!bytes) bytes = await request.arrayBuffer(); mime = ct;
   if (!bytes.byteLength) return fail("ARQUIVO_VAZIO", 400);
   if (bytes.byteLength > MAX_BYTES) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
   const hdr = (k) => { try { return decodeURIComponent(request.headers.get(k) || ""); } catch (_) { return ""; } };
@@ -99,7 +120,7 @@ async function actCreate(env, user, request) {
   if (dup) return json({ ok: true, duplicate: true, item: dup });
   const up = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": mime, "x-upsert": "true" }, body: bytes }).catch((e) => ({ _err: e }));
   if (!up || up._err || !up.ok) return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível enviar a mídia ao Storage. Motivo: " + await dbError(up?._err ? null : up, up?._err) });
-  const row = { media_type: spec[0], source_module: clean(hdr("x-source-module"), 60) || null, title: clean(hdr("x-title"), 160) || null, file_url: fileUrl, storage_path: path, mime_type: mime, width: dim(hdr("x-width")), height: dim(hdr("x-height")) };
+  const row = { media_type: spec[0], source_module: clean(hdr("x-source-module"), 60) || null, title: clean(hdr("x-title"), 160) || null, file_url: fileUrl, storage_path: path, mime_type: mime, width: dim(hdr("x-width")), height: dim(hdr("x-height")), product_context: context };
   const out = await register(env, user.id, row);
   if (out.error) return fail("SALVAR_FALHOU", 502, { message: "Não foi possível salvar na biblioteca. Motivo: " + out.error });
   return json({ ok: true, duplicate: out.duplicate, item: out.item });

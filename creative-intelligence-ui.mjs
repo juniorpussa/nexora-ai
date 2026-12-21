@@ -219,7 +219,7 @@ async function sourceFromData(data,name,niche){
   poster=null;
   let owner="";try{owner=libraryOwner(await auth.getAccessToken());}catch(_){}
   const rec=owner?await idbGet("ci_scene_cache","posters",owner+"|"+refSig+"|"+$("fmt").value):null;
-  if(rec&&rec.data&&rec.texts&&Date.now()-rec.ts<7*864e5){poster={data:rec.data,texts:rec.texts,fmt:$("fmt").value,owner,key:refSig,name:rec.name||"",libraryState:rec.libraryState==="saved"?"saved":"failed",ts:rec.ts};setTexts(rec.texts);copyTouched=true;msg("Criativo restaurado do cache local deste navegador (sem custo).","ok");}
+  if(rec&&rec.data&&rec.texts&&Date.now()-rec.ts<7*864e5){poster={data:rec.data,texts:rec.texts,fmt:$("fmt").value,owner,key:refSig,name:rec.name||"",productContext:rec.productContext||{},libraryState:rec.libraryState==="saved"?"saved":"failed",ts:rec.ts};setTexts(rec.texts);copyTouched=true;msg("Criativo restaurado do cache local deste navegador (sem custo).","ok");}
   showPoster();
 }
 async function sourceData(file){
@@ -227,7 +227,7 @@ async function sourceData(file){
   return readFile(file);
 }
 $("product").addEventListener("change",async()=>{
-  const version=++sourceVersion;userPhoto=true;
+  const version=++sourceVersion;userPhoto=true;handoffContext=null;
   try{const data=await sourceData($("product").files[0]);if(version===sourceVersion){await sourceFromData(data,"");}}
   catch(e){if(version===sourceVersion)msg(e.message,"error");}
 });
@@ -237,14 +237,14 @@ async function handoff(){
   return rec&&typeof rec.hero==="string"&&Date.now()-rec.ts<24*3600e3?rec:null;
 }
 $("useNexora").onclick=async()=>{
-  userPhoto=false;const rec=await handoff();if(!rec){msg("Nenhum Hero PNG recente encontrado no NEXORA. Higienize o produto no estúdio ou envie a foto.","error");return;}
+  userPhoto=false;handoffContext=null;const rec=await handoff();if(!rec){msg("Nenhum Hero PNG recente encontrado no NEXORA. Higienize o produto no estúdio ou envie a foto.","error");return;}
   try{await sourceFromData(rec.hero,rec.name,rec.niche);msg("Hero PNG do NEXORA carregado"+(rec.name?" · "+rec.name:"")+(rec.niche?" · nicho sugerido: "+rec.niche+" (editável)":"")+".","ok");}catch(e){msg(e.message,"error");}
 };
 async function offerHandoff(){if(embed)return;const rec=await handoff();if(rec)$("useNexora").hidden=false;}
 // ---- embedded mode (index.html tab): live, read-only inheritance from the main NEXORA screen ----
 const embed=new URLSearchParams(location.search).get("embed")==="1"&&window.parent!==window;
 if(embed)document.documentElement.classList.add("embed");
-let userPhoto=false,lastHeroSig="";
+let userPhoto=false,lastHeroSig="",handoffContext=null;
 for(const id of ["pname","pniche","pvisual"])$(id).addEventListener("input",e=>{if(e.isTrusted)$(id).dataset.ciAuto="0";autoTexts();showPoster();});
 function fillAuto(id,value,max){
   const el=$(id);if(!el||!value)return false;
@@ -261,11 +261,12 @@ async function applyHandoff(m){
   if(img&&!userPhoto){
     const s=sig(img.data);
     if(s!==lastHeroSig){
-      lastHeroSig=s;
+      lastHeroSig=s;handoffContext=null;
       try{
         // A newer Hero PNG replaces only the reference; an already generated (paid) poster stays on screen.
-        if(poster){const image=await loadImage(img.data);refData=await toReference(image);$("source").src=img.data;}
+        if(poster){const image=await loadImage(img.data);refData=await toReference(image);refSig=sig(refData);$("source").src=img.data;}
         else await sourceFromData(img.data,"","");
+        if(!userPhoto)handoffContext={key:refSig,context:m.productContext||{}};
         msg(img.kind==="hero"?"Hero PNG do NEXORA carregado automaticamente.":"Foto do produto carregada do NEXORA (o Hero PNG entra sozinho quando ficar pronto).","ok");
       }catch(e){msg(e.message,"error");}
     }
@@ -352,18 +353,18 @@ async function saveToLibrary(p){
     if(!p.owner||libraryOwner(access)!==p.owner)throw Error("Sessao diferente");
     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),30000);
     try{
+      const body=new FormData();body.append("file",blob,"creative.png");body.append("productContext",JSON.stringify(p.productContext||{}));
       const r=await fetch("/api/media-library",{
         method:"POST",
         signal:abort.signal,
         headers:{
           Authorization:"Bearer "+access,
-          "Content-Type":"image/png",
           "x-source-module":"Creative Studio",
           "x-title":encodeURIComponent(p.name||"Criativo Creative Studio"),
           "x-width":String(w),
           "x-height":String(h)
         },
-        body:blob
+        body
       });
       const d=await r.json().catch(()=>({}));
       if(!r.ok||!d.ok||!d.item?.id)throw Error("Biblioteca indisponivel");
@@ -374,8 +375,8 @@ async function saveToLibrary(p){
   if(poster===p){libraryNote();invalidate();}
 }
 
-async function savePoster(data,t,fmt,owner,key,name){
-  const p={data,texts:t,fmt,owner,key,name,ts:Date.now(),libraryState:"failed"};
+async function savePoster(data,t,fmt,owner,key,name,productContext){
+  const p={data,texts:t,fmt,owner,key,name,productContext:productContext||{},ts:Date.now(),libraryState:"failed"};
   poster=p;showPoster();
   try{await cacheLibraryPoster(p);}catch(_){}
   await saveToLibrary(p);
@@ -392,10 +393,11 @@ form.addEventListener("submit",async e=>{
   if(!refData){msg("Envie a foto do produto ou use o Hero PNG do NEXORA.","error");return;}
   const t=texts(),issue=textIssue(t);if(issue){msg(issue,"error");return;}
   const runId=crypto.randomUUID(),key=refSig,name=product().name;let owner="";
+  const info=product(), productContext={...(!userPhoto&&handoffContext?.key===key?handoffContext.context:{}),...info};
   lock(true);msg("Gerando o pôster completo com GPT Image (pode levar cerca de 1 minuto)…");
   try{
     const result=await request({action:"creative-generate",formats:[fmt],quality:spec.quality,fmt,runId,stepKey:runId+"_0",authorizedUsd:spec.totalUsd,refDataUrl:refData,brief:$("brief").value.trim(),product:product(),texts:t,inset:$("inset").checked,ugcMode:$("ugcMode").value,...(()=>{const v=nextVariation();return $("brief").value.trim()?{humanAlt:v.human}:{variation:v};})()},true,access=>{owner=libraryOwner(access);});
-    await savePoster(result.imageDataUrl,t,fmt,owner,key,name);
+    await savePoster(result.imageDataUrl,t,fmt,owner,key,name,productContext);
     takeCredits(result.credits);lock(false);msg("Criativo pronto ("+(result.credits?creditsLabel(result.credits.charged)+" debitado"+(result.credits.charged===1?"":"s")+" · saldo: "+creditsLabel(result.credits.balance??0):"OK")+"). Edite os textos e use “Atualizar Texto na Arte”, ou baixe o PNG.","ok");
   }catch(err){
     lock(false);msg("Geração interrompida: "+(codeMessages[err.message]||err.message)+(err.providerStatus?" ("+providerSummary(err.providerStatus,err.errorType)+")":"")+". Não houve reenvio automático."+(err.credits?.refunded?" Seus créditos foram estornados automaticamente.":isClient()?"":" Confira a cobrança no provedor antes de nova tentativa.")+(err.errorType==="content_policy_violation"?" Não reenvie esta referência; consulte o suporte do fornecedor.":""),"error");
@@ -411,7 +413,7 @@ $("retext").onclick=async event=>{
   try{
     const image=await fitForUpload(base.data);
     const result=await request({action:"creative-retext",quality:spec.quality,fmt:base.fmt,runId,stepKey:runId+"_rt",authorizedUsd:spec.totalUsd,imageDataUrl:image,texts:t},true,access=>{owner=libraryOwner(access);});
-    await savePoster(result.imageDataUrl,t,base.fmt,owner,key,name);
+    await savePoster(result.imageDataUrl,t,base.fmt,owner,key,name,base.productContext);
     takeCredits(result.credits);lock(false);msg("Texto atualizado ("+(result.credits?creditsLabel(result.credits.charged)+" debitado"+(result.credits.charged===1?"":"s"):"OK")+"). Confira o português antes de baixar.","ok");
   }catch(err){
     lock(false);msg("Atualização interrompida: "+(codeMessages[err.message]||err.message)+". O criativo anterior foi mantido. Não houve reenvio automático."+(err.credits?.refunded?" Seus créditos foram estornados automaticamente.":isClient()?"":" Confira a cobrança no provedor."),"error");

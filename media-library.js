@@ -20,10 +20,30 @@
     try { var k = Object.keys(localStorage).find(function (x) { return x.indexOf("auth-token") >= 0; }); if (k) return JSON.parse(localStorage.getItem(k)).access_token || ""; } catch (e) {}
     return "";
   }
+  function owner(t) {
+    try { var p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"); return JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,"="))).sub || ""; } catch (_) { return ""; }
+  }
+  var contextBySrc = new Map();
+  function field(id) { return String(($(id)||{}).value||"").trim(); }
+  function snapshot() {
+    var uid=owner(token()), origin=window.NX_ML_ORIGIN && window.NX_ML_ORIGIN.owner===uid ? window.NX_ML_ORIGIN : {}, sp=window.NX_PRODUCT_SPECS||{};
+    return { owner:uid, context:{name:field("inlineProductName")||origin.name||"", description:origin.description||field("productDetailHint"), visual:field("productDetailHint"), macro:field("macroTarget"), specsSummary:sp.specsSummary||origin.specsSummary||"", restrictions:sp.restrictions||origin.restrictions||[], sourceUrl:origin.sourceUrl||"", imageUrls:origin.imageUrls||[]} };
+  }
+  window.NX_ML_SET_ORIGIN=function(p) { window.NX_ML_ORIGIN=Object.assign({}, p||{}, {owner:owner(token())}); };
+  window.NX_ML_CONTEXT=snapshot;
+  window.NX_ML_MARK=function(src, snap, kind, source, title) {
+    if(!src||!snap||!snap.owner) return;
+    contextBySrc.set(src,snap);
+    if(contextBySrc.size>40) contextBySrc.delete(contextBySrc.keys().next().value);
+    if(kind && snap.owner===owner(token())) enqueue({kind:kind,src:src,source:source||"Superprodução",title:title||snap.context.name||"Mídia",owner:snap.owner,context:snap.context});
+    schedule(100);
+  };
+  window.NX_ML_CONTEXT_FOR=function(src) { var s=contextBySrc.get(src); return s&&s.owner===owner(token())?s.context:null; };
   function call(method, qs, opts) {
     var t = token();
     if (!t) return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar a biblioteca."), { code: "NAO_AUTENTICADO" }));
     opts = opts || {};
+    if (opts.owner && owner(t)!==opts.owner) return Promise.reject(new Error("Sessao alterada"));
     var headers = Object.assign({ Authorization: "Bearer " + t }, opts.headers || {});
     return fetch("/api/media-library" + (qs ? "?" + qs : ""), { method: method, headers: headers, body: opts.body }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
@@ -56,7 +76,7 @@
     var hero = window.__nxHeroPngDataUrl; if (typeof hero === "string" && /^data:image\//.test(hero)) out.push({ kind: "image", src: hero, source: "Superprodução", title: nm ? nm + " (Hero Frontal)" : "Hero Frontal" });
     var v = $("outPlayer"), vs = v && v.getAttribute("src") || "";
     if (/^(blob:|https:)/.test(vs)) out.push({ kind: "video", src: vs, source: "Superprodução", title: nm || "Vídeo Superprodução", w: v.videoWidth, h: v.videoHeight });
-    return out;
+    return out.map(function(c){ var s=contextBySrc.get(c.src); c.owner=s?s.owner:owner(token()); if(s&&s.owner===owner(token())) c.context=s.context; return c; }).filter(function(c){return c.owner&&c.owner===owner(token());});
   }
   function problem(text) {
     state.errors = (state.errors || []).concat([text]).slice(-3);
@@ -78,18 +98,21 @@
     var headers = { "Content-Type": type, "x-source-module": encodeURIComponent(meta.source || ""), "x-title": encodeURIComponent(meta.title || "") };
     if (meta.w) headers["x-width"] = String(meta.w);
     if (meta.h) headers["x-height"] = String(meta.h);
-    return call("POST", "", { headers: headers, body: blob });
+    var body=blob;
+    if(meta.context){ body=new FormData(); body.append("file",new Blob([blob],{type:type}),"media"); body.append("productContext",JSON.stringify(meta.context)); delete headers["Content-Type"]; }
+    return call("POST", "", { headers: headers, body: body, owner:meta.owner });
   }
   // Salva um candidato: envia o arquivo; se o navegador não consegue lê-lo (CORS) e ele já está em URL pública https, registra pela URL.
   function saveCandidate(c) {
+    if(!c.owner||owner(token())!==c.owner) return Promise.reject(new Error("Sessao alterada"));
     return fetch(c.src).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); }).then(function (b) {
-      return (c.kind === "image" && !c.w ? dims(c.src) : Promise.resolve({ w: c.w, h: c.h })).then(function (d) { return upload(b, { kind: c.kind, source: c.source, title: c.title, w: c.w || d.w, h: c.h || d.h }); });
+      return (c.kind === "image" && !c.w ? dims(c.src) : Promise.resolve({ w: c.w, h: c.h })).then(function (d) { return upload(b, { kind: c.kind, source: c.source, title: c.title, w: c.w || d.w, h: c.h || d.h, context:c.context, owner:c.owner }); });
     }, function (readErr) {
       if (!/^https:/.test(c.src)) throw readErr;
-      return call("POST", "", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileUrl: c.src, mediaType: c.kind, sourceModule: c.source, title: c.title, mimeType: c.kind === "video" ? "video/mp4" : "image/png" }) });
+      return call("POST", "", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileUrl: c.src, mediaType: c.kind, sourceModule: c.source, title: c.title, mimeType: c.kind === "video" ? "video/mp4" : "image/png", productContext:c.context }), owner:c.owner });
     });
   }
-  function keyOf(c) { return c.kind + ":" + c.source + ":" + c.src.length + ":" + c.src.slice(-60); }
+  function keyOf(c) { return c.owner + ":" + c.kind + ":" + c.source + ":" + c.src.length + ":" + c.src.slice(-60); }
   // Fila sequencial automática: uma captura por vez; falha nunca bloqueia a geração e SEMPRE aparece no banner da Biblioteca.
   function enqueue(c) {
     var k = keyOf(c), st = seen[k];
@@ -147,13 +170,32 @@
   function itemLabel(it) { return it.title || (it.media_type === "video" ? "Vídeo" : "Imagem"); }
   function toast(text, kind) { var m = $("mlMsg"); if (!m) return; m.textContent = text || ""; m.className = "ml-msg" + (kind ? " " + kind : ""); m.hidden = !text; }
   function useInVideo(it) {
+    var uid=owner(token());
     toast("Carregando imagem…");
-    fetch(it.file_url).then(function (r) { return r.blob(); }).then(function (b) {
-      return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(b); }).then(function (dataUrl) { return { dataUrl: dataUrl, mime: b.type || it.mime_type || "image/png" }; });
+    fetch(it.file_url).then(function (r) { if(!r.ok)throw new Error("HTTP "+r.status); return r.blob(); }).then(function (b) {
+      return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(b); }).then(function (dataUrl) { return { dataUrl: dataUrl, mime: b.type || it.mime_type || "image/png", blob: b }; });
     }).then(function (o) {
       if (typeof window.setUploadedProduct !== "function") throw new Error("Superprodução indisponível nesta página.");
+      if(!uid||owner(token())!==uid) throw new Error("Sessao alterada");
+      var p=it.product_context||{};
+      if(typeof window.NX_HARD_RESET_PRODUCT==="function") window.NX_HARD_RESET_PRODUCT();
+      window.NX_ML_SET_ORIGIN(p);
+      window.NX_PAGE_CTX={t:p.name||"",d:p.description||"",s:p.specsSummary||""};
+      window.NX_PRODUCT_SPECS={specsSummary:p.specsSummary||"",restrictions:p.restrictions||[]};
+      window.NX_CAPTURE_NAME=p.name||"";
+      window.NX_LISTING_REF_IMAGES=[];
+      window.__nxHeroPngDataUrl="";window.__nxSideAnglePngDataUrl="";window.__nxHeroPngRemoteUrl="";window.__nxSideAngleRemoteUrl="";window.__nxHeroCleanOk=false;
+      [["nxLinkInput",p.sourceUrl],["inlineProductName",p.name],["productDetailHint",p.visual||p.description],["macroTarget",p.macro]].forEach(function(pair){var el=$(pair[0]); if(el) el.value=pair[1]||"";});
       var prev = window.__nxHookSkip; window.__nxHookSkip = true; // desliga o gatilho de higienização paga: reutilizar a mídia custa 0 créditos
       try { window.setUploadedProduct(o.dataUrl, o.dataUrl.split(",")[1] || "", o.mime, /png/.test(o.mime)); } finally { window.__nxHookSkip = prev; }
+      // Atualiza o input sem evento change: o Creative Studio não pode herdar a foto anterior.
+      var input=$("productImg");
+      if(input&&typeof DataTransfer==="function"){
+        var dt=new DataTransfer();
+        dt.items.add(new File([o.blob],"biblioteca." + (/png/.test(o.mime)?"png":/webp/.test(o.mime)?"webp":"jpg"),{type:o.mime}));
+        input.files=dt.files;
+      }
+      window.NX_ML_MARK(o.dataUrl,snapshot());
       close();
       var b = document.querySelector('.mode-btn[data-mode="video"]'); if (b) b.click();
     }).catch(function (e) { toast("Não foi possível usar a imagem: " + (e.message || e), "err"); });
@@ -195,6 +237,10 @@
         : h("img", { src: it.file_url, alt: itemLabel(it), loading: "lazy", class: "ml-checker" });
       var acts = [];
       if (it.media_type === "image") acts.push(h("button", { type: "button", class: "ml-main", text: "🎬 Usar no Vídeo", onclick: function () { useInVideo(it); } }));
+      if(it.media_type==="video" && it.product_context?.sourceUrl) acts.push(h("button",{type:"button",class:"ml-main",text:"Reutilizar produto",onclick:function(){
+        var p=it.product_context,im=state.items.find(function(x){return x.media_type==="image"&&x.product_context?.sourceUrl===p.sourceUrl;});
+        if(im) useInVideo(Object.assign({},im,{product_context:p})); else toast("Nenhuma imagem deste produto na biblioteca carregada. Use a imagem original para criar outro projeto.","err");
+      }}));
       acts.push(h("button", { type: "button", text: "📲 Publicar / Agendar", onclick: function () { publish(it); } }));
       acts.push(h("button", { type: "button", text: "⬇️ Baixar", onclick: function () { download(it); } }));
       acts.push(h("button", { type: "button", class: "ml-del", text: "🗑️ Excluir", onclick: function () { remove(it); } }));
@@ -202,6 +248,7 @@
         h("div", { class: "ml-thumb" }, [thumb]),
         h("strong", { text: itemLabel(it), "data-nx-i18n": "off" }), // nome/produto do usuário: não traduzir
         h("small", { text: (it.media_type === "video" ? "🎬 Vídeo" : "🖼️ Imagem") + " · " + (it.source_module || "—") + " · " + (it.created_at ? new Date(it.created_at).toLocaleString("pt-BR") : "") }),
+        it.product_context&&it.product_context.sourceUrl ? h("small",{text:"Produto: "+(it.product_context.name||"")+" · Link original salvo","data-nx-i18n":"off"}) : h("small",{text:"Sem link original registrado"}),
         h("div", { class: "ml-acts" }, acts)
       ]));
     });
