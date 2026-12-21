@@ -723,6 +723,9 @@
     m.innerHTML = '<div class="nx-ip-btn nx-ip-btn-l1"></div><div class="nx-ip-btn nx-ip-btn-l2"></div><div class="nx-ip-btn nx-ip-btn-r"></div><div class="nx-ip-bezel"><div class="nx-ip-island"><span></span></div><img class="nx-ip-poster" alt="" decoding="async"><video class="nx-ip-vid is-front" muted playsinline webkit-playsinline preload="auto"></video><video class="nx-ip-vid" muted playsinline webkit-playsinline preload="auto"></video><div class="nx-ip-glare"></div><div class="nx-ip-hud"><span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span><button type="button" class="nx-ip-mute">🔇</button><button type="button" class="nx-ip-next">↻</button></div></div>';
     var vids = m.querySelectorAll(".nx-ip-vid"), poster = m.querySelector(".nx-ip-poster"), mu = m.querySelector(".nx-ip-mute"), nx = m.querySelector(".nx-ip-next");
     var v = vids[0], back = vids[1], pending = null, switching = false;
+    // Estado de áudio COMPARTILHADO pela sequência: nasce silencioso; "Ver Demo de 15s" liga uma vez e vale para todas as trocas/repetições até o usuário silenciar no ícone do iPhone
+    var audioOn = false;
+    function armUnlock() { if (armUnlock.on) return; armUnlock.on = 1; function f() { armUnlock.on = 0; document.removeEventListener("pointerdown", f, true); document.removeEventListener("keydown", f, true); if (audioOn && v.muted) { v.muted = false; syncMu(); } } document.addEventListener("pointerdown", f, true); document.addEventListener("keydown", f, true); }
     // Sincronia fundo x comercial: SOMENTE clipes com produto correspondente (demo-2 e demo-3 = relógio; índice 0 do fundo). Sem par => fundo segue o ciclo próprio, sem associação forçada.
     var SYNC = { "demo-2.mp4": 0, "demo-3.mp4": 0 };
     function base(u) { return String(u).split("/").pop(); }
@@ -736,18 +739,19 @@
       var url = pending; pending = null;
       var incoming = back, outgoing = v;
       if (poster) poster.src = posterOf(url);
-      incoming.muted = !u; mu.textContent = u ? "🔊" : "🔇";
+      if (u) audioOn = true;
+      incoming.muted = !audioOn; incoming.volume = 1; mu.textContent = audioOn ? "🔊" : "🔇";
       try { incoming.currentTime = 0; } catch (e) {}
       var done = false;
       function swap() {
         if (done) return; done = true;
-        incoming.classList.add("is-front"); outgoing.classList.remove("is-front");
+        incoming.classList.add("is-front"); outgoing.classList.remove("is-front"); try { outgoing.muted = true; } catch (e) {}  // só o vídeo ativo emite áudio
         v = incoming; back = outgoing; switching = false; syncBg(url);
         setTimeout(function () { try { outgoing.pause(); } catch (e) {} prepare(); }, 600);
       }
       incoming.addEventListener("playing", swap, { once: true });
       var pr = incoming.play();
-      if (pr && pr.catch) pr.catch(function () { incoming.muted = true; mu.textContent = "🔇"; incoming.play().then(swap).catch(function () { switching = false; }); });
+      if (pr && pr.catch) pr.catch(function () { incoming.muted = true; mu.textContent = "🔇"; if (audioOn) armUnlock(); incoming.play().then(swap).catch(function () { switching = false; }); });
       setTimeout(function () { if (!done) { done = true; switching = false; } }, 6000);
     }
     Array.prototype.forEach.call(vids, function (el) {
@@ -756,7 +760,8 @@
     });
     mu.addEventListener("click", function (e) {
       e.stopPropagation();
-      v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = 1;
+      audioOn = v.muted || v.volume === 0; v.muted = !audioOn; if (audioOn) v.volume = 1;  // o ícone define a preferência da sequência inteira
+      try { back.muted = true; } catch (e) {}
       syncMu();
       if (v.paused) v.play().catch(function () {});
     });
@@ -766,10 +771,10 @@
     function demoWithSound() {
       try { back.muted = true; back.pause(); } catch (e) {}
       var ip = document.querySelector(".ipx-v"); if (ip) ip.muted = true;
-      v.removeAttribute("muted"); v.defaultMuted = false; v.muted = false; v.volume = 1;
+      audioOn = true; v.removeAttribute("muted"); v.defaultMuted = false; v.muted = false; v.volume = 1;
       try { v.currentTime = 0; } catch (e) {}
       var pr = v.play();
-      if (pr && pr.catch) pr.catch(function () { v.muted = true; syncMu(); v.play().catch(function () {}); });
+      if (pr && pr.catch) pr.catch(function () { v.muted = true; syncMu(); armUnlock(); v.play().catch(function () {}); });
       syncMu();
     }
     nx.addEventListener("click", function (e) { e.stopPropagation(); pl(false); });
