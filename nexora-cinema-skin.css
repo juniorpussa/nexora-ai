@@ -919,9 +919,22 @@ html.nx-side nav.mode-switch .mode-btn:hover:not(.active) { background: linear-g
   object-position: center center !important;
   margin: 0 !important;
 }
-/* ==== v=32 Apresentacao + Estudio em Rolagem Continua ==== */
-html.nx-landing-on.nx-flow-studio .layout,
-html.nx-landing-on.nx-flow-studio main.shell > *:not(#nxLanding) {
+
+/* ==== v=33 Sidebar 100% oculta na Apresentacao e revelada ao rolar para o Estudio ==== */
+html.nx-landing-on:not(.nx-past-landing) .nx-side,
+html.nx-landing-on:not(.nx-past-landing) aside,
+html.nx-landing-on:not(.nx-past-landing) [class*="sidebar"] {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html.nx-landing-on:not(.nx-past-landing) #nxLanding {
+  margin-left: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+html.nx-landing-on.nx-past-landing .layout,
+html.nx-landing-on.nx-past-landing main.shell > *:not(#nxLanding) {
   display: block !important;
   opacity: 1 !important;
   visibility: visible !important;
@@ -930,5 +943,4 @@ html.nx-landing-on.nx-flow-studio main.shell > *:not(#nxLanding) {
 #nxLanding {
   position: relative !important;
   z-index: 5 !important;
-  margin-bottom: 24px !important;
 }
