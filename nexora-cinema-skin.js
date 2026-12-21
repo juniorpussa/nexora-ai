@@ -632,3 +632,107 @@
   function init() { try { fonts(); background(); loginGuard(); cardGlow(); hero(); skipLink(); landing(); sidebar() || retry(sidebar, 400, 40); commandPalette(); cmdButton() || retry(cmdButton, 400, 40); skeletons() || retry(skeletons, 600, 60); studioChrome() || retry(studioChrome, 400, 25); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); soundHooks(); shortcuts(); soundUI() || retry(soundUI, 400, 40); tips(); retry(function () { tips(); return false; }, 1500, 6); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
 })();
+
+/* ==== v=30 iPhone 16 Pro Titanium Showcase + Hero Ambient Video (5 random MP4s) ==== */
+(function () {
+  var VIDS = [
+    "./showcase/demo-1.mp4",
+    "./showcase/demo-2.mp4",
+    "./showcase/demo-3.mp4",
+    "./showcase/demo-4.mp4",
+    "./showcase/demo-5.mp4"
+  ];
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function pickNext(curr) {
+    if (VIDS.length <= 1) return VIDS[0];
+    var next = curr;
+    while (next === curr) next = VIDS[Math.floor(Math.random() * VIDS.length)];
+    return next;
+  }
+
+  function setupPhoneShowcase() {
+    var landing = document.getElementById("nxLanding");
+    if (!landing || landing.dataset.nxPhoneReady === "1") return;
+    var mock = landing.querySelector(".nx-mock");
+    if (!mock) return;
+    landing.dataset.nxPhoneReady = "1";
+
+    var hint = mock.parentElement && mock.parentElement.querySelector("small, .nx-mock-hint, p");
+    if (hint && /Arraste/i.test(hint.textContent || "")) hint.style.display = "none";
+
+    var hero = landing.querySelector(".nx-hero") || mock.closest("section") || landing;
+    hero.classList.add("nx-hero-has-bg");
+
+    var bgWrap = document.createElement("div");
+    bgWrap.className = "nx-hero-amb";
+    bgWrap.setAttribute("aria-hidden", "true");
+    bgWrap.innerHTML = '<video class="nx-hero-amb-vid" muted playsinline preload="metadata"></video><div class="nx-hero-amb-scrim"></div>';
+    hero.insertBefore(bgWrap, hero.firstChild);
+
+    mock.classList.add("nx-iphone-pro");
+    mock.innerHTML =
+      '<div class="nx-ip-btn nx-ip-btn-l1"></div>' +
+      '<div class="nx-ip-btn nx-ip-btn-l2"></div>' +
+      '<div class="nx-ip-btn nx-ip-btn-r"></div>' +
+      '<div class="nx-ip-bezel">' +
+        '<div class="nx-ip-island"><span></span></div>' +
+        '<video class="nx-ip-vid" muted playsinline preload="metadata"></video>' +
+        '<div class="nx-ip-glare"></div>' +
+        '<div class="nx-ip-hud">' +
+          '<span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span>' +
+          '<button type="button" class="nx-ip-next" title="Trocar vídeo" aria-label="Trocar vídeo">↻</button>' +
+        '</div>' +
+      '</div>';
+
+    var phoneVid = mock.querySelector(".nx-ip-vid");
+    var bgVid = bgWrap.querySelector(".nx-hero-amb-vid");
+    var nextBtn = mock.querySelector(".nx-ip-next");
+    var currentSrc = "";
+
+    function playRandom() {
+      currentSrc = pickNext(currentSrc);
+      phoneVid.src = currentSrc;
+      bgVid.src = currentSrc;
+      if (!reduce) {
+        var p1 = phoneVid.play();
+        if (p1 && p1.catch) p1.catch(function () {});
+        var p2 = bgVid.play();
+        if (p2 && p2.catch) p2.catch(function () {});
+      }
+    }
+
+    phoneVid.addEventListener("ended", playRandom);
+    phoneVid.addEventListener("error", playRandom);
+    phoneVid.addEventListener("timeupdate", function () {
+      if (Math.abs((bgVid.currentTime || 0) - (phoneVid.currentTime || 0)) > 0.35) {
+        try { bgVid.currentTime = phoneVid.currentTime; } catch (e) {}
+      }
+    });
+    nextBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      playRandom();
+    });
+    mock.addEventListener("click", playRandom);
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        phoneVid.pause();
+        bgVid.pause();
+      } else if (!reduce && document.documentElement.classList.contains("nx-landing-on")) {
+        phoneVid.play().catch(function () {});
+        bgVid.play().catch(function () {});
+      }
+    });
+
+    playRandom();
+  }
+
+  var obs = new MutationObserver(setupPhoneShowcase);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", setupPhoneShowcase);
+  } else {
+    setupPhoneShowcase();
+  }
+})();
