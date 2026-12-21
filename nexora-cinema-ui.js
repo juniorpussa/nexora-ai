@@ -1248,7 +1248,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
             <select id="nxSelectTrilhaManual" style="display:none;"></select>
             <div class="nx-audio-bar">
               <select id="nxSelectFonteTrilha" style="flex:1;min-height:36px;padding:6px 10px;font-size:11.5px;">
-                <option value="instant" selected>💿 Trilha Local Grátis (pasta tracks/ • escolhida pelo nicho • R$ 0,00)</option>
+                <option value="instant" selected>💿 Trilha Local Grátis (pasta tracks/ • escolhida pelo nicho)</option>
                 <option value="mute">🔇 Sem Música (Somente Voz / Efeitos)</option>
               </select>
             </div>
@@ -1508,7 +1508,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
         state.fonteTrilha === "mute"
           ? "Sem música"
           : state.fonteTrilha === "instant"
-            ? "MP3 Local Grátis (R$ 0,00)"
+            ? "MP3 Local Grátis"
             : state.fonteTrilha === "fast"
               ? "IA Rápida (~12s)"
               : "Google Lyria 2 Pro";
@@ -1714,7 +1714,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
             state.previewAudioEl = audio;
             btnOuvir.textContent = "⏹️ Parar Trilha";
             btnOuvir.classList.add("nx-playing-now");
-            if (hintT) hintT.textContent = `🔊 Ouvindo MP3 local grátis (${relMp3} • R$ 0,00)`;
+            if (hintT) hintT.textContent = `🔊 Ouvindo MP3 local grátis (${relMp3})`;
             audio.onended = () => stopAnyTrackPreview();
             audio.play().catch(() => stopAnyTrackPreview());
             return;
@@ -1890,7 +1890,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
     sel.innerHTML = "";
     const auto = document.createElement("option");
     auto.value = "instant";
-    auto.textContent = "🎛️ Automático por Nicho (12 Presets de Comercial TV • R$ 0,00)"; const _legacyAuto = v168Tracks().length ? `🎲 Automático Inteligente por Nicho (${v168Tracks().length} Trilhas em Alta • R$ 0,00)` : `💿 Trilha Local Grátis (escolhida pelo nicho • sorteia entre ${list.length} • R$ 0,00)`;
+    auto.textContent = "🎛️ Automático por Nicho (12 Presets de Comercial TV)"; const _legacyAuto = v168Tracks().length ? `🎲 Automático Inteligente por Nicho (${v168Tracks().length} Trilhas em Alta)` : `💿 Trilha Local Grátis (escolhida pelo nicho • sorteia entre ${list.length})`;
     sel.appendChild(auto);
     { // v171: 12 presets procedurais de comercial de TV (48 kHz estéreo)
       const pg = document.createElement("optgroup"); pg.label = "🎛️ Presets de Comercial TV (procedural 48 kHz)";
@@ -2528,7 +2528,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
                   console.info("[v171] trilha procedural de comercial TV:", tv.name, tv.bpm + " BPM");
                   try { const stEl = document.getElementById("nxMusicStatus"); if (stEl) stEl.textContent = "🎛️ Trilha de comercial TV: " + tv.name + " • " + tv.bpm + " BPM"; } catch {}
                   window.__nxTrackAnalysis = { file: "nxproc:" + procKey, bpm: tv.bpm, energy: 0.24, peaks: tv.peaks };
-                  return new Response(JSON.stringify({ status: "COMPLETED", engine: "Trilha TV (" + tv.name + " • " + tv.bpm + " BPM • R$ 0,00)", audioUrl: tvUrl, audio_url: tvUrl, url: tvUrl, bpm: tv.bpm, charged: 0 }), { status: 200, headers: { "Content-Type": "application/json" } });
+                  return new Response(JSON.stringify({ status: "COMPLETED", engine: "Trilha TV (" + tv.name + " • " + tv.bpm + " BPM)", audioUrl: tvUrl, audio_url: tvUrl, url: tvUrl, bpm: tv.bpm, charged: 0 }), { status: 200, headers: { "Content-Type": "application/json" } });
                 } catch (e) { console.warn("[v171] motor procedural falhou; usando MP3 do catálogo:", e); }
               }
               const analyzeMusicBuffer = async (blob) => {
@@ -2612,7 +2612,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
                 };
                 return new Response(JSON.stringify({
                   status: "COMPLETED",
-                  engine: `Trilha Alta Retenção (${chosen.relPath} • ${chosen.metrics ? chosen.metrics.bpm + " BPM" : "Auto"} • R$ 0,00)`,
+                  engine: `Trilha Alta Retenção (${chosen.relPath} • ${chosen.metrics ? chosen.metrics.bpm + " BPM" : "Auto"})`,
                   audioUrl: mp3OkUrl,
                   audio_url: mp3OkUrl,
                   url: mp3OkUrl,
