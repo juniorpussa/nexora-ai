@@ -756,11 +756,14 @@
 
 
 
-/* === v46: GHOSTED PRODUCT BACKGROUND ANCORADO DIRETO EM .nx-fold1 === */
+
+/* === v47: GHOSTED PRODUCT BACKGROUND NITIDO E CINEMATOGRAFICO === */
 (function initNxGhostedFold1() {
   function mount() {
     var fold = document.querySelector(".nx-fold1");
-    if (!fold || fold.querySelector(".nx-ghost-wrap")) return;
+    if (!fold) return;
+    var old = fold.querySelector(".nx-ghost-wrap");
+    if (old) old.remove();
 
     var imgs = [
       "showcase/bg-watch.webp",
@@ -770,20 +773,22 @@
     var wrap = document.createElement("div");
     wrap.className = "nx-ghost-wrap";
     wrap.setAttribute("aria-hidden", "true");
-    wrap.innerHTML = '<div class="nx-ghost-layer is-active" style="background-image:url(' + imgs[0] + ')"></div><div class="nx-ghost-layer" style="background-image:url(' + imgs[1] + ')"></div>';
+    wrap.innerHTML =
+      '<img class="nx-ghost-img is-active" src="' + imgs[0] + '" alt="" decoding="async">' +
+      '<img class="nx-ghost-img" src="' + imgs[1] + '" alt="" decoding="async">';
     fold.insertBefore(wrap, fold.firstChild);
 
-    var layers = wrap.querySelectorAll(".nx-ghost-layer");
+    var layers = wrap.querySelectorAll(".nx-ghost-img");
     var idx = 0, active = 0;
     setInterval(function () {
       if (document.hidden) return;
       idx = (idx + 1) % imgs.length;
       var nextLayer = 1 - active;
-      layers[nextLayer].style.backgroundImage = "url(" + imgs[idx] + ")";
+      layers[nextLayer].src = imgs[idx];
       layers[nextLayer].classList.add("is-active");
       layers[active].classList.remove("is-active");
       active = nextLayer;
-    }, 6000);
+    }, 5500);
 
     var tx = 0, ty = 0, cx = 0, cy = 0, raf = null;
     function tick() {
@@ -805,6 +810,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
   else mount();
-  setTimeout(mount, 300);
-  setTimeout(mount, 1000);
+  setTimeout(mount, 400);
 })();
