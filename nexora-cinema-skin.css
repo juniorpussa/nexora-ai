@@ -866,8 +866,8 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
 .nx-fold1 { position: relative; isolation: isolate; overflow: hidden; }
 .nx-fold1 > .nx-herobg { position: absolute; inset: 0; width: 100%; height: 100%; justify-self: stretch !important; align-self: stretch !important; text-align: initial !important; z-index: -1; pointer-events: none; overflow: hidden; }
 .nx-herobg-par { position: absolute; inset: -15px; will-change: transform; transform: translate3d(0, 0, 0); }
-.nx-herobg-layer { position: absolute; top: 10%; left: 30%; height: 80%; aspect-ratio: 16 / 9; transform: translateX(-70%); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; -webkit-mask-image: radial-gradient(ellipse 60% 62% at 70% 50%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 60% 62% at 70% 50%, #000 55%, transparent 100%); opacity: 0; transition: opacity 2s ease-in-out; }
-.nx-herobg-layer.is-active { opacity: var(--nx-herobg-o, .3); }
+.nx-herobg-layer { position: absolute; filter: brightness(1.15) saturate(1.1); top: 10%; left: 30%; height: 80%; aspect-ratio: 16 / 9; transform: translateX(-70%); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; -webkit-mask-image: radial-gradient(ellipse 60% 62% at 70% 50%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 60% 62% at 70% 50%, #000 55%, transparent 100%); opacity: 0; transition: opacity 2s ease-in-out; }
+.nx-herobg-layer.is-active { opacity: var(--nx-herobg-o, .45); }
 .nx-herobg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 5, 10, .55) 0%, rgba(4, 5, 10, .15) 55%, transparent 100%); }
 @media (max-width: 768px) { .nx-herobg::after { background: linear-gradient(180deg, rgba(4, 5, 10, .45), rgba(4, 5, 10, .25)); } }
 @media (prefers-reduced-motion: reduce) { .nx-herobg-layer { transition: none; } .nx-herobg-par { transform: none !important; } }
