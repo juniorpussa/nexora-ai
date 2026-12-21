@@ -884,3 +884,26 @@
   setTimeout(applyV31, 150);
   setTimeout(applyV31, 600);
 })();
+/* ==== v=32 Remove Botoes Redundantes do Hero + Fluxo Continuo para o Estudio ==== */
+(function () {
+  function applyV32() {
+    var landing = document.getElementById("nxLanding");
+    if (!landing || landing.dataset.nxV32 === "1") return;
+    landing.dataset.nxV32 = "1";
+
+    landing.querySelectorAll("button, a").forEach(function (el) {
+      var txt = (el.textContent || "").trim();
+      if (/^(Começar Agora|Voltar ao Estúdio|Start Now|Back to Studio|Empezar Ahora|Volver al Estudio)$/i.test(txt)) {
+        el.remove();
+      }
+    });
+
+    // Garante que o Estudio fique sempre montado logo abaixo da Apresentacao para rolagem fluida
+    document.documentElement.classList.add("nx-flow-studio");
+  }
+
+  var obs = new MutationObserver(applyV32);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(applyV32, 100);
+  setTimeout(applyV32, 500);
+})();

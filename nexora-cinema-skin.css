@@ -919,3 +919,16 @@ html.nx-side nav.mode-switch .mode-btn:hover:not(.active) { background: linear-g
   object-position: center center !important;
   margin: 0 !important;
 }
+/* ==== v=32 Apresentacao + Estudio em Rolagem Continua ==== */
+html.nx-landing-on.nx-flow-studio .layout,
+html.nx-landing-on.nx-flow-studio main.shell > *:not(#nxLanding) {
+  display: block !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+#nxLanding {
+  position: relative !important;
+  z-index: 5 !important;
+  margin-bottom: 24px !important;
+}
