@@ -1112,6 +1112,73 @@ html.nx-landing-on #nxRecBar{display:none!important}
 <link rel="stylesheet" href="./nexora-landing-premium.css?v=67" />
 <link rel="stylesheet" href="./nexora-login.css?v=4" />
 <script>/* NEXORA skin — pré-estado síncrono (evita deslocamento de layout): define as classes de landing/sessão antes da primeira pintura */(function(){var d=document.documentElement,c=d.classList,l=false;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.+-auth-token$/.test(k)&&localStorage.getItem(k)){l=true;break;}}if(localStorage.getItem("nxSideCollapsed")==="1")c.add("nx-side-collapsed");}catch(e){}c.add("nx-pre","nx-side","nx-clean");var e=false;try{e=sessionStorage.getItem("nxStudioEntered")==="1"}catch(x){}if(l)c.add("nx-logged");if(!l||!e)c.add("nx-landing-on");setTimeout(function(){c.remove("nx-pre");},5000);})();</script>
+<style id="nx-studio-iphone-style">
+#stage .nx-studio-iphone { display:contents; }
+
+html:has(.mode-btn.active[data-mode="video"]) #stage .empty-hero {
+    width:100%;
+}
+
+#stage .nx-studio-iphone--result,
+html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty {
+    display:block;
+    position:relative;
+    box-sizing:border-box;
+    width:300px;
+    max-width:100%;
+    flex:none;
+    margin:0 auto;
+    padding:32px 10px 24px;
+    border:1px solid rgba(255,255,255,.24);
+    border-radius:40px;
+    background:linear-gradient(145deg,#4b5262,#1c202b 28%,#2e3442 52%,#13161f 78%,#3e4554);
+    box-shadow:0 25px 55px rgba(0,0,0,.65),0 0 35px rgba(56,189,248,.18);
+}
+
+#stage .nx-studio-iphone--result::before,
+html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty::before {
+    content:"";
+    position:absolute;
+    top:6px;
+    left:50%;
+    transform:translateX(-50%);
+    width:30%;
+    height:20px;
+    border-radius:999px;
+    background:radial-gradient(circle at 85% 50%,#38bdf8 1px,#142238 4px,transparent 5px),#040509;
+}
+
+#stage .nx-studio-iphone--result > video {
+    display:block!important;
+    box-sizing:border-box!important;
+    width:100%!important;
+    max-width:none!important;
+    height:auto!important;
+    max-height:none!important;
+    aspect-ratio:9/16!important;
+    object-fit:contain!important;
+    border:0!important;
+    border-radius:0!important;
+    box-shadow:none!important;
+    background:#000!important;
+}
+
+html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > .phone-frame-ghost {
+    box-sizing:border-box!important;
+    width:100%!important;
+    max-width:none!important;
+    height:auto!important;
+    aspect-ratio:9/16!important;
+    border:0!important;
+    border-radius:0!important;
+    box-shadow:none!important;
+    background:#080b14!important;
+}
+
+html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > .phone-frame-ghost::before {
+    display:none!important;
+}
+</style>
 </head>
 <body>
   <!-- STICKY BRAND NAVBAR -->
@@ -2108,14 +2175,14 @@ html.nx-landing-on #nxRecBar{display:none!important}
           </div>
           <div class="preview-stage" id="stage">
             <div class="empty-hero">
-              <div class="phone-frame-ghost">
+              <div class="nx-studio-iphone nx-studio-iphone--empty"><div class="phone-frame-ghost">
                 <svg width="36" height="36" viewBox="0 0 44 44" fill="none" aria-hidden="true">
                   <circle cx="22" cy="22" r="20" fill="rgba(34,197,94,0.14)" stroke="#22C55E" stroke-width="1.6" />
                   <path d="M18.5 15.5L28.5 22L18.5 28.5V15.5Z" fill="#22C55E" />
                 </svg>
                 <span style="font-size:10px;font-weight:800;color:#cbd5e1;letter-spacing:0.04em;">PREVIEW 9:16</span>
                 <div class="phone-safe-bar">ZONA SEGURA</div>
-              </div>
+              </div></div>
               <ul class="feature-bullets">
                 <li><span>🎬</span><span><strong>105 Universos Cinema + 105 Imagens</strong> universais p/ qualquer produto físico.</span></li>
                 <li><span>🎙️</span><span><strong>60 Vozes PT-BR (30 Masc + 30 Fem)</strong> com roteiros persuasivos inéditos.</span></li>
@@ -8449,7 +8516,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const cutBreak = out.gpuCount < out.uniqueCount ? `${out.uniqueCount} Cortes (${out.gpuCount} 3D + ${out.uniqueCount - out.gpuCount} 4K)` : `${out.uniqueCount} Cortes 3D Cinema`;
 
       stage.innerHTML = `
-        <video id="outPlayer" class="player-916" src="${out.videoUrl}" controls playsinline${isCleanOut ? " muted" : ""}></video>
+        <div class="nx-studio-iphone nx-studio-iphone--result"><video id="outPlayer" class="player-916" src="${out.videoUrl}" controls playsinline${isCleanOut ? " muted" : ""}></video></div>
         ${Array.isArray(session.actPlan) && session.actPlan.length > 0 ? `
         <div id="nxRedoOneClipBox" style="width:100%;padding:10px 11px;border-radius:12px;background:linear-gradient(135deg,rgba(30,41,59,0.96),rgba(15,23,42,0.96));border:1.5px solid rgba(245,158,11,0.68);text-align:left;box-shadow:0 8px 22px rgba(0,0,0,0.35);">
           <div style="font-size:11.5px;font-weight:900;color:#fde047;margin-bottom:7px;">⚡ Refazer SÓ 1 Clipe (~35s • reaproveita os outros 3 clipes + voz + trilha com 0 cr):</div>
