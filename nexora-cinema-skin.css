@@ -838,3 +838,26 @@ html.nx-landing-on.nx-past-landing .layout{display:grid!important;opacity:1!impo
 .nx-ip-bezel, .nx-ip-hud, .nx-ip-glare { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 .nx-ip-vid { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: translate3d(0,0,0); }
 html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing [class*="sidebar"] { display: flex !important; opacity: 1 !important; visibility: visible !important; }
+
+/* === v42: BLINDAGEM GPU ANTI-TRAVAS PARA VIDEO 9:16 === */
+@keyframes nxAbGlow {
+  0%, 100% { transform: translate3d(0,0,0); opacity: 0.96; }
+  50% { transform: translate3d(0,-2px,0); opacity: 1; }
+}
+.nx-antiban-hero {
+  box-shadow: 0 0 0 2px rgba(16,185,129,.82), 0 12px 32px rgba(16,185,129,.35) !important;
+  will-change: transform, opacity;
+}
+#nxLanding::before, #nxLanding::after, .nx-hero-glow, [class*="ambient"], [class*="orb"] {
+  filter: blur(48px) !important;
+  animation: none !important;
+}
+.nx-ip-bezel {
+  contain: layout paint;
+  transform: translate3d(0,0,0);
+}
+.nx-ip-vid {
+  contain: strict;
+  will-change: transform;
+  transform: translate3d(0,0,0);
+}
