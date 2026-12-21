@@ -156,15 +156,16 @@
       return true;
     }, 300, 40);
   }
-  // ---- Bento: paralaxe multicamadas (ícone desloca mais que o cartão) ----
+  // ---- Bento: spotlight só na borda/brilho interno do próprio card + paralaxe multicamadas (ícone desloca mais que o cartão) ----
   function bento(L) {
     if (!fine || reduce) return;
     Array.prototype.forEach.call(L.querySelectorAll(".nx-bcard"), function (c) {
       c.addEventListener("pointermove", function (e) {
         var r = c.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - .5, ny = (e.clientY - r.top) / r.height - .5;
+        c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px");
         c.style.setProperty("--px", (nx * 14).toFixed(1) + "px"); c.style.setProperty("--py", (ny * 14).toFixed(1) + "px");
       }, { passive: true });
-      c.addEventListener("pointerleave", function () { c.style.setProperty("--px", "0px"); c.style.setProperty("--py", "0px"); });
+      c.addEventListener("pointerleave", function () { c.style.setProperty("--mx", "-999px"); c.style.setProperty("--my", "-999px"); c.style.setProperty("--px", "0px"); c.style.setProperty("--py", "0px"); });
     });
   }
   // ---- Etapa 2: visualizador 3D interativo em Canvas 2D (projeção em perspectiva própria, ~3 KB, sem assets de rede) ----
@@ -173,7 +174,7 @@
   var GL_VERT = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }";
   var GL_FRAG = [
     "precision highp float;",
-    "uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uSpin; uniform float uKick;",
+    "uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uSpin; uniform float uKick; uniform float uScr;",
     "mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }",
     "float crystal(vec3 p, vec3 c, float sc, float ph, float sp){",
     "  p -= c; p.xz *= rot(uSpin*sp + ph + uTime*.11*sp + uMouse.x*.55); p.yz *= rot(.4 + ph*.4 + uMouse.y*.45);",
@@ -209,10 +210,11 @@
     "  if(hit){",
     "    vec3 p = ro + rd*t, n = nrm(p), rl = reflect(rd, n);",
     "    float fres = pow(1. - max(dot(n, -rd), 0.), 2.6);",
-    "    vec3 rr = refract(rd, n, 1./1.38), rg = refract(rd, n, 1./1.46), rb = refract(rd, n, 1./1.55);",
+    "    vec3 rr = refract(rd, n, 1./1.38), rg = refract(rd, n, 1./(1.46+.05*uKick)), rb = refract(rd, n, 1./(1.55+.11*uKick));",
     "    col = vec3(env(rr).r, env(rg).g, env(rb).b) * 1.2;",
     "    col = mix(col, env(rl), fres*.7 + .1);",
     "    col += CY*pow(fres, 3.)*.7 + (BL+VI)*.1*uKick;",
+    "    col += (BL*(.5+.5*sin(rl.x*5. + uScr*5.)) + VI*(.5+.5*sin(rl.y*5. - uScr*3.5 + 1.2)))*(.05 + .22*uKick)*(.4 + fres);",
     "    a = .97;",
     "  } else {",
     "    col = (CY*.35 + BL*.4 + VI*.35) * clamp(glow, 0., 1.2) * .6 + vol;",
@@ -233,17 +235,17 @@
     gl.useProgram(prog);
     var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     var loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    var U = function (n) { return gl.getUniformLocation(prog, n); }, uRes = U("uRes"), uTime = U("uTime"), uMouse = U("uMouse"), uSpin = U("uSpin"), uKick = U("uKick");
+    var U = function (n) { return gl.getUniformLocation(prog, n); }, uRes = U("uRes"), uTime = U("uTime"), uMouse = U("uMouse"), uSpin = U("uSpin"), uKick = U("uKick"), uScr = U("uScr");
     cv.id = "nxViewerCanvas"; cv.setAttribute("aria-hidden", "true"); old.parentNode.replaceChild(cv, old);
     var q = Math.min(window.devicePixelRatio || 1, 1.25) * .9, spin = .6, vel = reduce ? 0 : .0035, mx = 0, my = 0, tmx = 0, tmy = 0, kickV = 0;
-    var drag = false, lx = 0, raf = 0, vis = true, t0 = performance.now(), lastY = window.pageYOffset || 0, sv = 0;
+    var spinV = reduce ? 0 : .0035, drag = false, lx = 0, raf = 0, vis = true, t0 = performance.now(), lastY = window.pageYOffset || 0, sv = 0;
     function size() { var r = box.getBoundingClientRect(); cv.width = Math.max(2, Math.round(r.width * q)); cv.height = Math.max(2, Math.round(r.height * q)); gl.viewport(0, 0, cv.width, cv.height); }
     function draw(now) {
       var y = window.pageYOffset || 0; sv = sv * .85 + (y - lastY) * .15; lastY = y; // velocidade de rolagem suavizada
       kickV += (Math.min(1, Math.abs(sv) / 30) - kickV) * .1;
-      if (!drag && !reduce) { spin += vel + kickV * .05 * (sv < 0 ? -1 : 1); vel += (.0035 - vel) * .03; }
+      if (!drag && !reduce) { var tgt = vel + Math.max(-.14, Math.min(.14, sv * .0042)); spinV += (tgt - spinV) * .06; spin += spinV; vel += (.0035 - vel) * .03; }
       mx += (tmx - mx) * .07; my += (tmy - my) * .07;
-      gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uTime, (now - t0) / 1000); gl.uniform2f(uMouse, mx, my); gl.uniform1f(uSpin, spin); gl.uniform1f(uKick, kickV);
+      gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uTime, (now - t0) / 1000); gl.uniform2f(uMouse, mx, my); gl.uniform1f(uSpin, spin); gl.uniform1f(uKick, kickV); gl.uniform1f(uScr, y / Math.max(1, window.innerHeight));
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function frame(now) { raf = 0; draw(now); if (vis && !doc.hidden && !reduce) raf = requestAnimationFrame(frame); }

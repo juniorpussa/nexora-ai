@@ -607,3 +607,21 @@ html:not(.nx-landing-on) .card, html:not(.nx-landing-on) .nx-glass { -webkit-bac
 
 /* ---- CLS: a barra "Produtos Salvos" já é ocultada por regra tardia do index.html (<style id="nx-v111-5-style">, só aplicada após a primeira pintura); aqui a mesma regra vale desde o início ---- */
 #nxProductVaultBar { display: none !important; }
+
+/* ======== ACABAMENTOS SPATIAL DARK LUXURY (landing) ======== */
+/* 1) Fundo obsidiana #090A0F + ruído cinematográfico sutil (SVG, 2%, sem eventos de ponteiro) */
+.nx-cin-bg { background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(59, 130, 246, .16), transparent 60%), radial-gradient(ellipse 60% 45% at 85% 20%, rgba(124, 58, 237, .13), transparent 60%), #090a0f; }
+.nx-cin-bg::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .02;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); background-size: 220px 220px; }
+/* 2) Títulos metálicos de alto contraste (só interface da landing; tipografia dos criativos intocada) */
+.nx-fold1 .nx-land-title, .nx-fold-title, .nx-story-sticky h3 { background: linear-gradient(180deg, #ffffff 0%, #94a3b8 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; letter-spacing: -.03em; }
+.nx-fold1 .nx-land-title .nx-serif { letter-spacing: -.01em; }
+/* 3) Bento: spotlight apenas na borda e no brilho interno do próprio card (nunca um círculo solto na tela) */
+.nx-bcard { isolation: isolate; }
+.nx-bcard::before { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity .3s ease;
+  background: radial-gradient(260px circle at var(--mx) var(--my), rgba(96, 165, 250, .95), rgba(167, 139, 250, .55) 42%, transparent 72%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.nx-bcard::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s ease;
+  background: radial-gradient(320px circle at var(--mx) var(--my), rgba(59, 130, 246, .10), rgba(124, 58, 237, .05) 45%, transparent 70%); }
+.nx-bcard:hover::before, .nx-bcard:hover::after { opacity: 1; }
+@media (hover: none), (prefers-reduced-motion: reduce) { .nx-bcard::before, .nx-bcard::after { display: none; } }
