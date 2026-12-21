@@ -865,16 +865,21 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
 
 
 
-/* === v49: GHOSTED PRODUCT BACKGROUND VISIVEL PARA O COMPRADOR === */
+/* === v50: SUBSTITUI FUNDO ROXO/AZULADO DO .nx-fold1 PELAS IMAGENS ROTATIVAS === */
 .nx-fold1 {
   position: relative !important;
   overflow: hidden !important;
-  isolation: isolate !important;
+  background: #04050a !important;
+  background-image: none !important;
+}
+.nx-fold1::before, .nx-fold1::after {
+  display: none !important;
+  content: none !important;
 }
 .nx-fold1 .nx-ghost-wrap {
   position: absolute !important;
   inset: 0 !important;
-  z-index: 1 !important;
+  z-index: 0 !important;
   pointer-events: none !important;
   will-change: transform;
   transform: translate3d(0,0,0) scale(1.03);
@@ -883,7 +888,7 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(4,5,10,0.78) 0%, rgba(4,5,10,0.12) 45%, transparent 100%);
+  background: linear-gradient(90deg, rgba(4,5,10,0.68) 0%, rgba(4,5,10,0.18) 42%, transparent 78%);
   pointer-events: none;
 }
 .nx-fold1 .nx-ghost-img {
@@ -892,17 +897,17 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
-  object-position: 82% center !important;
+  object-position: right center !important;
   mix-blend-mode: normal !important;
-  filter: brightness(1.35) contrast(1.15) saturate(1.25) !important;
+  filter: none !important;
   opacity: 0;
-  transition: opacity 1.8s ease;
+  transition: opacity 1.6s ease;
   will-change: opacity;
 }
 .nx-fold1 .nx-ghost-img.is-active {
-  opacity: 0.28 !important;
+  opacity: 0.55 !important;
 }
 .nx-fold1 > *:not(.nx-ghost-wrap) {
   position: relative !important;
-  z-index: 3 !important;
+  z-index: 2 !important;
 }
