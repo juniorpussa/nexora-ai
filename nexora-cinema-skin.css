@@ -862,10 +862,11 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
   transform: translate3d(0,0,0);
 }
 
-/* === v43: GHOSTED PRODUCT BACKGROUND CSS === */
-#nxLanding {
-  position: relative;
-  overflow: hidden;
+
+/* === v44: GHOSTED PRODUCT BACKGROUND LEVE (GPU PURA, SEM MASK/BLEND PESADO) === */
+.nx-hero-stage {
+  position: relative !important;
+  overflow: hidden !important;
 }
 .nx-ghost-wrap {
   position: absolute;
@@ -874,8 +875,13 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
   pointer-events: none;
   will-change: transform;
   transform: translate3d(0,0,0) scale(1.04);
-  -webkit-mask-image: radial-gradient(ellipse 82% 78% at 68% 48%, rgba(0,0,0,1) 28%, rgba(0,0,0,0.45) 64%, rgba(0,0,0,0) 96%);
-  mask-image: radial-gradient(ellipse 82% 78% at 68% 48%, rgba(0,0,0,1) 28%, rgba(0,0,0,0.45) 64%, rgba(0,0,0,0) 96%);
+}
+.nx-ghost-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 75% 75% at 68% 50%, transparent 32%, rgba(9,10,15,0.88) 92%);
+  pointer-events: none;
 }
 .nx-ghost-layer {
   position: absolute;
@@ -884,15 +890,13 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
   background-position: right center;
   background-repeat: no-repeat;
   opacity: 0;
-  mix-blend-mode: screen;
-  filter: saturate(1.25) contrast(1.08);
-  transition: opacity 2.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 2s ease;
   will-change: opacity;
 }
 .nx-ghost-layer.is-active {
   opacity: 0.14;
 }
-#nxLanding > *:not(.nx-ghost-wrap) {
+.nx-hero-stage > *:not(.nx-ghost-wrap) {
   position: relative;
   z-index: 2;
 }
