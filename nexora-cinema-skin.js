@@ -592,6 +592,8 @@
   function story(L) {
     var sec = L.querySelector("#nxStory"); if (!sec) return;
     var steps = sec.querySelectorAll(".nx-sstep"), vis = false, ticking = false;
+    // Rolagem livre: sem scroll-scrubbing — os 4 passos nascem visíveis e iluminados
+    sec.style.setProperty("--p", "1"); Array.prototype.forEach.call(steps, function (x) { x.classList.add("on"); }); return;
     function calc() {
       ticking = false; var r = sec.getBoundingClientRect(), range = Math.max(1, r.height - window.innerHeight + 72), p = Math.max(0, Math.min(1, -(r.top - 72) / range));
       if (window.innerWidth <= 900 || reduce) p = 1; sec.style.setProperty("--p", p.toFixed(3));

@@ -720,3 +720,27 @@ html:not(.nx-landing-on) .nx-cin-bg::before { background: radial-gradient(560px 
 .nx-dur-pill.active { background: linear-gradient(135deg, rgba(0, 229, 255, .22), rgba(139, 92, 246, .30)) !important; border-color: #00e5ff !important; color: #fff;
   box-shadow: 0 0 0 1px #00e5ff, 0 0 14px rgba(0, 229, 255, .75), 0 0 34px rgba(0, 229, 255, .45), 0 0 46px rgba(139, 92, 246, .5), inset 0 0 24px rgba(0, 229, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .3) !important; }
 .nx-dur-pill.active strong { text-shadow: 0 0 10px rgba(0, 229, 255, .9); }
+
+/* ======== v28 — rolagem livre na Apresentação (sem scroll-pinning) + hover/brilho mais nítidos no Estúdio ======== */
+/* "Do produto à campanha": os 4 passos já visíveis e iluminados; nada de seção alta/sticky que prende a rolagem */
+.nx-story { height: auto !important; }
+.nx-story-sticky { position: static !important; min-height: 0 !important; }
+.nx-story .nx-sstep { opacity: 1 !important; transform: none !important; border-color: rgba(50, 123, 255, .5); box-shadow: 0 0 40px rgba(50, 123, 255, .18); }
+.nx-story .nx-sstep:last-child { border-color: rgba(214, 184, 122, .55); box-shadow: 0 0 40px rgba(214, 184, 122, .16); }
+.nx-story { --p: 1; }
+/* Estúdio: hover claro e perceptível (superfície mais clara, borda ciano/violeta marcante, spotlight interno forte, elevação de 2px em 180ms) */
+html:not(.nx-landing-on) .card, html:not(.nx-landing-on) .nx-link-box, html:not(.nx-landing-on) .nx-bm-box, html:not(.nx-landing-on) .adv-panel, html:not(.nx-landing-on) .sub-panel, html:not(.nx-landing-on) .audio-panel,
+html:not(.nx-landing-on) .nx-quick-summary, html:not(.nx-landing-on) .nx-dur-pill, html:not(.nx-landing-on) .preset-grid > *, html:not(.nx-landing-on) .upload-area {
+  transition: transform .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+html:not(.nx-landing-on) .card:hover { transform: translateY(-2px); background: rgba(28, 36, 62, .82) !important; border-color: rgba(96, 165, 250, .55) !important;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, .6), 0 0 34px rgba(56, 189, 248, .14), inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 0 40px rgba(139, 92, 246, .1) !important; }
+html:not(.nx-landing-on) .card::before { background: radial-gradient(280px circle at var(--mx, -999px) var(--my, -999px), rgba(56, 189, 248, .95), rgba(139, 92, 246, .65) 45%, transparent 72%); }
+html:not(.nx-landing-on) .card::after { background: radial-gradient(360px circle at var(--mx, -999px) var(--my, -999px), rgba(56, 189, 248, .16), rgba(139, 92, 246, .14) 45%, transparent 72%); }
+html:not(.nx-landing-on) .nx-link-box:hover, html:not(.nx-landing-on) .nx-bm-box:hover, html:not(.nx-landing-on) .adv-panel:hover, html:not(.nx-landing-on) .sub-panel:hover, html:not(.nx-landing-on) .audio-panel:hover,
+html:not(.nx-landing-on) .nx-quick-summary:hover, html:not(.nx-landing-on) .nx-dur-pill:not(.active):hover, html:not(.nx-landing-on) .preset-grid > *:hover {
+  transform: translateY(-2px); background: rgba(28, 36, 62, .82) !important; border-color: rgba(96, 165, 250, .55) !important; box-shadow: 0 12px 30px rgba(0, 0, 0, .5), 0 0 22px rgba(56, 189, 248, .2), inset 0 0 22px rgba(139, 92, 246, .14) !important; }
+html:not(.nx-landing-on) .upload-area:hover { background-color: rgba(28, 36, 62, .82); }
+html:not(.nx-landing-on) .card input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):hover:not(:focus), html:not(.nx-landing-on) .card select:hover:not(:focus), html:not(.nx-landing-on) .card textarea:hover:not(:focus) {
+  background: rgba(28, 36, 62, .82) !important; border-color: rgba(96, 165, 250, .55) !important; box-shadow: 0 0 18px rgba(56, 189, 248, .2) !important; }
+html.nx-side nav.mode-switch .mode-btn:hover:not(.active) { background: linear-gradient(135deg, rgba(56, 189, 248, .16), rgba(139, 92, 246, .16)) !important; border-color: rgba(96, 165, 250, .55) !important; transform: translateY(-2px); box-shadow: 0 0 22px rgba(56, 189, 248, .2), inset 0 1px 0 rgba(255, 255, 255, .14); }
+@media (prefers-reduced-motion: reduce) { html:not(.nx-landing-on) .card:hover, html:not(.nx-landing-on) .nx-dur-pill:hover, html.nx-side nav.mode-switch .mode-btn:hover { transform: none !important; } }

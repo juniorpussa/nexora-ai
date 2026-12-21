@@ -17,6 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ev = async (expression) => { const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); return r.result.result ? r.result.result.value : JSON.stringify(r.result); };
   await send("Page.enable"); await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: mobile === "1" });
+  if (process.env.NX_LOGGED) await send("Page.addScriptToEvaluateOnNewDocument", { source: "localStorage.setItem('sb-test-auth-token','{}')" });
   await send("Page.navigate", { url }); await sleep(+wait);
   const pos = JSON.parse(await ev("(()=>{const e=document.querySelector(" + JSON.stringify(sel) + ");if(!e)return JSON.stringify(null);e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;const t=document.elementFromPoint(x,y);return JSON.stringify({x,y,hit:t?t.tagName+'#'+t.id+'.'+String(t.className).slice(0,30):null,ok:!!t&&(t===e||e.contains(t))})})()"));
   console.log("alvo:", JSON.stringify(pos));
