@@ -417,6 +417,12 @@ function hasTrademark(text) {
   return getTrademarkRules().some((r) => new RegExp(r.src, "iu").test(s));
 }
 
+// Idioma da produção (campo `lang` enviado pelo front; padrão PT-BR). Só PT está homologado nos motores; EN/ES ficam preparados para a homologação paga futura.
+function nxLangCfg(body) {
+  const l = String((body && (body.lang || body.nx_lang_ui)) || "pt").toLowerCase().slice(0, 2);
+  return { en: { code: "en", boost: "English", asr: "en" }, es: { code: "es", boost: "Spanish", asr: "es" } }[l] || { code: "pt", boost: "Portuguese", asr: "pt" };
+}
+
 function sanitizeTrademarks(input, lang = "pt") {
   let text = String(input ?? "");
   if (!text.trim()) return { text: "", removed: [] };
@@ -7421,7 +7427,7 @@ export async function onRequestPost(context) {
             pitch: 0,
             emotion: v86VoiceDirection(body).emotion,
           },
-          language_boost: "Portuguese",
+          language_boost: nxLangCfg(body).boost,
         });
       } else if (engIdx === 0 || (engIdx === 1 && isMiniMaxChoice)) {
         usedEndpoint = "fal-ai/elevenlabs/tts/multilingual-v2";
@@ -7451,7 +7457,7 @@ export async function onRequestPost(context) {
       upstream = await falFetch(usedEndpoint, falKey, "POST", {
         audio_url: audioUrl,
         task: "transcribe",
-        language: "pt",
+        language: nxLangCfg(body).asr,
         chunk_level: "word",
         version: "3",
       });
