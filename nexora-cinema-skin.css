@@ -780,3 +780,70 @@ html.nx-landing-on:not(.nx-past-landing) .nx-side,html.nx-landing-on:not(.nx-pas
 html.nx-landing-on:not(.nx-past-landing) #nxLanding{margin-left:0!important;width:100%!important;max-width:100%!important}
 html.nx-landing-on.nx-past-landing .layout{display:grid!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
 #nxLanding{position:relative!important;z-index:5!important}
+
+/* === v39: SELO ANTI-BANIMENTO ANIMADO NO TOPO + VIDEO LISO + STUDIO ORIGINAL COM SIDEBAR === */
+@keyframes nxAbGlow {
+  0%, 100% { box-shadow: 0 0 0 1.5px rgba(16,185,129,.7), 0 12px 36px rgba(16,185,129,.32); transform: translateY(0); }
+  50% { box-shadow: 0 0 0 2.5px rgba(56,189,248,.95), 0 18px 48px rgba(16,185,129,.55); transform: translateY(-2px); }
+}
+@keyframes nxAbShine {
+  0% { transform: translateX(-130%) skewX(-22deg); }
+  50%, 100% { transform: translateX(280%) skewX(-22deg); }
+}
+.nx-antiban-hero {
+  position: relative !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  margin: 0 0 22px 0 !important;
+  padding: 18px 22px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, rgba(6,78,59,.85) 0%, rgba(14,116,144,.68) 52%, rgba(15,23,42,.95) 100%) !important;
+  border: 2px solid rgba(52,211,153,.88) !important;
+  animation: nxAbGlow 2.8s ease-in-out infinite !important;
+  max-width: 600px !important;
+}
+.nx-antiban-hero::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 36%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent);
+  animation: nxAbShine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.nx-ab-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.nx-ab-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 13px; border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #22d3ee); color: #021318;
+  font-family: "Space Grotesk", "Inter", sans-serif; font-size: 13px; font-weight: 900; letter-spacing: .09em; text-transform: uppercase;
+}
+.nx-ab-live { font-size: 11px; font-weight: 800; letter-spacing: .07em; color: #6ee7b7; text-transform: uppercase; }
+.nx-ab-text {
+  font-family: "Space Grotesk", "Inter", sans-serif !important;
+  font-size: clamp(18px, 1.6vw, 22px) !important;
+  line-height: 1.28 !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.015em !important;
+}
+.nx-ab-text strong {
+  color: #34d399 !important;
+  text-decoration: underline;
+  text-decoration-color: rgba(52,211,153,.65);
+  text-underline-offset: 4px;
+}
+.nx-ip-vid {
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0,0,0);
+}
+html.nx-past-landing .nx-side,
+html.nx-past-landing aside,
+html.nx-past-landing [class*="sidebar"] {
+  display: flex !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
