@@ -862,52 +862,12 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
   transform: translate3d(0,0,0);
 }
 
-
-
-
-/* === v50: SUBSTITUI FUNDO ROXO/AZULADO DO .nx-fold1 PELAS IMAGENS ROTATIVAS === */
-.nx-fold1 {
-  position: relative !important;
-  overflow: hidden !important;
-  background: #04050a !important;
-  background-image: none !important;
-}
-.nx-fold1::before, .nx-fold1::after {
-  display: none !important;
-  content: none !important;
-}
-.nx-fold1 .nx-ghost-wrap {
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 0 !important;
-  pointer-events: none !important;
-  will-change: transform;
-  transform: translate3d(0,0,0) scale(1.03);
-}
-.nx-fold1 .nx-ghost-wrap::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(4,5,10,0.68) 0%, rgba(4,5,10,0.18) 42%, transparent 78%);
-  pointer-events: none;
-}
-.nx-fold1 .nx-ghost-img {
-  position: absolute !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  object-position: right center !important;
-  mix-blend-mode: normal !important;
-  filter: none !important;
-  opacity: 0;
-  transition: opacity 1.6s ease;
-  will-change: opacity;
-}
-.nx-fold1 .nx-ghost-img.is-active {
-  opacity: 0.55 !important;
-}
-.nx-fold1 > *:not(.nx-ghost-wrap) {
-  position: relative !important;
-  z-index: 2 !important;
-}
+/* === HERO BG: imagens cinematograficas em camadas DENTRO do .nx-fold1 (crossfade 2s, parallax <=15px) === */
+.nx-fold1 { position: relative; isolation: isolate; overflow: hidden; }
+.nx-fold1 > .nx-herobg { position: absolute; inset: 0; width: 100%; height: 100%; justify-self: stretch !important; align-self: stretch !important; text-align: initial !important; z-index: -1; pointer-events: none; overflow: hidden; }
+.nx-herobg-par { position: absolute; inset: -15px; will-change: transform; transform: translate3d(0, 0, 0); }
+.nx-herobg-layer { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: 0; transition: opacity 2s ease-in-out; }
+.nx-herobg-layer.is-active { opacity: var(--nx-herobg-o, .3); }
+.nx-herobg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 5, 10, .55) 0%, rgba(4, 5, 10, .15) 55%, transparent 100%); }
+@media (max-width: 768px) { .nx-herobg::after { background: linear-gradient(180deg, rgba(4, 5, 10, .45), rgba(4, 5, 10, .25)); } }
+@media (prefers-reduced-motion: reduce) { .nx-herobg-layer { transition: none; } .nx-herobg-par { transform: none !important; } }
