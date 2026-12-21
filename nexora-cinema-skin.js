@@ -736,3 +736,151 @@
     setupPhoneShowcase();
   }
 })();
+/* ==== v=31 Shuffle Bag sem repeticao + Hero 2 Colunas + Ver Demo 15s no iPhone ==== */
+(function () {
+  var VIDS = [
+    "./showcase/demo-1.mp4",
+    "./showcase/demo-2.mp4",
+    "./showcase/demo-3.mp4",
+    "./showcase/demo-4.mp4",
+    "./showcase/demo-5.mp4"
+  ];
+  var bag = [];
+  var lastPlayed = "";
+
+  function nextFromBag() {
+    if (!bag.length) {
+      bag = VIDS.slice();
+      for (var i = bag.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = bag[i]; bag[i] = bag[j]; bag[j] = tmp;
+      }
+      if (bag.length > 1 && bag[0] === lastPlayed) {
+        var swap = bag[0]; bag[0] = bag[1]; bag[1] = swap;
+      }
+    }
+    lastPlayed = bag.shift();
+    return lastPlayed;
+  }
+
+  function applyV31() {
+    var landing = document.getElementById("nxLanding");
+    if (!landing || landing.dataset.nxV31 === "1") return;
+    var mock = landing.querySelector(".nx-mock.nx-iphone-pro");
+    if (!mock) return;
+    landing.dataset.nxV31 = "1";
+
+    // 1) Remove o bloco do cristal azul ("Arraste para girar") e organiza Hero em 2 colunas
+    var hero = landing.querySelector(".nx-hero") || mock.closest("section");
+    if (hero) {
+      hero.querySelectorAll("canvas, .nx-crystal, .nx-gem, .nx-3d-wrap").forEach(function (el) {
+        var holder = el.parentElement;
+        el.remove();
+        if (holder && holder !== hero && !holder.querySelector(".nx-mock") && (holder.textContent || "").trim().length < 25) {
+          holder.remove();
+        }
+      });
+      hero.querySelectorAll("*").forEach(function (el) {
+        if (el.children.length === 0 && /Arraste para girar/i.test(el.textContent || "")) {
+          var p = el.parentElement;
+          el.remove();
+          if (p && p !== hero && p.children.length === 0 && !(p.textContent || "").trim()) p.remove();
+        }
+      });
+    }
+
+    // 2) Substitui o player do iPhone para usar Shuffle Bag sem repeticao + botao de som
+    var oldVid = mock.querySelector(".nx-ip-vid");
+    var bgVid = landing.querySelector(".nx-hero-amb-vid");
+    var hud = mock.querySelector(".nx-ip-hud");
+    if (!oldVid || !hud) return;
+
+    var phoneVid = oldVid.cloneNode(false);
+    oldVid.parentNode.replaceChild(phoneVid, oldVid);
+
+    var muteBtn = document.createElement("button");
+    muteBtn.type = "button";
+    muteBtn.className = "nx-ip-mute";
+    muteBtn.title = "Ativar ou silenciar som";
+    muteBtn.setAttribute("aria-label", "Som");
+    muteBtn.textContent = "🔇";
+    hud.insertBefore(muteBtn, hud.lastElementChild);
+
+    function syncMuteIcon() {
+      muteBtn.textContent = phoneVid.muted ? "🔇" : "🔊";
+    }
+
+    function playNextUnique(unmute) {
+      var src = nextFromBag();
+      phoneVid.src = src;
+      if (bgVid) bgVid.src = src;
+      if (unmute) {
+        phoneVid.muted = false;
+        syncMuteIcon();
+      }
+      var p1 = phoneVid.play();
+      if (p1 && p1.catch) {
+        p1.catch(function () {
+          phoneVid.muted = true;
+          syncMuteIcon();
+          phoneVid.play().catch(function () {});
+        });
+      }
+      if (bgVid) {
+        var p2 = bgVid.play();
+        if (p2 && p2.catch) p2.catch(function () {});
+      }
+    }
+
+    phoneVid.addEventListener("ended", function () { playNextUnique(false); });
+    phoneVid.addEventListener("error", function () { playNextUnique(false); });
+    phoneVid.addEventListener("timeupdate", function () {
+      if (bgVid && Math.abs((bgVid.currentTime || 0) - (phoneVid.currentTime || 0)) > 0.35) {
+        try { bgVid.currentTime = phoneVid.currentTime; } catch (e) {}
+      }
+    });
+
+    muteBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      phoneVid.muted = !phoneVid.muted;
+      syncMuteIcon();
+      if (phoneVid.paused) phoneVid.play().catch(function () {});
+    });
+
+    var nextBtn = mock.querySelector(".nx-ip-next");
+    if (nextBtn) {
+      var cleanNext = nextBtn.cloneNode(true);
+      nextBtn.parentNode.replaceChild(cleanNext, nextBtn);
+      cleanNext.addEventListener("click", function (e) {
+        e.stopPropagation();
+        playNextUnique(false);
+      });
+    }
+
+    mock.addEventListener("click", function () {
+      playNextUnique(false);
+    });
+
+    // 3) Botao "Ver Demo de 15s" agora foca o iPhone, ativa o som e inicia um video
+    landing.querySelectorAll("button, a").forEach(function (btn) {
+      if (/Ver Demo/i.test(btn.textContent || "")) {
+        btn.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          mock.scrollIntoView({ behavior: "smooth", block: "center" });
+          mock.classList.remove("nx-ip-focus");
+          void mock.offsetWidth;
+          mock.classList.add("nx-ip-focus");
+          playNextUnique(true);
+        }, true);
+      }
+    });
+
+    playNextUnique(false);
+  }
+
+  var obs = new MutationObserver(applyV31);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(applyV31, 150);
+  setTimeout(applyV31, 600);
+})();
