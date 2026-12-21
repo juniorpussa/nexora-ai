@@ -863,42 +863,42 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
 }
 
 
-/* === v45: GHOSTED PRODUCT BACKGROUND VISIVEL ACIMA DO FUNDO AZUL E ATRAS DO HERO === */
-.nx-hero-stage {
+
+/* === v46: GHOSTED PRODUCT BACKGROUND EM .nx-fold1 === */
+.nx-fold1 {
   position: relative !important;
   overflow: hidden !important;
-  isolation: isolate !important;
 }
-.nx-ghost-wrap {
+.nx-fold1 .nx-ghost-wrap {
   position: absolute !important;
   inset: 0 !important;
-  z-index: 1 !important;
+  z-index: 0 !important;
   pointer-events: none !important;
   will-change: transform;
   transform: translate3d(0,0,0) scale(1.04);
 }
-.nx-ghost-wrap::after {
+.nx-fold1 .nx-ghost-wrap::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 72% 78% at 66% 48%, transparent 25%, rgba(9,10,15,0.72) 88%);
+  background: radial-gradient(ellipse 78% 82% at 68% 50%, transparent 28%, rgba(4,5,10,0.85) 92%);
   pointer-events: none;
 }
-.nx-ghost-layer {
+.nx-fold1 .nx-ghost-layer {
   position: absolute !important;
   inset: 0 !important;
   background-size: cover !important;
   background-position: right center !important;
   background-repeat: no-repeat !important;
-  mix-blend-mode: lighten !important;
+  mix-blend-mode: screen !important;
   opacity: 0;
   transition: opacity 1.8s ease;
   will-change: opacity;
 }
-.nx-ghost-layer.is-active {
-  opacity: 0.28 !important;
+.nx-fold1 .nx-ghost-layer.is-active {
+  opacity: 0.22 !important;
 }
-.nx-hero-stage > *:not(.nx-ghost-wrap) {
+.nx-fold1 > *:not(.nx-ghost-wrap) {
   position: relative !important;
-  z-index: 3 !important;
+  z-index: 2 !important;
 }

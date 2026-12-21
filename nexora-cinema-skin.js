@@ -755,21 +755,13 @@
 })();
 
 
-/* === v44: GHOSTED PRODUCT BACKGROUND EXCLUSIVO NA SECAO HERO AZUL === */
-(function initNxGhostedBg() {
-  function mount() {
-    var landing = document.getElementById("nxLanding");
-    var mock = document.querySelector(".nx-iphone-mock") || document.querySelector("[class*='iphone']");
-    if (!landing || !mock) return;
-    // Encontra o container direto do Hero azul (onde ficam os textos a esquerda e o iPhone a direita)
-    var heroBox = mock.parentElement;
-    while (heroBox && heroBox !== landing && heroBox.parentElement !== landing) {
-      heroBox = heroBox.parentElement;
-    }
-    if (!heroBox || heroBox === landing) heroBox = landing.firstElementChild || landing;
-    if (heroBox.querySelector(".nx-ghost-wrap")) return;
 
-    heroBox.classList.add("nx-hero-stage");
+/* === v46: GHOSTED PRODUCT BACKGROUND ANCORADO DIRETO EM .nx-fold1 === */
+(function initNxGhostedFold1() {
+  function mount() {
+    var fold = document.querySelector(".nx-fold1");
+    if (!fold || fold.querySelector(".nx-ghost-wrap")) return;
+
     var imgs = [
       "showcase/bg-watch.webp",
       "showcase/bg-headphone.webp",
@@ -779,7 +771,7 @@
     wrap.className = "nx-ghost-wrap";
     wrap.setAttribute("aria-hidden", "true");
     wrap.innerHTML = '<div class="nx-ghost-layer is-active" style="background-image:url(' + imgs[0] + ')"></div><div class="nx-ghost-layer" style="background-image:url(' + imgs[1] + ')"></div>';
-    heroBox.insertBefore(wrap, heroBox.firstChild);
+    fold.insertBefore(wrap, fold.firstChild);
 
     var layers = wrap.querySelectorAll(".nx-ghost-layer");
     var idx = 0, active = 0;
@@ -791,7 +783,7 @@
       layers[nextLayer].classList.add("is-active");
       layers[active].classList.remove("is-active");
       active = nextLayer;
-    }, 6500);
+    }, 6000);
 
     var tx = 0, ty = 0, cx = 0, cy = 0, raf = null;
     function tick() {
@@ -804,8 +796,8 @@
         raf = null;
       }
     }
-    heroBox.addEventListener("mousemove", function (e) {
-      var r = heroBox.getBoundingClientRect();
+    fold.addEventListener("mousemove", function (e) {
+      var r = fold.getBoundingClientRect();
       tx = ((e.clientX - r.left) / r.width - 0.5) * -18;
       ty = ((e.clientY - r.top) / r.height - 0.5) * -12;
       if (!raf) raf = requestAnimationFrame(tick);
@@ -813,5 +805,6 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
   else mount();
-  setTimeout(mount, 450);
+  setTimeout(mount, 300);
+  setTimeout(mount, 1000);
 })();
