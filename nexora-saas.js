@@ -712,6 +712,8 @@
     state.ledger = [];
     state.adminUsers = [];
     renderTopBar();
+    // SAIR = ação explícita do usuário: abre o login premium (data-nx-keep o isenta da proteção contra abertura automática); FECHAR volta à apresentação como visitante
+    try { ensureUi(); document.getElementById("nxExecOverlay").setAttribute("data-nx-keep", "1"); openAuthModal("login"); } catch (_) {}
   }
 
   function openPlansModal() {
