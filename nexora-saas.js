@@ -403,7 +403,8 @@
 
   function closeModal() {
     const overlay = document.getElementById("nxExecOverlay");
-    if (overlay) { overlay.classList.remove("open"); overlay.classList.remove("nx-auth-full"); }
+    if (overlay) { overlay.classList.remove("open"); overlay.classList.remove("nx-auth-full"); overlay.removeAttribute("data-nx-keep"); }
+    try { sessionStorage.removeItem("nxLoginOpen"); } catch (_) {} // fechou (Fechar/ESC/login ok): não restaurar ao atualizar
   }
 
   function openModal(html) {
@@ -593,6 +594,9 @@
   }
 
   function openAuthModal(mode = "login") {
+    const ovOpen = document.getElementById("nxExecOverlay");
+    // chamadas automáticas (ex.: 401 de varredura em segundo plano) NÃO podem refazer/fechar um login já aberto nem apagar o que o usuário digitou
+    if (ovOpen && ovOpen.classList.contains("open") && ovOpen.classList.contains("nx-auth-full") && state.authMode === mode && document.getElementById("nxExecEmail")) return;
     state.authMode = mode;
     const isRegister = mode === "register";
     const parts = Array.from({ length: 16 }, (_, k) => `<i style="--x:${(k * 37 + 11) % 100}%;--s:${3 + (k % 4)}px;--d:${9 + (k * 7) % 11}s;--l:${-(k * 1.7)}s"></i>`).join("");
@@ -631,6 +635,7 @@
     `);
     const ov = document.getElementById("nxExecOverlay");
     ov.classList.add("nx-auth-full");
+    setTimeout(() => { try { if (ov.classList.contains("open") && ov.classList.contains("nx-auth-full")) sessionStorage.setItem("nxLoginOpen", mode); } catch (_) {} }, 700); // aberto de verdade (não barrado) => sobrevive ao atualizar
     const eye = document.getElementById("nxExecPassEye"), pw = document.getElementById("nxExecPass");
     if (eye && pw) eye.onclick = () => { const show = pw.type === "password"; pw.type = show ? "text" : "password"; eye.setAttribute("aria-pressed", show ? "true" : "false"); eye.classList.toggle("on", show); };
     ["nxExecEmail", "nxExecPass", "nxExecName"].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("nxExecAuthSubmit").click(); } }); });
@@ -905,6 +910,11 @@
     } catch (_) {}
     handlePaymentReturnBanner();
     state.ready = true;
+    try { // atualizar com o login aberto preserva a tela de login (somente deslogado)
+      const m = sessionStorage.getItem("nxLoginOpen");
+      if ((m === "login" || m === "register") && !state.session) { ensureUi(); document.getElementById("nxExecOverlay").setAttribute("data-nx-keep", "1"); openAuthModal(m); }
+      else if (state.session) sessionStorage.removeItem("nxLoginOpen");
+    } catch (_) {}
   }
 
   window.NexoraSaas = {

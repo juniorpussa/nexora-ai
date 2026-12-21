@@ -120,8 +120,11 @@
     var ov = null;
     function watch() {
       if (ov) return true; ov = doc.getElementById("nxExecOverlay"); if (!ov) return false;
+      var wasOpen = false;
       new MutationObserver(function () {
-        if (!ov.classList.contains("open") || logged) return;
+        // só a ABERTURA (fechado->aberto) sem gesto é barrada; reabrir/re-renderizar o login já aberto, ou um login restaurado/voluntário (data-nx-keep), nunca o fecha
+        var isOpen = ov.classList.contains("open"), opened = isOpen && !wasOpen; wasOpen = isOpen;
+        if (!opened || logged || ov.getAttribute("data-nx-keep") === "1") return;
         var g = window.NX_PAID && window.NX_PAID.gestureAt || 0;
         if (Date.now() - g > 2500 && doc.documentElement.classList.contains("nx-landing-on")) { try { window.NexoraSaas.closeModal(); } catch (e) { ov.classList.remove("open"); } }
       }).observe(ov, { attributes: true, attributeFilter: ["class"] });
