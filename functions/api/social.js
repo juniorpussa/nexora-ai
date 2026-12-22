@@ -1,5 +1,6 @@
 // NEXORA — módulo isolado "Publicar & Agendar": OAuth 2.0 + publicação/agendamento em YouTube, Instagram, Facebook e TikTok.
 // Nenhuma dependência dos motores de vídeo / Creative Studio / checkout. Tokens ficam só no servidor (service role).
+import { getOwnedLibraryItem, libraryRef, parseLibraryRef, privateSignedInput, signItems } from "../_lib/library-storage.js";
 const PLATFORMS = ["youtube", "instagram", "facebook", "tiktok"];
 const BASE_DEFAULT = "https://nexora-ai-czd.pages.dev";
 const KEYS = {
@@ -337,14 +338,23 @@ async function dispatchPost(env, post) {
   const manual = (why) => ({ status: "ready_manual", error_message: why + " " + MANUAL });
   if (!configured(env, post.platform)) return manual("A chave de API desta rede ainda não está configurada no servidor.");
   if (post.media_type === "image" && (post.platform === "youtube" || post.platform === "tiktok")) return manual("Esta rede aceita apenas vídeo nesta versão.");
-  if (!isPublicHttps(post.media_url)) return manual("A mídia é local (não possui URL pública https).");
+  const libraryId = parseLibraryRef(post.media_url);
+  if (libraryId) {
+    try {
+      const item = await getOwnedLibraryItem(env, post.user_id, libraryId);
+      if (!item || item.media_type !== post.media_type) return {status:"failed",error_message:"Mídia da biblioteca indisponível."};
+      const [signed] = await signItems(env, post.user_id, [item], 3600);
+      if (!signed.file_url) return {status:"failed",error_message:"Não foi possível liberar a mídia privada."};
+      post = {...post, media_url:signed.file_url};
+    } catch (_) { return {status:"failed",error_message:"Não foi possível liberar a mídia privada."}; }
+  } else if (!isPublicHttps(post.media_url)) return manual("A mídia é local (não possui URL pública https).");
   const conn = await loadConn(env, post.user_id, post.platform);
   if (!conn) return manual("A conta desta rede não está conectada.");
   try {
     const fn = { youtube: pubYoutube, instagram: pubInstagram, facebook: pubFacebook, tiktok: pubTiktok }[post.platform];
     const id = await fn(env, conn, post);
     return { status: "published", external_post_id: id || null, error_message: null };
-  } catch (e) { return { status: "failed", error_message: String(e?.message || "Falha ao publicar.").slice(0, 300) }; }
+  } catch (e) { return { status: "failed", error_message: redact(e?.message || "Falha ao publicar.").replace(/([?&]token=)[^&\s"']+/gi,"$1***").slice(0, 300) }; }
 }
 function isPublicHttps(v) {
   try {
@@ -422,7 +432,17 @@ async function actPublish(env, user, body) {
   if (!platforms.length || platforms.length > 4 || platforms.some((p) => !PLATFORMS.includes(p))) return fail("REDE_INVALIDA", 400);
   const mediaType = body.mediaType === "image" ? "image" : body.mediaType === "video" ? "video" : "";
   if (!mediaType) return fail("TIPO_DE_MIDIA_INVALIDO", 400);
-  const mediaUrl = isPublicHttps(body.mediaUrl) ? String(body.mediaUrl).slice(0, 2000) : null;
+  let mediaUrl = isPublicHttps(body.mediaUrl) ? String(body.mediaUrl).slice(0, 2000) : null;
+  if (body.libraryId != null) {
+    if (!UUID_RX.test(String(body.libraryId))) return fail("ID_INVALIDO", 400);
+    let item;
+    try { item=await getOwnedLibraryItem(env,user.id,String(body.libraryId)); }
+    catch (_) { return fail("BIBLIOTECA_INDISPONIVEL",503); }
+    if (!item || item.media_type!==mediaType) return fail("MIDIA_NAO_ENCONTRADA",404);
+    mediaUrl=libraryRef(item.id);
+  } else if (privateSignedInput(env,mediaUrl)) {
+    return fail("SELECIONE_NA_BIBLIOTECA",400,{message:"Motivo: selecione a mídia pela Minha Biblioteca para agendar com segurança."});
+  }
   // Descrição Otimizada (aceita "caption" legado), Título SEO e Palavras-chave SEO.
   const caption = String(body.description ?? body.caption ?? "").trim().slice(0, 2200);
   const title = String(body.title || "").replace(/\s+/g, " ").trim().slice(0, 100);

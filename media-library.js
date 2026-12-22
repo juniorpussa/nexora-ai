@@ -102,14 +102,13 @@
     if(meta.context){ body=new FormData(); body.append("file",new Blob([blob],{type:type}),"media"); body.append("productContext",JSON.stringify(meta.context)); delete headers["Content-Type"]; }
     return call("POST", "", { headers: headers, body: body, owner:meta.owner });
   }
-  // Salva um candidato: envia o arquivo; se o navegador não consegue lê-lo (CORS) e ele já está em URL pública https, registra pela URL.
+  // Salva o binário; não registra URLs externas como se fossem mídias privadas.
   function saveCandidate(c) {
     if(!c.owner||owner(token())!==c.owner) return Promise.reject(new Error("Sessao alterada"));
     return fetch(c.src).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); }).then(function (b) {
       return (c.kind === "image" && !c.w ? dims(c.src) : Promise.resolve({ w: c.w, h: c.h })).then(function (d) { return upload(b, { kind: c.kind, source: c.source, title: c.title, w: c.w || d.w, h: c.h || d.h, context:c.context, owner:c.owner }); });
     }, function (readErr) {
-      if (!/^https:/.test(c.src)) throw readErr;
-      return call("POST", "", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileUrl: c.src, mediaType: c.kind, sourceModule: c.source, title: c.title, mimeType: c.kind === "video" ? "video/mp4" : "image/png", productContext:c.context }), owner:c.owner });
+      throw new Error("Não foi possível obter o arquivo para o armazenamento privado. Baixe a mídia original e importe novamente, se disponível.");
     });
   }
   function keyOf(c) { return c.owner + ":" + c.kind + ":" + c.source + ":" + c.src.length + ":" + c.src.slice(-60); }
@@ -123,7 +122,7 @@
   }
   function scan() {
     scanTimer = null;
-    try { if (!token()) return; candidates().forEach(enqueue); } catch (e) { problem("leitura da tela: " + (e && e.message || e)); }
+    try { if(state.owner!==owner(token()) && state.items.length){state.items=[];state.total=0;render();} if (!token()) return; candidates().forEach(enqueue); } catch (e) { problem("leitura da tela: " + (e && e.message || e)); }
   }
   function schedule(delay) { if (!scanTimer) scanTimer = setTimeout(scan, delay || 2000); }
   // Botão manual: força a captura do que está na tela AGORA (ignora o histórico de capturas) e informa o resultado.
@@ -169,10 +168,20 @@
   // ---------- ações ----------
   function itemLabel(it) { return it.title || (it.media_type === "video" ? "Vídeo" : "Imagem"); }
   function toast(text, kind) { var m = $("mlMsg"); if (!m) return; m.textContent = text || ""; m.className = "ml-msg" + (kind ? " " + kind : ""); m.hidden = !text; }
+  function freshItem(it) {
+    var uid=owner(token());
+    if(!uid||it.__owner!==uid) return Promise.reject(new Error("Sessão alterada. Atualize a biblioteca."));
+    return call("GET","id="+encodeURIComponent(it.id)+"&limit=1",{owner:uid}).then(function(d){
+      if(owner(token())!==uid) throw new Error("Sessão alterada.");
+      var row=d.items&&d.items[0];
+      if(!row||!row.file_url) throw new Error("Mídia indisponível. Atualize a biblioteca.");
+      return row;
+    });
+  }
   function useInVideo(it) {
     var uid=owner(token());
     toast("Carregando imagem…");
-    fetch(it.file_url).then(function (r) { if(!r.ok)throw new Error("HTTP "+r.status); return r.blob(); }).then(function (b) {
+    freshItem(it).then(function(row){return fetch(row.file_url);}).then(function (r) { if(!r.ok)throw new Error("HTTP "+r.status); return r.blob(); }).then(function (b) {
       return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(b); }).then(function (dataUrl) { return { dataUrl: dataUrl, mime: b.type || it.mime_type || "image/png", blob: b }; });
     }).then(function (o) {
       if (typeof window.setUploadedProduct !== "function") throw new Error("Superprodução indisponível nesta página.");
@@ -203,25 +212,31 @@
   function publish(it) {
     var api = window.__nxSocialPublisher;
     if (!api || typeof api.useMedia !== "function") { toast("O módulo Publicar & Agendar não está disponível.", "err"); return; }
-    close();
-    if (!api.useMedia({ url: it.file_url, type: it.media_type, title: it.title || "", source: "Minha Biblioteca" })) toast("Mídia sem URL pública válida.", "err");
+    freshItem(it).then(function(row){
+      close();
+      if (!api.useMedia({ url: row.file_url, libraryId:row.id, type: row.media_type, title: row.title || "", source: "Minha Biblioteca" })) throw new Error("Mídia indisponível.");
+    }).catch(function(e){toast(e.message,"err");});
   }
   function download(it) {
     var ext = it.media_type === "video" ? "mp4" : (/jpe?g/.test(it.mime_type || "") ? "jpg" : /webp/.test(it.mime_type || "") ? "webp" : "png");
     var name = (itemLabel(it).replace(/[^\w\-]+/g, "-").slice(0, 50) || "nexora") + "." + ext;
-    fetch(it.file_url).then(function (r) { return r.blob(); }).then(function (b) {
+    var uid=owner(token());
+    freshItem(it).then(function(row){return fetch(row.file_url);}).then(function (r) { if(!r.ok)throw new Error("HTTP "+r.status); return r.blob(); }).then(function (b) {
+      if(owner(token())!==uid) throw new Error("Sessão alterada.");
       var u = URL.createObjectURL(b), a = h("a", { href: u, download: name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
-    }).catch(function () { window.open(it.file_url, "_blank", "noopener"); });
+    }).catch(function(e) { toast("Não foi possível baixar: "+e.message,"err"); });
   }
   function remove(it) {
     if (!window.confirm("Excluir \"" + itemLabel(it) + "\" da biblioteca? Esta ação apaga o arquivo.")) return;
-    call("DELETE", "id=" + encodeURIComponent(it.id)).then(function () {
+    if(it.__owner!==owner(token())) {toast("Sessão alterada. Atualize a biblioteca.","err");return;}
+    call("DELETE", "id=" + encodeURIComponent(it.id),{owner:it.__owner}).then(function () {
       state.items = state.items.filter(function (x) { return x.id !== it.id; }); state.total = Math.max(0, state.total - 1); render(); toast("Item excluído.", "ok");
     }).catch(function (e) { toast("Não foi possível excluir: " + e.message, "err"); });
   }
 
   // ---------- interface ----------
   function visible() {
+    if(state.owner!==owner(token())) return [];
     var q = state.q.toLowerCase();
     return state.items.filter(function (it) { return !q || (String(it.title || "") + " " + String(it.source_module || "")).toLowerCase().indexOf(q) >= 0; });
   }
@@ -232,7 +247,7 @@
     $("mlCount").textContent = state.total + " " + (state.total === 1 ? "item salvo" : "itens salvos") + (list.length !== state.items.length ? " · " + list.length + " na busca" : "");
     if (!list.length) { grid.appendChild(h("div", { class: "ml-empty", text: state.loading ? "Carregando…" : "Nenhuma mídia por aqui ainda. Vídeos, PNGs sem fundo e criativos gerados são salvos automaticamente." })); return; }
     list.forEach(function (it) {
-      var thumb = it.media_type === "video"
+      var thumb = !it.file_url ? h("span",{text:"Mídia indisponível. Atualize a biblioteca."}) : it.media_type === "video"
         ? h("video", { src: it.file_url + "#t=0.4", controls: "", muted: "", playsinline: "", preload: "metadata" })
         : h("img", { src: it.file_url, alt: itemLabel(it), loading: "lazy", class: "ml-checker" });
       var acts = [];
@@ -276,9 +291,12 @@
     state.loading = true;
     render();
 
-    return call("GET", "type=" + state.type + "&limit=100")
+    var uid=owner(token());
+    if(state.owner!==uid){state.items=[];state.total=0;state.owner=uid;render();}
+    return call("GET", "type=" + state.type + "&limit=100",{owner:uid})
       .then(function (d) {
-        state.items = d.items || [];
+        if(owner(token())!==uid) throw new Error("Sessão alterada.");
+        state.items = (d.items || []).map(function(it){return Object.assign(it,{__owner:uid});});
         state.total = d.total || state.items.length;
         state.loading = false;
         toast(btn ? labels[1] : "", btn ? "ok" : undefined);

@@ -1,10 +1,10 @@
-// NEXORA — módulo isolado "Minha Biblioteca": lista, registra (upload binário ou URL pública) e exclui mídias do usuário.
+// NEXORA — módulo isolado "Minha Biblioteca": lista, registra (upload binário privado) e exclui mídias do usuário.
 // Não toca nos motores aprovados (Superprodução, Creative Studio, Checkout). Escrita só com service role, sempre filtrando por user_id.
-const BUCKET = "nexora-social-media";
+import { PRIVATE_BUCKET as BUCKET, LEGACY_BUCKET, ownedPath, locator, signItems, libraryRef } from "../_lib/library-storage.js";
 const MAX_BYTES = 50 * 1024 * 1024;
 const TYPES = { "image/png": ["image", "png"], "image/jpeg": ["image", "jpg"], "image/webp": ["image", "webp"], "video/mp4": ["video", "mp4"] };
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const COLS = "id,media_type,source_module,title,file_url,storage_path,mime_type,width,height,created_at,product_context";
+const COLS = "id,media_type,source_module,title,file_url,storage_path,mime_type,width,height,created_at,product_context,storage_bucket";
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const fail = (code, status, extra) => json({ ok: false, code, ...(extra || {}) }, status);
@@ -55,12 +55,14 @@ async function actList(env, user, url) {
   const q = clean(url.searchParams.get("q"), 80).replace(/[%*,()\\]/g, " ").trim();
   let qs = `user_id=eq.${user.id}&select=${COLS}&order=created_at.desc&limit=${limit}&offset=${offset}`;
   if (type !== "all") qs += `&media_type=eq.${type}`;
+  const id = url.searchParams.get("id");
+  if (id !== null) { if (!UUID_RX.test(id)) return fail("ID_INVALIDO", 400); qs += "&id=eq." + id; }
   if (q) qs += `&or=(title.ilike.*${encodeURIComponent(q)}*,source_module.ilike.*${encodeURIComponent(q)}*)`;
   const r = await fetch(sbUrl(env, `user_media_library?${qs}`), { headers: sbH(env, { Prefer: "count=exact" }) }).catch((e) => ({ _err: e }));
   if (!r || r._err || !r.ok) return fail("LISTAR_FALHOU", 502, { message: "Não foi possível listar a biblioteca. Motivo: " + await dbError(r?._err ? null : r, r?._err) });
   const items = await r.json().catch(() => []);
   const total = Number(/\/(\d+)$/.exec(r.headers.get("content-range") || "")?.[1]);
-  return json({ ok: true, items: Array.isArray(items) ? items : [], total: Number.isFinite(total) ? total : (Array.isArray(items) ? items.length : 0), limit, offset });
+  return json({ ok: true, items: await signItems(env, user.id, Array.isArray(items) ? items : []), total: Number.isFinite(total) ? total : (Array.isArray(items) ? items.length : 0), limit, offset });
 }
 
 async function sha256Hex(buf) {
@@ -82,20 +84,16 @@ async function register(env, uid, row) {
   return { error: await dbError(r?._err ? null : r, r?._err) };
 }
 
+async function createdResponse(env, uid, item, duplicate) {
+  const [result] = await signItems(env, uid, [item]);
+  if (!result.file_url) return fail("LINK_INDISPONIVEL", 503, {message:"Arquivo registrado, mas o link temporário ainda não está disponível. Atualize a biblioteca."});
+  return json({ok:true, duplicate, item:result});
+}
+
 async function actCreate(env, user, request) {
   let ct = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  let meta, bytes = null, mime = "", context = {};
-  if (ct === "application/json") {
-    const t = await request.text().catch(() => "");
-    if (t.length > 256 * 1024) return fail("PAYLOAD_GRANDE", 413);
-    try { meta = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
-    if (!isPublicHttps(meta?.fileUrl)) return fail("URL_PUBLICA_INVALIDA", 400, { message: "Informe uma URL pública https da mídia." });
-    const mt = meta.mediaType === "video" ? "video" : meta.mediaType === "image" ? "image" : "";
-    if (!mt) return fail("TIPO_DE_MIDIA_INVALIDO", 400);
-    const row = { media_type: mt, source_module: clean(meta.sourceModule, 60) || null, title: clean(meta.title, 160) || null, file_url: String(meta.fileUrl).slice(0, 2000), storage_path: null, mime_type: clean(meta.mimeType, 60) || null, width: dim(meta.width), height: dim(meta.height), product_context: productContext(meta.productContext) };
-    const out = await register(env, user.id, row);
-    return out.error ? fail("SALVAR_FALHOU", 502, { message: "Não foi possível salvar na biblioteca. Motivo: " + out.error }) : json({ ok: true, duplicate: out.duplicate, item: out.item });
-  }
+  let bytes = null, mime = "", context = {};
+  if (ct === "application/json") return fail("IMPORTACAO_PRIVADA_NECESSARIA", 400, {message:"Envie o arquivo binário: links externos não são armazenados como mídia privada."});
   if (ct === "multipart/form-data") {
     if (Number(request.headers.get("content-length") || 0) > MAX_BYTES + 256 * 1024) return fail("ARQUIVO_GRANDE", 413);
     const form = await request.formData().catch(() => null);
@@ -115,32 +113,36 @@ async function actCreate(env, user, request) {
   const hdr = (k) => { try { return decodeURIComponent(request.headers.get(k) || ""); } catch (_) { return ""; } };
   // Caminho determinístico pelo hash do conteúdo: o mesmo arquivo nunca é gravado/registrado duas vezes.
   const path = `library/${user.id}/${await sha256Hex(bytes)}.${spec[1]}`;
-  const fileUrl = `${env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
+  const fileUrl = locator(env, BUCKET, path);
   const dup = await findByUrl(env, user.id, fileUrl);
-  if (dup) return json({ ok: true, duplicate: true, item: dup });
+  if (dup) return createdResponse(env, user.id, dup, true);
   const up = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": mime, "x-upsert": "true" }, body: bytes }).catch((e) => ({ _err: e }));
   if (!up || up._err || !up.ok) return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível enviar a mídia ao Storage. Motivo: " + await dbError(up?._err ? null : up, up?._err) });
-  const row = { media_type: spec[0], source_module: clean(hdr("x-source-module"), 60) || null, title: clean(hdr("x-title"), 160) || null, file_url: fileUrl, storage_path: path, mime_type: mime, width: dim(hdr("x-width")), height: dim(hdr("x-height")), product_context: context };
+  const row = { media_type: spec[0], source_module: clean(hdr("x-source-module"), 60) || null, title: clean(hdr("x-title"), 160) || null, file_url: fileUrl, storage_path: path, storage_bucket: BUCKET, mime_type: mime, width: dim(hdr("x-width")), height: dim(hdr("x-height")), product_context: context };
   const out = await register(env, user.id, row);
   if (out.error) return fail("SALVAR_FALHOU", 502, { message: "Não foi possível salvar na biblioteca. Motivo: " + out.error });
-  return json({ ok: true, duplicate: out.duplicate, item: out.item });
+  return createdResponse(env, user.id, out.item, out.duplicate);
 }
 
 async function actDelete(env, user, url) {
   const id = String(url.searchParams.get("id") || "");
   if (!UUID_RX.test(id)) return fail("ID_INVALIDO", 400);
-  const r = await fetch(sbUrl(env, `user_media_library?id=eq.${id}&user_id=eq.${user.id}&select=id,storage_path`), { headers: sbH(env) }).catch(() => null);
+  const r = await fetch(sbUrl(env, `user_media_library?id=eq.${id}&user_id=eq.${user.id}&select=id,storage_path,storage_bucket`), { headers: sbH(env) }).catch(() => null);
   const row = r?.ok ? (await r.json().catch(() => []))?.[0] : null;
   if (!row) return fail("NAO_ENCONTRADO", 404);
+  const scheduled = await fetch(sbUrl(env, `scheduled_posts?user_id=eq.${user.id}&media_url=eq.${encodeURIComponent(libraryRef(id))}&status=eq.pending&select=id&limit=1`),{headers:sbH(env)}).catch(()=>null);
+  const pending=scheduled?.ok?await scheduled.json().catch(()=>null):null;
+  if(!Array.isArray(pending)) return fail("AGENDAMENTO_INDISPONIVEL",503,{message:"Não foi possível verificar os agendamentos. Tente novamente."});
+  if(pending.length) return fail("MIDIA_AGENDADA",409,{message:"Esta mídia possui publicação agendada. Cancele o agendamento antes de excluir."});
   const d = await fetch(sbUrl(env, `user_media_library?id=eq.${id}&user_id=eq.${user.id}`), { method: "DELETE", headers: sbH(env) }).catch((e) => ({ _err: e }));
   if (!d || d._err || !d.ok) return fail("EXCLUIR_FALHOU", 502, { message: "Não foi possível excluir. Motivo: " + await dbError(d?._err ? null : d, d?._err) });
   let storageDeleted = false;
   // Só apaga o arquivo se pertence ao usuário (prefixo library/<uid>/) e nenhum outro item o referencia.
-  if (row.storage_path && String(row.storage_path).startsWith(`library/${user.id}/`)) {
-    const rest = await fetch(sbUrl(env, `user_media_library?storage_path=eq.${encodeURIComponent(row.storage_path)}&select=id&limit=1`), { headers: sbH(env) }).catch(() => null);
-    const still = rest?.ok ? (await rest.json().catch(() => [])) : [];
-    if (!still.length) {
-      const s = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${row.storage_path}`, { method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` } }).catch(() => null);
+  if ([BUCKET, LEGACY_BUCKET].includes(row.storage_bucket) && ownedPath(user.id, row.storage_path)) {
+    const rest = await fetch(sbUrl(env, `user_media_library?storage_path=eq.${encodeURIComponent(row.storage_path)}&storage_bucket=eq.${row.storage_bucket}&select=id&limit=1`), { headers: sbH(env) }).catch(() => null);
+    const still = rest?.ok ? (await rest.json().catch(() => null)) : null;
+    if (Array.isArray(still) && !still.length) {
+      const s = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${row.storage_bucket}/${row.storage_path}`, { method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` } }).catch(() => null);
       storageDeleted = !!s?.ok;
     }
   }

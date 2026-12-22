@@ -138,17 +138,31 @@
     if (!/^https:\/\/[^\s]+$/i.test(u)) { msg("Cole uma URL pública começando com https://", "err"); return; }
     setMedia({ type: /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u) ? "video" : "image", src: u, source: "URL pública", pub: u });
   }
+  function libraryOwner() {
+    try { var p=token().split(".")[1].replace(/-/g,"+").replace(/_/g,"/"); return JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,"="))).sub||""; }catch(_){return "";}
+  }
+  function libraryDownload(m) {
+    var uid=libraryOwner();
+    if(!uid||m.owner!==uid){msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
+    fetch("/api/media-library?id="+encodeURIComponent(m.libraryId)+"&limit=1",{headers:{Authorization:"Bearer "+token()}})
+      .then(function(r){if(!r.ok)throw new Error("Mídia indisponível");return r.json();})
+      .then(function(d){var row=d.items&&d.items[0];if(!row||!row.file_url||uid!==libraryOwner())throw new Error("Mídia indisponível");return fetch(row.file_url);})
+      .then(function(r){if(!r.ok)throw new Error("Mídia indisponível");return r.blob();})
+      .then(function(b){if(uid!==libraryOwner())throw new Error("Sessão alterada");var url=URL.createObjectURL(b),a=h("a",{href:url,download:m.name||"nexora"});document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},4000);})
+      .catch(function(e){msg(e.message,"err");});
+  }
   function renderMedia() {
     var box = $("spMedia"), m = state.media; box.textContent = "";
+    if(m&&m.libraryId&&m.owner!==libraryOwner()){state.media=null;m=null;}
     if (!m) { box.appendChild(h("span", { class: "sp-hint", text: "Nenhuma mídia selecionada. Use um dos botões acima." })); return; }
     box.appendChild(m.type === "video" ? h("video", { src: m.src, controls: "", muted: "", playsinline: "" }) : h("img", { src: m.src, alt: "Prévia" }));
     var typeSel = h("select", { id: "spType", onchange: function () { state.media.type = this.value; renderCards(); } }, [h("option", { value: "video", text: "Tipo: vídeo" }), h("option", { value: "image", text: "Tipo: imagem" })]);
     typeSel.value = m.type;
     box.appendChild(h("div", {}, [
       h("div", { text: "Origem: " + m.source }),
-      h("div", { class: "sp-hint", text: m.pub ? "URL pública detectada: publicação automática e agendamento disponíveis." : "Mídia local: será enviada automaticamente para a nuvem de publicação ao clicar em Publicar/Agendar (sem precisar de URL)." }),
+      h("div", { class: "sp-hint", text: m.libraryId ? "Mídia da biblioteca: o servidor libera o acesso no momento da publicação." : m.pub ? "URL pública detectada: publicação automática e agendamento disponíveis." : "Mídia local: será enviada automaticamente para a nuvem de publicação ao clicar em Publicar/Agendar (sem precisar de URL)." }),
       typeSel,
-      h("div", { class: "sp-row" }, [h("a", { href: m.src, download: m.name || (m.type === "video" ? "nexora-video.mp4" : "nexora-criativo.png"), text: "⬇️ Baixar mídia" })])
+      h("div", { class: "sp-row" }, [m.libraryId ? h("button",{type:"button",text:"⬇️ Baixar mídia",onclick:function(){libraryDownload(m);}}) : h("a", { href: m.src, download: m.name || (m.type === "video" ? "nexora-video.mp4" : "nexora-criativo.png"), text: "⬇️ Baixar mídia" })])
     ]));
     renderCards();
   }
@@ -227,6 +241,7 @@
   function submit() {
     if (state.busy) return;
     var plats = selected(), m = state.media;
+    if(m&&m.libraryId&&m.owner!==libraryOwner()){state.media=null;renderMedia();msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
     if (!m) { msg("Selecione a mídia (vídeo, criativo, arquivo ou URL).", "err"); return; }
     if (!plats.length) { msg("Marque ao menos uma rede.", "err"); return; }
     var schedule = $("spMode").value === "schedule", when = "";
@@ -236,9 +251,10 @@
     }
     state.busy = true; $("spGo").disabled = true;
     var ready;
-    if (m.pub) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(m.pub); }
+    if (m.libraryId) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(null); }
+    else if (m.pub) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(m.pub); }
     else { msg("Enviando mídia para nuvem de publicação..."); ready = uploadLocal(m).then(function (u) { m.pub = u; msg(schedule ? "Mídia enviada. Agendando…" : "Mídia enviada. Publicando…"); renderMedia(); return u; }); }
-    ready.then(function (pubUrl) { return api({ action: "publish-or-schedule", platforms: plats, mediaUrl: pubUrl, mediaType: m.type, title: val("spTitle"), description: val("spCaption"), caption: val("spCaption"), keywords: val("spKeywords"), hashtags: hashtagList(), scheduledFor: when || "now" }); })
+    ready.then(function (pubUrl) { return api({ action: "publish-or-schedule", platforms: plats, mediaUrl: pubUrl, libraryId: m.libraryId || undefined, mediaType: m.type, title: val("spTitle"), description: val("spCaption"), caption: val("spCaption"), keywords: val("spKeywords"), hashtags: hashtagList(), scheduledFor: when || "now" }); })
       .then(function (d) {
         var lines = d.results.map(function (r) { return r.platform + ": " + ({ published: "publicado ✅", pending: "agendado ⏰", ready_manual: "pacote pronto 📦", failed: "falhou ❌" }[r.status] || r.status) + (r.message ? " — " + r.message : ""); });
         var manual = d.results.some(function (r) { return r.status === "ready_manual"; });
@@ -323,12 +339,13 @@
       open();
       if (m.title && $("spProduct")) $("spProduct").value = String(m.title).slice(0, 80);
       SEO_IDS.forEach(function (id) { var e = $(id); if (e) e.removeAttribute("data-dirty"); });
-      setMedia({ type: m.type === "image" ? "image" : "video", src: m.url, source: m.source || "Minha Biblioteca", pub: m.url, name: m.title || "" });
+      setMedia({ type: m.type === "image" ? "image" : "video", src: m.url, source: m.source || "Minha Biblioteca", pub: m.libraryId ? "" : m.url, libraryId: m.libraryId || "", owner:libraryOwner(), name: m.title || "" });
       return true;
     } };
   }
   function open() {
     if (state.opened) return; state.opened = true;
+    if(state.media&&state.media.libraryId&&state.media.owner!==libraryOwner()){state.media=null;renderMedia();}
     document.body.classList.add("nx-sp-open"); panel.hidden = false; tab.classList.add("active");
     if (!state.media) { var p = $("outPlayer"); if (p && p.getAttribute("src")) useVideo(); }
     refresh(); try { panel.scrollIntoView({ block: "start" }); } catch (e) {}
