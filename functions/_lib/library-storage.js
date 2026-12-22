@@ -16,6 +16,20 @@ export function parseLibraryRef(ref) {
   const id = typeof ref==="string" && ref.startsWith("nx-library:") ? ref.slice(11) : "";
   return UUID_RX.test(id) ? id : null;
 }
+export function socialPath(uid,ref,mediaType) {
+  const prefix="nx-social:social/"+uid+"/";
+  if(!UUID_RX.test(uid)||typeof ref!=="string"||!ref.startsWith(prefix)) return null;
+  const match=ref.slice(prefix.length).match(/^([0-9a-f-]+)\.(mp4|mov|webm|png|jpg|webp)$/);
+  if(!match||!UUID_RX.test(match[1])) return null;
+  const type=/^(mp4|mov|webm)$/.test(match[2])?"video":"image";
+  return type===mediaType?ref.slice("nx-social:".length):null;
+}
+export function projectStorageInput(env,raw) {
+  try {
+    const u=new URL(raw);
+    return u.origin===base(env);
+  } catch (_) {return false;}
+}
 export function privateSignedInput(env, raw) {
   try { const u=new URL(raw); return u.origin===base(env) && (u.pathname.includes("/"+PRIVATE_BUCKET+"/") || u.pathname.includes("/"+LEGACY_BUCKET+"/library/")); } catch (_) { return false; }
 }
@@ -27,8 +41,7 @@ function verifiedSigned(env,path,raw) {
     return u.href;
   } catch (_) {return null;}
 }
-export async function signItems(env,uid,items,expiresIn=900) {
-  const paths=[...new Set(items.filter(it=>it.storage_bucket===PRIVATE_BUCKET && ownedPath(uid,it.storage_path)).map(it=>it.storage_path))];
+async function signPaths(env,paths,expiresIn) {
   const signed=new Map();
   if(paths.length) {
     const r=await fetch(base(env)+"/storage/v1/object/sign/"+PRIVATE_BUCKET,{method:"POST",headers:headers(env),body:JSON.stringify({paths,expiresIn})}).catch(()=>null);
@@ -41,6 +54,16 @@ export async function signItems(env,uid,items,expiresIn=900) {
       if(url) signed.set(x.path,url);
     }
   }
+  return signed;
+}
+export async function signSocial(env,uid,ref,mediaType,expiresIn=3600) {
+  const path=socialPath(uid,ref,mediaType);
+  if(!path) return null;
+  return (await signPaths(env,[path],expiresIn)).get(path)||null;
+}
+export async function signItems(env,uid,items,expiresIn=900) {
+  const paths=[...new Set(items.filter(it=>it.storage_bucket===PRIVATE_BUCKET && ownedPath(uid,it.storage_path)).map(it=>it.storage_path))];
+  const signed=await signPaths(env,paths,expiresIn);
   return items.map(it=>{
     // No externally supplied path can be signed. Legacy rows are not converted here.
     if(it.storage_bucket===PRIVATE_BUCKET) return {...it,file_url:signed.get(it.storage_path)||null};

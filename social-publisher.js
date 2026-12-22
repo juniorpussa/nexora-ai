@@ -74,18 +74,18 @@
   function uploadLocal(m) {
     var t = token();
     if (!t) return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar o módulo."), { code: "NAO_AUTENTICADO" }));
-    return fetch(m.src).then(function (r) { return r.blob(); }).then(function (blob) {
+    return fetch(m.src).then(function (r) { if(!r.ok)throw new Error("Mídia indisponível");return r.blob(); }).then(function (blob) {
       var type = (blob.type || "").split(";")[0] || (m.type === "video" ? "video/mp4" : "image/png");
       if (blob.size > 50 * 1024 * 1024) throw Object.assign(new Error("Arquivo acima de 50 MB."), { code: "ARQUIVO_GRANDE" });
       return fetch("/api/social?action=upload-media", { method: "POST", headers: { "Content-Type": type, Authorization: "Bearer " + t, "x-file-name": encodeURIComponent(m.name || (m.type === "video" ? "nexora-video" : "nexora-criativo")) }, body: blob });
     }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.ok || !/^https:\/\//.test(d.url || "")) throw Object.assign(new Error(d.message || d.code || "Falha no upload (HTTP " + r.status + ")"), { code: d.code }); return d.url; });
+      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.ok || !/^nx-social:social\//.test(d.ref || "")) throw Object.assign(new Error(d.message || d.code || "Falha no upload (HTTP " + r.status + ")"), { code: d.code }); return d.ref; });
     });
   }
   var ERR = {
-    ARQUIVO_GRANDE: "Arquivo acima de 50 MB.", TIPO_DE_ARQUIVO_INVALIDO: "Formato não suportado. Use MP4/MOV/WEBM ou PNG/JPG.", UPLOAD_FALHOU: "Não foi possível enviar a mídia para a nuvem de publicação.",
+    ARQUIVO_GRANDE: "Arquivo acima de 50 MB.", TIPO_DE_ARQUIVO_INVALIDO: "Formato não suportado. Use MP4/MOV/WEBM ou PNG/JPG/WEBP.", UPLOAD_FALHOU: "Não foi possível enviar a mídia para a nuvem de publicação.",
     NAO_AUTENTICADO: "Entre na sua conta NEXORA para usar o módulo.", CHAVE_NAO_CONFIGURADA: "A chave de API desta rede ainda não foi configurada no servidor.",
-    AGENDAMENTO_NO_PASSADO: "Escolha uma data/hora de pelo menos 1 minuto no futuro.", MIDIA_PRECISA_DE_URL_PUBLICA: "Para agendar, informe uma URL pública https da mídia.",
+    AGENDAMENTO_NO_PASSADO: "Escolha uma data/hora de pelo menos 1 minuto no futuro.", MIDIA_PRECISA_DE_URL_PUBLICA: "Para agendar, selecione uma mídia ou informe uma URL externa https.",
     LEGENDA_OBRIGATORIA: "Escreva ou gere a legenda antes de publicar.", REDE_INVALIDA: "Selecione ao menos uma rede.", STATE_INVALIDO: "A conexão expirou ou foi recusada por segurança. Tente conectar novamente.",
     ACESSO_NEGADO: "Você cancelou a autorização na rede.", INSTAGRAM_PROFISSIONAL_NAO_ENCONTRADO: "Nenhuma conta Instagram Profissional vinculada a uma Página foi encontrada.", PAGINA_NAO_ENCONTRADA: "Nenhuma Página do Facebook encontrada nesta conta.",
     TROCA_DE_TOKEN_FALHOU: "A rede recusou a troca do código por token.", SALVAR_CONEXAO_FALHOU: "Autorizado, mas o banco recusou salvar a conexão.", CONTA_NAO_ENCONTRADA: "A autorização voltou sem a conta desta rede.", ERRO_INTERNO: "Erro interno ao concluir a conexão.", CODE_AUSENTE: "A rede não devolveu o código de autorização."
@@ -117,7 +117,7 @@
       } catch (e) { resolve(null); }
     });
   }
-  function setMedia(m) { state.media = m; renderMedia(); genSeo(false); }
+  function setMedia(m) { m.owner=libraryOwner(); state.media = m; renderMedia(); genSeo(false); }
   function useVideo() {
     var p = $("outPlayer"), src = p && p.getAttribute("src");
     if (!src) { msg("Ainda não há vídeo gerado na Superprodução nesta sessão.", "err"); return; }
@@ -153,14 +153,14 @@
   }
   function renderMedia() {
     var box = $("spMedia"), m = state.media; box.textContent = "";
-    if(m&&m.libraryId&&m.owner!==libraryOwner()){state.media=null;m=null;}
+    if(m&&m.owner!==libraryOwner()){state.media=null;m=null;}
     if (!m) { box.appendChild(h("span", { class: "sp-hint", text: "Nenhuma mídia selecionada. Use um dos botões acima." })); return; }
     box.appendChild(m.type === "video" ? h("video", { src: m.src, controls: "", muted: "", playsinline: "" }) : h("img", { src: m.src, alt: "Prévia" }));
     var typeSel = h("select", { id: "spType", onchange: function () { state.media.type = this.value; renderCards(); } }, [h("option", { value: "video", text: "Tipo: vídeo" }), h("option", { value: "image", text: "Tipo: imagem" })]);
     typeSel.value = m.type;
     box.appendChild(h("div", {}, [
       h("div", { text: "Origem: " + m.source }),
-      h("div", { class: "sp-hint", text: m.libraryId ? "Mídia da biblioteca: o servidor libera o acesso no momento da publicação." : m.pub ? "URL pública detectada: publicação automática e agendamento disponíveis." : "Mídia local: será enviada automaticamente para a nuvem de publicação ao clicar em Publicar/Agendar (sem precisar de URL)." }),
+      h("div", { class: "sp-hint", text: (m.libraryId||m.socialRef) ? "Mídia privada: o servidor libera o acesso no momento da publicação." : m.pub ? "URL pública detectada: publicação automática e agendamento disponíveis." : "Mídia local: será enviada automaticamente para a nuvem de publicação ao clicar em Publicar/Agendar (sem precisar de URL)." }),
       typeSel,
       h("div", { class: "sp-row" }, [m.libraryId ? h("button",{type:"button",text:"⬇️ Baixar mídia",onclick:function(){libraryDownload(m);}}) : h("a", { href: m.src, download: m.name || (m.type === "video" ? "nexora-video.mp4" : "nexora-criativo.png"), text: "⬇️ Baixar mídia" })])
     ]));
@@ -241,7 +241,7 @@
   function submit() {
     if (state.busy) return;
     var plats = selected(), m = state.media;
-    if(m&&m.libraryId&&m.owner!==libraryOwner()){state.media=null;renderMedia();msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
+    if(m&&m.owner!==libraryOwner()){state.media=null;renderMedia();msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
     if (!m) { msg("Selecione a mídia (vídeo, criativo, arquivo ou URL).", "err"); return; }
     if (!plats.length) { msg("Marque ao menos uma rede.", "err"); return; }
     var schedule = $("spMode").value === "schedule", when = "";
@@ -251,10 +251,10 @@
     }
     state.busy = true; $("spGo").disabled = true;
     var ready;
-    if (m.libraryId) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(null); }
+    if (m.libraryId || m.socialRef) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(null); }
     else if (m.pub) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(m.pub); }
-    else { msg("Enviando mídia para nuvem de publicação..."); ready = uploadLocal(m).then(function (u) { m.pub = u; msg(schedule ? "Mídia enviada. Agendando…" : "Mídia enviada. Publicando…"); renderMedia(); return u; }); }
-    ready.then(function (pubUrl) { return api({ action: "publish-or-schedule", platforms: plats, mediaUrl: pubUrl, libraryId: m.libraryId || undefined, mediaType: m.type, title: val("spTitle"), description: val("spCaption"), caption: val("spCaption"), keywords: val("spKeywords"), hashtags: hashtagList(), scheduledFor: when || "now" }); })
+    else { msg("Enviando mídia para nuvem de publicação..."); ready = uploadLocal(m).then(function (u) { if(m.owner!==libraryOwner()||state.media!==m)throw new Error("Sessão ou mídia alterada"); m.socialRef = u; msg(schedule ? "Mídia enviada. Agendando…" : "Mídia enviada. Publicando…"); renderMedia(); return null; }); }
+    ready.then(function (pubUrl) { if(m.owner!==libraryOwner()||state.media!==m)throw new Error("Sessão ou mídia alterada"); return api({ action: "publish-or-schedule", platforms: plats, mediaUrl: pubUrl, libraryId: m.libraryId || undefined, socialRef: m.socialRef || undefined, mediaType: m.type, title: val("spTitle"), description: val("spCaption"), caption: val("spCaption"), keywords: val("spKeywords"), hashtags: hashtagList(), scheduledFor: when || "now" }); })
       .then(function (d) {
         var lines = d.results.map(function (r) { return r.platform + ": " + ({ published: "publicado ✅", pending: "agendado ⏰", ready_manual: "pacote pronto 📦", failed: "falhou ❌" }[r.status] || r.status) + (r.message ? " — " + r.message : ""); });
         var manual = d.results.some(function (r) { return r.status === "ready_manual"; });
@@ -345,7 +345,7 @@
   }
   function open() {
     if (state.opened) return; state.opened = true;
-    if(state.media&&state.media.libraryId&&state.media.owner!==libraryOwner()){state.media=null;renderMedia();}
+    if(state.media&&state.media.owner!==libraryOwner()){state.media=null;renderMedia();}
     document.body.classList.add("nx-sp-open"); panel.hidden = false; tab.classList.add("active");
     if (!state.media) { var p = $("outPlayer"); if (p && p.getAttribute("src")) useVideo(); }
     refresh(); try { panel.scrollIntoView({ block: "start" }); } catch (e) {}

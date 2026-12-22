@@ -1,6 +1,6 @@
 // NEXORA — módulo isolado "Publicar & Agendar": OAuth 2.0 + publicação/agendamento em YouTube, Instagram, Facebook e TikTok.
 // Nenhuma dependência dos motores de vídeo / Creative Studio / checkout. Tokens ficam só no servidor (service role).
-import { getOwnedLibraryItem, libraryRef, parseLibraryRef, privateSignedInput, signItems } from "../_lib/library-storage.js";
+import { getOwnedLibraryItem, libraryRef, parseLibraryRef, PRIVATE_BUCKET, projectStorageInput, signItems, socialPath, signSocial } from "../_lib/library-storage.js";
 const PLATFORMS = ["youtube", "instagram", "facebook", "tiktok"];
 const BASE_DEFAULT = "https://nexora-ai-czd.pages.dev";
 const KEYS = {
@@ -347,6 +347,12 @@ async function dispatchPost(env, post) {
       if (!signed.file_url) return {status:"failed",error_message:"Não foi possível liberar a mídia privada."};
       post = {...post, media_url:signed.file_url};
     } catch (_) { return {status:"failed",error_message:"Não foi possível liberar a mídia privada."}; }
+  } else if (String(post.media_url||"").startsWith("nx-social:")) {
+    try {
+      const signed=await signSocial(env,post.user_id,post.media_url,post.media_type);
+      if(!signed) return {status:"failed",error_message:"Mídia privada indisponível."};
+      post={...post,media_url:signed};
+    } catch (_) {return {status:"failed",error_message:"Não foi possível liberar a mídia privada."};}
   } else if (!isPublicHttps(post.media_url)) return manual("A mídia é local (não possui URL pública https).");
   const conn = await loadConn(env, post.user_id, post.platform);
   if (!conn) return manual("A conta desta rede não está conectada.");
@@ -404,28 +410,22 @@ function cleanHashtags(v) {
   }
   return out.slice(0, 30);
 }
-// ---------- upload de mídia local -> Supabase Storage (bucket público) ----------
-const MEDIA_BUCKET = "nexora-social-media";
+// ---------- upload de mídia local -> Supabase Storage privado ----------
 const MEDIA_MAX = 50 * 1024 * 1024;
-const MEDIA_TYPES = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "image/png": "png", "image/jpeg": "jpg" };
+const MEDIA_TYPES = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 async function actUpload(env, user, request) {
   const ct = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   const ext = MEDIA_TYPES[ct];
-  if (!ext) return fail("TIPO_DE_ARQUIVO_INVALIDO", 415, { message: "Envie MP4/MOV/WEBM ou PNG/JPG." });
+  if (!ext) return fail("TIPO_DE_ARQUIVO_INVALIDO", 415, { message: "Envie MP4/MOV/WEBM ou PNG/JPG/WEBP." });
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > MEDIA_MAX) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
   const buf = await request.arrayBuffer();
   if (!buf.byteLength) return fail("ARQUIVO_VAZIO", 400);
   if (buf.byteLength > MEDIA_MAX) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
-  let name = "media";
-  try { name = decodeURIComponent(String(request.headers.get("x-file-name") || "media")); } catch (_) {}
-  name = name.replace(/\.[^.]*$/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "media";
-  const path = `${user.id}/${Date.now()}-${name}.${ext}`;
-  const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${MEDIA_BUCKET}/${path}`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": ct, "x-upsert": "false" }, body: buf }).catch(() => null);
-  if (!r?.ok) { const raw = r ? await r.text().catch(() => "") : "falha de rede"; return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível enviar a mídia. Confirme que o SQL social_publisher.sql (bucket) foi aplicado. Motivo: " + redact(`HTTP ${r?.status || 0} ${raw}`).slice(0, 300) }); }
-  const url = `${env.SUPABASE_URL}/storage/v1/object/public/${MEDIA_BUCKET}/${path}`;
-  if (!isPublicHttps(url)) return fail("URL_PUBLICA_INVALIDA", 502);
-  return json({ ok: true, url, path, bytes: buf.byteLength });
+  const path = `social/${user.id}/${crypto.randomUUID()}.${ext}`;
+  const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${PRIVATE_BUCKET}/${path}`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": ct, "x-upsert": "false" }, body: buf }).catch(() => null);
+  if (!r?.ok) return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível salvar a mídia privada." });
+  return json({ok:true,ref:"nx-social:"+path,bytes:buf.byteLength});
 }
 async function actPublish(env, user, body) {
   const platforms = [...new Set(Array.isArray(body.platforms) ? body.platforms.map(String) : [])];
@@ -433,6 +433,7 @@ async function actPublish(env, user, body) {
   const mediaType = body.mediaType === "image" ? "image" : body.mediaType === "video" ? "video" : "";
   if (!mediaType) return fail("TIPO_DE_MIDIA_INVALIDO", 400);
   let mediaUrl = isPublicHttps(body.mediaUrl) ? String(body.mediaUrl).slice(0, 2000) : null;
+  if (body.libraryId != null && body.socialRef != null) return fail("MIDIA_AMBIGUA",400);
   if (body.libraryId != null) {
     if (!UUID_RX.test(String(body.libraryId))) return fail("ID_INVALIDO", 400);
     let item;
@@ -440,8 +441,11 @@ async function actPublish(env, user, body) {
     catch (_) { return fail("BIBLIOTECA_INDISPONIVEL",503); }
     if (!item || item.media_type!==mediaType) return fail("MIDIA_NAO_ENCONTRADA",404);
     mediaUrl=libraryRef(item.id);
-  } else if (privateSignedInput(env,mediaUrl)) {
-    return fail("SELECIONE_NA_BIBLIOTECA",400,{message:"Motivo: selecione a mídia pela Minha Biblioteca para agendar com segurança."});
+  } else if (body.socialRef != null) {
+    if(!socialPath(user.id,body.socialRef,mediaType)) return fail("MIDIA_NAO_ENCONTRADA",404);
+    mediaUrl=body.socialRef;
+  } else if (projectStorageInput(env,body.mediaUrl)) {
+    return fail("SELECIONE_NA_BIBLIOTECA",400,{message:"Motivo: selecione a mídia pela Minha Biblioteca ou envie um arquivo local."});
   }
   // Descrição Otimizada (aceita "caption" legado), Título SEO e Palavras-chave SEO.
   const caption = String(body.description ?? body.caption ?? "").trim().slice(0, 2200);
@@ -457,8 +461,12 @@ async function actPublish(env, user, body) {
     if (!Number.isFinite(when)) return fail("DATA_INVALIDA", 400);
     if (when < Date.now() + 60000) return fail("AGENDAMENTO_NO_PASSADO", 400);
     if (when > Date.now() + 366 * 86400000) return fail("AGENDAMENTO_DISTANTE", 400);
-    // Agendar exige URL pública: o servidor não tem acesso a arquivos locais do navegador no horário marcado.
-    if (!mediaUrl) return fail("MIDIA_PRECISA_DE_URL_PUBLICA", 400, { message: "Para agendar, informe uma URL pública https da mídia." });
+    // Agendar exige referência de mídia privada ou URL externa acessível ao servidor.
+    if (!mediaUrl) return fail("MIDIA_PRECISA_DE_URL_PUBLICA", 400, { message: "Para agendar, selecione uma mídia ou informe uma URL externa https." });
+  }
+  if(body.socialRef!=null) {
+    try {if(!await signSocial(env,user.id,mediaUrl,mediaType,60)) return fail("MIDIA_NAO_ENCONTRADA",404);}
+    catch (_) {return fail("MIDIA_INDISPONIVEL",503);}
   }
   const results = [];
   for (const platform of platforms) {
