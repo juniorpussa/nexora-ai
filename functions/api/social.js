@@ -377,10 +377,25 @@ async function finishPost(env, id, uid, res) {
 async function actStatus(env, user) {
   const [c, q] = await Promise.all([
     fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&select=platform,account_name,status,expires_at`), { headers: sbH(env) }).catch(() => null),
-    fetch(sbUrl(env, `scheduled_posts?user_id=eq.${user.id}&select=id,platform,media_type,caption,hashtags,scheduled_for,status,external_post_id,error_message,created_at&order=created_at.desc&limit=50`), { headers: sbH(env) }).catch(() => null),
+    fetch(sbUrl(env, `scheduled_posts?user_id=eq.${user.id}&select=id,platform,media_type,caption,hashtags,scheduled_for,status,claimed_at,external_post_id,error_message,created_at&order=created_at.desc&limit=50`), { headers: sbH(env) }).catch(() => null),
   ]);
   const connections = c?.ok ? await c.json().catch(() => []) : [], queue = q?.ok ? await q.json().catch(() => []) : [];
   return json({ ok: true, configured: Object.fromEntries(PLATFORMS.map((p) => [p, configured(env, p)])), connections, queue, cronConfigured: !!env.CRON_SECRET });
+}
+// Cancela somente agendamentos próprios, pendentes e ainda não reivindicados.
+async function actCancel(env, user, body) {
+  const id = body.postId;
+  if (typeof id !== "string" || !UUID_RX.test(id)) return fail("ID_INVALIDO", 400);
+  const r = await fetch(sbUrl(env, `scheduled_posts?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(user.id)}&status=eq.pending&claimed_at=is.null&select=id,status`), {
+    method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }),
+    body: JSON.stringify({ status: "cancelled" })
+  }).catch(() => null);
+  if (!r?.ok) return fail("CANCELAMENTO_INDISPONIVEL", 503);
+  const rows = await r.json().catch(() => null);
+  if (!Array.isArray(rows)) return fail("CANCELAMENTO_INDISPONIVEL", 503);
+  if (!rows.length) return fail("AGENDAMENTO_NAO_CANCELAVEL", 409);
+  if (rows.length !== 1 || rows[0].id !== id || rows[0].status !== "cancelled") return fail("CANCELAMENTO_INDISPONIVEL", 503);
+  return json({ ok: true, postId: id, status: "cancelled" });
 }
 async function actOauthStart(env, user, body) {
   const platform = String(body.platform || "");
@@ -552,7 +567,7 @@ async function handle({ request, env }) {
   try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
   const action = String(body?.action || "");
   if (action === "cron-dispatch" || action === "run-scheduled") return actCron(env, request);
-  if (!["status", "oauth-start", "disconnect", "publish-or-schedule", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
+  if (!["status", "oauth-start", "disconnect", "publish-or-schedule", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
@@ -560,6 +575,7 @@ async function handle({ request, env }) {
     if (action === "status") return await actStatus(env, user);
     if (action === "oauth-start") return await actOauthStart(env, user, body);
     if (action === "disconnect") return await actDisconnect(env, user, body);
+    if (action === "cancel-scheduled") return await actCancel(env, user, body);
     return await actPublish(env, user, body);
   } catch (e) { return fail(e?.code === "SEGREDO_NAO_CONFIGURADO" ? "SEGREDO_NAO_CONFIGURADO" : "ERRO_INTERNO", 500); }
 }

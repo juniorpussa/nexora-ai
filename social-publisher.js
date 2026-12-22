@@ -264,16 +264,34 @@
       .catch(function (e) { msg(errMsg(e.code || e.message, e.message), "err"); })
       .then(function () { state.busy = false; $("spGo").disabled = false; });
   }
+  function cancelScheduled(q, btn) {
+    if (btn.disabled || !window.confirm("Cancelar este agendamento? A publicação permanecerá no histórico.")) return;
+    btn.disabled = true;
+    api({ action: "cancel-scheduled", postId: q.id }).then(function (d) {
+      if (d.status !== "cancelled" || d.postId !== q.id) throw new Error("Cancelamento não confirmado.");
+      q.status = "cancelled"; renderQueue(); msg("Agendamento cancelado. Histórico preservado.", "ok");
+      return loadStatus();
+    }).catch(function (e) {
+      var detail = { ID_INVALIDO: "Agendamento inválido.", AGENDAMENTO_NAO_CANCELAVEL: "Agendamento indisponível ou já em processamento.", CANCELAMENTO_INDISPONIVEL: "Não foi possível confirmar o cancelamento. Atualize a fila." };
+      msg(detail[e.code] || errMsg(e.code || e.message), "err");
+      return loadStatus();
+    }).then(function () { btn.disabled = false; });
+  }
   function renderQueue() {
     var box = $("spQueue"); box.textContent = "";
     if (!state.queue.length) { box.appendChild(h("span", { class: "sp-hint", text: "Nenhuma publicação ainda." })); return; }
-    var L = { pending: "Agendado ⏰", published: "Publicado ✅", failed: "Falhou ❌", ready_manual: "Pacote pronto 📦" };
+    var L = { pending: "Agendado ⏰", published: "Publicado ✅", failed: "Falhou ❌", ready_manual: "Pacote pronto 📦", cancelled: "Cancelado" };
     var tb = h("tbody");
     state.queue.forEach(function (q) {
-      tb.appendChild(h("tr", {}, [h("td", { text: q.platform }), h("td", { text: L[q.status] || q.status }),
-        h("td", { text: q.scheduled_for ? new Date(q.scheduled_for).toLocaleString("pt-BR") : "" }), h("td", { text: (q.caption || "").slice(0, 60) + (q.error_message ? " · " + q.error_message : "") })]));
+      var action = h("td");
+      if (q.status === "pending" && !q.claimed_at) {
+        var cancel = h("button", { type: "button", text: "Cancelar", onclick: function () { cancelScheduled(q, cancel); } });
+        action.appendChild(cancel);
+      }
+      tb.appendChild(h("tr", {}, [h("td", { text: q.platform }), h("td", { text: q.status === "pending" && q.claimed_at ? "Em processamento" : L[q.status] || q.status }),
+        h("td", { text: q.scheduled_for ? new Date(q.scheduled_for).toLocaleString("pt-BR") : "" }), h("td", { text: (q.caption || "").slice(0, 60) + (q.error_message ? " · " + q.error_message : "") }), action]));
     });
-    box.appendChild(h("table", { class: "sp-q" }, [h("thead", {}, [h("tr", {}, ["Rede", "Status", "Quando", "Detalhes"].map(function (t) { return h("th", { text: t }); }))]), tb]));
+    box.appendChild(h("table", { class: "sp-q" }, [h("thead", {}, [h("tr", {}, ["Rede", "Status", "Quando", "Detalhes", "Ações"].map(function (t) { return h("th", { text: t }); }))]), tb]));
   }
   function loadStatus() {
     return api({ action: "status" }).then(function (d) {

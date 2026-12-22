@@ -30,7 +30,7 @@ create table if not exists public.scheduled_posts (
   caption          text        not null default '' check (char_length(caption) <= 5000),
   hashtags         text[]      not null default '{}',
   scheduled_for    timestamptz,
-  status           text        not null default 'pending' check (status in ('pending','published','failed','ready_manual')),
+  status           text        not null default 'pending' check (status in ('pending','published','failed','ready_manual','cancelled')),
   external_post_id text,
   error_message    text,
   claimed_at       timestamptz,          -- reivindicação atômica pelo cron (evita publicação dupla)
@@ -55,15 +55,14 @@ drop policy if exists social_connections_owner_select on public.social_connectio
 create policy social_connections_owner_select on public.social_connections
   for select to authenticated using (auth.uid() = user_id);
 
--- scheduled_posts: dono lê e cancela (delete) os próprios; criação/atualização só pelo servidor.
-revoke all on table public.scheduled_posts from anon, authenticated;
-grant select, delete on public.scheduled_posts to authenticated;
+-- scheduled_posts: dono somente lê os próprios; cancelamento e outras escritas só pelo servidor.
+revoke all on table public.scheduled_posts from public, anon, authenticated;
+grant select on public.scheduled_posts to authenticated;
 drop policy if exists scheduled_posts_owner_select on public.scheduled_posts;
 create policy scheduled_posts_owner_select on public.scheduled_posts
   for select to authenticated using (auth.uid() = user_id);
 drop policy if exists scheduled_posts_owner_delete on public.scheduled_posts;
-create policy scheduled_posts_owner_delete on public.scheduled_posts
-  for delete to authenticated using (auth.uid() = user_id);
+
 
 -- Servidor (service role) precisa de acesso total; garante mesmo se os privilégios padrão do projeto foram alterados.
 grant all on table public.social_connections to service_role;

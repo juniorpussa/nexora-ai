@@ -64,3 +64,55 @@ test("schedule stores only reference and dispatch generates fresh capability",as
   const due=await social(req({action:"run-due"}));assert.equal((await due.json()).published,1);assert.deepEqual(ttls,[60,3600]);assert.ok(sent);
  });
 });
+
+const cancelBody = {action:"cancel-scheduled",postId:I};
+function assertCancelFilter(url,init,owner=A) {
+ const u=new URL(url);
+ assert.equal(u.pathname,"/rest/v1/scheduled_posts");
+ assert.equal(u.searchParams.get("id"),"eq."+I);
+ assert.equal(u.searchParams.get("user_id"),"eq."+owner);
+ assert.equal(u.searchParams.get("status"),"eq.pending");
+ assert.equal(u.searchParams.get("claimed_at"),"is.null");
+ assert.equal(u.searchParams.get("select"),"id,status");
+ assert.equal(init.method,"PATCH");
+ assert.equal(init.headers.Prefer,"return=representation");
+ assert.equal(init.headers.Authorization,"Bearer fake-service");
+ assert.deepEqual(JSON.parse(init.body),{status:"cancelled"});
+}
+test("anonymous cancellation blocked before database",async()=>{
+ await mocked(async()=>assert.fail("unexpected fetch"),async()=>{
+  assert.equal((await social(req(cancelBody,false))).status,401);
+ });
+});
+test("invalid cancellation id rejected without database write",async()=>{
+ await mocked(async(url)=>{assert.ok(url.endsWith("/auth/v1/user"));return J({id:A});},async()=>{
+  assert.equal((await social(req({...cancelBody,postId:"invalid"}))).status,400);
+ });
+});
+test("cancel owner pending unclaimed post by atomic filter, preserving history",async()=>{
+ await mocked(async(url,init)=>{
+  if(url.endsWith("/auth/v1/user"))return J({id:A});
+  assertCancelFilter(url,init);return J([{id:I,status:"cancelled"}]);
+ },async()=>{
+  const r=await social(req(cancelBody));assert.equal(r.status,200);
+  assert.deepEqual(await r.json(),{ok:true,postId:I,status:"cancelled"});
+ });
+});
+test("cross-owner cancellation yields same conflict as claimed, finished or absent post",async()=>{
+ for(const owner of [A,B]) await mocked(async(url,init)=>{
+  if(url.endsWith("/auth/v1/user"))return J({id:owner});
+  assertCancelFilter(url,init,owner);return J([]);
+ },async()=>{
+  const r=await social(req(cancelBody));assert.equal(r.status,409);
+  assert.equal((await r.json()).code,"AGENDAMENTO_NAO_CANCELAVEL");
+ });
+});
+test("cancellation fails closed on database error or unexpected result",async()=>{
+ for(const result of [J({},500),J(null),J([{id:I,status:"pending"}])]) await mocked(async(url,init)=>{
+  if(url.endsWith("/auth/v1/user"))return J({id:A});
+  assertCancelFilter(url,init);return result;
+ },async()=>{
+  const r=await social(req(cancelBody));assert.equal(r.status,503);
+  assert.equal((await r.json()).code,"CANCELAMENTO_INDISPONIVEL");
+ });
+});
