@@ -43,6 +43,16 @@
     "#nxSpPanel textarea{width:100%;min-height:96px;box-sizing:border-box}",
     "#nxSpPanel button{background:#1d2c40;color:#e9edf5;border:1px solid #435167;border-radius:9px;padding:7px 12px;font-weight:700;cursor:pointer}",
     "#nxSpPanel button.sp-main{background:#0369a1;border-color:#38bdf8;color:#fff}#nxSpPanel button:disabled{opacity:.5;cursor:not-allowed}",
+    "#nxSpPanel .sp-publish-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}",
+    "#nxSpPanel .sp-publish-actions button{min-height:48px;font-size:14px;letter-spacing:.02em;padding:10px}",
+    "#nxSpPanel #spNow{background:linear-gradient(135deg,#065f46,#087f5b);border-color:#10b981;color:#fff}",
+    "#nxSpPanel #spScheduleToggle{background:linear-gradient(135deg,#3730a3,#5145cd);border-color:#818cf8;color:#fff}",
+    "#nxSpPanel #spScheduleToggle[aria-expanded=true]{box-shadow:0 0 0 2px #818cf8}",
+    "#nxSpPanel .sp-schedule{background:rgba(129,140,248,.07);border:1px solid #435167;border-radius:12px;padding:14px;margin-bottom:12px}",
+    "#nxSpPanel .sp-slot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin:8px 0}#nxSpPanel .sp-slot input{width:100%;min-width:0;box-sizing:border-box}",
+    "#nxSpPanel .sp-schedule[hidden]{display:none!important}#nxSpPanel .sp-slot label{min-width:0}",
+    "#nxSpPanel #spQueue{overflow-x:auto}#nxSpPanel .sp-schedule-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}",
+    "@media(max-width:520px){#nxSpPanel .sp-publish-actions{grid-template-columns:1fr}#nxSpPanel .sp-schedule-footer button{flex:1}#nxSpPanel .sp-slot{gap:6px}}",
     ".sp-media{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}",
     ".sp-media video,.sp-media img{max-height:220px;max-width:160px;border-radius:10px;background:#000}",
     ".sp-msg{font-size:13px;margin:8px 0;padding:8px 10px;border-radius:9px;background:rgba(56,189,248,.1)}.sp-msg.err{background:rgba(239,68,68,.15);color:#fecaca}.sp-msg.ok{background:rgba(34,197,94,.15);color:#bbf7d0}",
@@ -83,6 +93,9 @@
     });
   }
   var ERR = {
+    DATA_INVALIDA: "Escolha uma data e hora válidas.", HORARIOS_INVALIDOS: "Escolha de 1 a 30 horários.", AGENDAMENTO_DISTANTE: "Escolha um horário dentro dos próximos 366 dias.",
+    AGENDAMENTO_DUPLICADO: "Esta mídia já possui um agendamento no horário selecionado para uma das redes, ou há horários repetidos. Consulte a fila e ajuste o lote.",
+    LOTE_INDISPONIVEL: "Não foi possível confirmar o lote. Confira a fila antes de tentar novamente.", LOTE_NAO_CONFIRMADO: "O servidor não confirmou todos os agendamentos. Confira a fila antes de tentar novamente.",
     ARQUIVO_GRANDE: "Arquivo acima de 50 MB.", TIPO_DE_ARQUIVO_INVALIDO: "Formato não suportado. Use MP4/MOV/WEBM ou PNG/JPG/WEBP.", UPLOAD_FALHOU: "Não foi possível enviar a mídia para a nuvem de publicação.",
     NAO_AUTENTICADO: "Entre na sua conta NEXORA para usar o módulo.", CHAVE_NAO_CONFIGURADA: "A chave de API desta rede ainda não foi configurada no servidor.",
     AGENDAMENTO_NO_PASSADO: "Escolha uma data/hora de pelo menos 1 minuto no futuro.", MIDIA_PRECISA_DE_URL_PUBLICA: "Para agendar, selecione uma mídia ou informe uma URL externa https.",
@@ -225,6 +238,7 @@
         h("label", {}, [chk, " Publicar aqui" + (okType ? "" : " (indisponível p/ este tipo)")]), btn
       ]));
     });
+    if ($("spSlots")) showSlotCount();
   }
   function connect(platform) {
     msg("Abrindo autorização oficial da rede…");
@@ -236,33 +250,107 @@
   }
 
   // ---------- publicar / agendar ----------
-  function toggleWhen() { $("spWhen").disabled = $("spMode").value !== "schedule"; }
+  var MAX_SLOTS = 30;
+  function localDateTime(d) {
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function slotInputs() { return Array.from($("spSlots").querySelectorAll("input")); }
+  function showSlotCount() {
+    var n = slotInputs().length, p = selected().length;
+    $("spScheduleSummary").textContent = n + (n === 1 ? " horário" : " horários") + " × " + p + (p === 1 ? " rede" : " redes") + " = " + n*p + " publicação(ões)";
+    $("spAddSlot").disabled = state.busy || n >= MAX_SLOTS;
+    $("spConfirmSchedule").disabled = state.busy;
+    $("spSlots").querySelectorAll("button").forEach(function(b) { b.disabled = state.busy || n <= 1; });
+  }
+  function addSlot(value) {
+    if (state.busy || slotInputs().length >= MAX_SLOTS) return;
+    var inputs = slotInputs(), last = inputs.length ? new Date(inputs[inputs.length-1].value).getTime() : NaN;
+    var now = Date.now(), fallback = Math.ceil((now + 60000)/1800000)*1800000;
+    var next = Number.isFinite(last) ? Math.max(last + 3600000, fallback) : fallback;
+    var input = h("input", {type:"datetime-local", step:"60", required:""});
+    input.value = value || localDateTime(new Date(next));
+    input.min = localDateTime(new Date(Math.ceil((now+60000)/60000)*60000));
+    input.max = localDateTime(new Date(now+366*86400000));
+    var row = h("div", {class:"sp-slot"}, [
+      h("label", {class:"sp-lbl"}, ["Data e horário", input]),
+      h("button", {type:"button", text:"Remover", onclick:function(){if(!state.busy && slotInputs().length>1){row.remove();showSlotCount();}}})
+    ]);
+    $("spSlots").appendChild(row); showSlotCount();
+  }
+  function toggleSchedule(force) {
+    if (state.busy) return;
+    var box = $("spSchedule"), open = typeof force === "boolean" ? force : box.hidden;
+    box.hidden = !open; $("spScheduleToggle").setAttribute("aria-expanded",String(open));
+    if (open && !slotInputs().length) addSlot();
+    showSlotCount();
+  }
+  function setPublishBusy(busy) {
+    state.busy = busy;
+    ["spNow","spScheduleToggle","spConfirmSchedule"].forEach(function(id){$(id).disabled=busy;});
+    slotInputs().forEach(function(e){e.disabled=busy;});
+    showSlotCount();
+  }
+  function readSlots() {
+    var now = Date.now(), seen = new Set(), out = [];
+    for (var input of slotInputs()) {
+      var d = new Date(input.value), t = d.getTime();
+      if (!input.value || !Number.isFinite(t) || localDateTime(d)!==input.value) throw new Error("DATA_INVALIDA");
+      if (t < now + 60000) throw new Error("AGENDAMENTO_NO_PASSADO");
+      if (t > now + 366*86400000) throw new Error("AGENDAMENTO_DISTANTE");
+      if (seen.has(t)) throw new Error("AGENDAMENTO_DUPLICADO");
+      seen.add(t); out.push(d.toISOString());
+    }
+    if (!out.length || out.length > MAX_SLOTS) throw new Error("HORARIOS_INVALIDOS");
+    return out.sort();
+  }
+  function dateLabel(iso) {
+    return new Date(iso).toLocaleString("pt-BR",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",timeZoneName:"short"});
+  }
   function hashtagList() { return val("spTags").split(/[\s,]+/).filter(Boolean); }
-  function submit() {
+  function submit(schedule) {
     if (state.busy) return;
     var plats = selected(), m = state.media;
     if(m&&m.owner!==libraryOwner()){state.media=null;renderMedia();msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
     if (!m) { msg("Selecione a mídia (vídeo, criativo, arquivo ou URL).", "err"); return; }
     if (!plats.length) { msg("Marque ao menos uma rede.", "err"); return; }
-    var schedule = $("spMode").value === "schedule", when = "";
-    if (schedule) {
-      if (!$("spWhen").value) { msg("Escolha a data e a hora do agendamento.", "err"); return; }
-      when = new Date($("spWhen").value).toISOString();
-    }
-    state.busy = true; $("spGo").disabled = true;
+    var caption=val("spCaption");
+    if(!caption){msg(ERR.LEGENDA_OBRIGATORIA,"err");return;}
+    var times=[];
+    if(schedule){try{times=readSlots();}catch(e){msg(errMsg(e.message),"err");return;}}
+    var networks=PLATS.filter(function(p){return plats.indexOf(p.id)>=0;}).map(function(p){return p.name;}).join(", ");
+    var summary=(schedule ? "Confirmar " + times.length*plats.length + " publicação(ões) agendada(s)?" : "PUBLICAR AGORA nas redes selecionadas?") +
+      "\nMídia: " + (m.name || m.source || "Selecionada") + "\nRedes: " + networks +
+      (schedule ? "\nHorários:\n" + times.map(dateLabel).join("\n") : "");
+    if(!window.confirm(summary))return;
+    var payload={action:schedule?"schedule-batch":"publish-or-schedule", platforms:plats, mediaType:m.type,
+      title:val("spTitle"),description:caption,caption:caption,keywords:val("spKeywords"),hashtags:hashtagList()};
+    if(schedule)payload.scheduledForList=times;else payload.scheduledFor="now";
+    setPublishBusy(true);
     var ready;
     if (m.libraryId || m.socialRef) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(null); }
     else if (m.pub) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(m.pub); }
     else { msg("Enviando mídia para nuvem de publicação..."); ready = uploadLocal(m).then(function (u) { if(m.owner!==libraryOwner()||state.media!==m)throw new Error("Sessão ou mídia alterada"); m.socialRef = u; msg(schedule ? "Mídia enviada. Agendando…" : "Mídia enviada. Publicando…"); renderMedia(); return null; }); }
-    ready.then(function (pubUrl) { if(m.owner!==libraryOwner()||state.media!==m)throw new Error("Sessão ou mídia alterada"); return api({ action: "publish-or-schedule", platforms: plats, mediaUrl: pubUrl, libraryId: m.libraryId || undefined, socialRef: m.socialRef || undefined, mediaType: m.type, title: val("spTitle"), description: val("spCaption"), caption: val("spCaption"), keywords: val("spKeywords"), hashtags: hashtagList(), scheduledFor: when || "now" }); })
-      .then(function (d) {
-        var lines = d.results.map(function (r) { return r.platform + ": " + ({ published: "publicado ✅", pending: "agendado ⏰", ready_manual: "pacote pronto 📦", failed: "falhou ❌" }[r.status] || r.status) + (r.message ? " — " + r.message : ""); });
-        var manual = d.results.some(function (r) { return r.status === "ready_manual"; });
-        msg(lines.join("\n") + (manual ? "\nUse “Baixar mídia” e “Copiar legenda” para publicar manualmente." : ""), d.results.every(function (r) { return r.status !== "failed"; }) ? "ok" : "err");
-        refresh();
-      })
-      .catch(function (e) { msg(errMsg(e.code || e.message, e.message), "err"); })
-      .then(function () { state.busy = false; $("spGo").disabled = false; });
+    ready.then(function(pubUrl){
+      if(m.owner!==libraryOwner()||state.media!==m)throw new Error("Sessão ou mídia alterada");
+      return api(Object.assign(payload,{mediaUrl:pubUrl,libraryId:m.libraryId||undefined,socialRef:m.socialRef||undefined}));
+    }).then(function(d){
+      if(schedule){
+        if(d.scheduled!==true||!Array.isArray(d.results)||d.results.length!==times.length*plats.length)throw new Error("LOTE_NAO_CONFIRMADO");
+        var expected=new Set(times.flatMap(function(t){return plats.map(function(p){return p+"|"+t;});}));
+        if(d.results.some(function(r){return !r.postId||r.status!=="pending"||!expected.delete(r.platform+"|"+r.scheduledFor);})||expected.size)throw new Error("LOTE_NAO_CONFIRMADO");
+        $("spSlots").textContent=""; $("spSchedule").hidden=true; $("spScheduleToggle").setAttribute("aria-expanded","false");
+        msg(d.results.length+" publicações agendadas com sucesso. Confira na fila abaixo.","ok");
+        return loadStatus();
+      }
+      var lines=d.results.map(function(r){return r.platform+": "+({published:"publicado ✅",pending:"agendado ⏰",ready_manual:"pacote pronto 📦",failed:"falhou ❌"}[r.status]||r.status)+(r.message?" — "+r.message:"");});
+      var manual=d.results.some(function(r){return r.status==="ready_manual";});
+      msg(lines.join("\n")+(manual?"\nUse “Baixar mídia” e “Copiar legenda” para publicar manualmente.":""),d.results.every(function(r){return r.status!=="failed";})?"ok":"err");
+      return loadStatus();
+    }).catch(function(e){
+      msg(errMsg(e.code||e.message,e.message),"err");
+      if(schedule && (e.code==="AGENDAMENTO_DUPLICADO"||e.code==="LOTE_NAO_CONFIRMADO"||e.code==="LOTE_INDISPONIVEL"||!e.code)) return loadStatus();
+    }).then(function(){setPublishBusy(false);});
   }
   function cancelScheduled(q, btn) {
     if (btn.disabled || !window.confirm("Cancelar este agendamento? A publicação permanecerá no histórico.")) return;
@@ -331,18 +419,20 @@
       '<label class="sp-lbl" for="spCaption">Descrição Otimizada <small>(gancho, benefícios e CTA)</small></label><textarea id="spCaption" maxlength="2200" placeholder="Descrição Otimizada"></textarea>' +
       '<label class="sp-lbl" for="spKeywords">Palavras-chave SEO <small>(separadas por vírgula)</small></label><input type="text" id="spKeywords" placeholder="palavra 1, palavra 2, palavra 3" style="width:100%;box-sizing:border-box">' +
       '<label class="sp-lbl" for="spTags">Hashtags Otimizadas <small>(3 hashtags, do menor ao maior alcance)</small></label><div class="sp-row"><input type="text" id="spTags" placeholder="#hashtag1 #hashtag2 #hashtag3" style="flex:1;min-width:220px"></div>' +
-      '<div class="sp-row"><select id="spMode"><option value="now">Publicar agora</option><option value="schedule">Agendar data/hora</option></select><input type="datetime-local" id="spWhen" disabled><button type="button" class="sp-main" id="spGo">📲 Confirmar</button></div>' +
+      '<div class="sp-publish-actions"><button type="button" id="spNow">▶ PUBLICAR AGORA</button><button type="button" id="spScheduleToggle" aria-expanded="false" aria-controls="spSchedule">▣ AGENDAR PUBLICAÇÃO</button></div>' +
+      '<section class="sp-schedule" id="spSchedule" hidden aria-label="Agendamento de publicações"><h3>Datas e horários</h3><p class="sp-hint">Até 30 horários para a mídia e redes selecionadas. Para outra mídia, crie outro lote.</p><p class="sp-hint" id="spZone"></p><div id="spSlots"></div><div class="sp-schedule-footer"><button type="button" id="spAddSlot">＋ Adicionar data e horário</button><button type="button" class="sp-main" id="spConfirmSchedule">Confirmar agendamentos</button><span id="spScheduleSummary" role="status"></span></div></section>' +
       '<div class="sp-msg" id="spMsg" hidden style="white-space:pre-line"></div>' +
       '<div class="sp-bar" style="margin-top:14px"><h3>🗂️ Fila de Publicações</h3><button type="button" id="spRefresh">↻ Atualizar</button></div><div id="spQueue"></div>';
     nav.insertAdjacentElement("afterend", panel);
     $("spBack").onclick = close; tab.onclick = open;
     $("spUseVideo").onclick = useVideo; $("spUseCreative").onclick = useCreative; $("spFile").onchange = useFile; $("spUseUrl").onclick = useUrl;
     $("spSeo").onclick = function () { genSeo(true); };
-    SEO_IDS.forEach(function (id) { $(id).addEventListener("input", function () { this.setAttribute("data-dirty", "1"); }); }); $("spMode").onchange = toggleWhen; $("spGo").onclick = submit; $("spRefresh").onclick = refresh;
+    SEO_IDS.forEach(function (id) { $(id).addEventListener("input", function () { this.setAttribute("data-dirty", "1"); }); }); $("spNow").onclick = function(){submit(false);}; $("spScheduleToggle").onclick = function(){toggleSchedule();}; $("spAddSlot").onclick=function(){addSlot();}; $("spConfirmSchedule").onclick=function(){submit(true);}; $("spCards").addEventListener("change",showSlotCount); $("spRefresh").onclick = refresh;
     $("spCopy").onclick = function () { var t = [val("spTitle"), val("spCaption"), val("spKeywords") && "Palavras-chave: " + val("spKeywords"), val("spTags")].filter(Boolean).join("\n\n"); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg("SEO copiado (título, descrição, palavras-chave e hashtags).", "ok"); }, function () { $("spCaption").select(); msg("Selecione e copie manualmente (Ctrl+C).", "err"); }); };
     // Qualquer outra aba da barra apenas fecha este painel; o handler original dela continua intacto.
     nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && state.opened) close(); }, true);
-    renderMedia(); toggleWhen();
+    $("spZone").textContent = "Fuso horário: " + (Intl.DateTimeFormat().resolvedOptions().timeZone || "local do dispositivo");
+    renderMedia(); toggleSchedule(false);
     try { var sb = JSON.parse(sessionStorage.getItem("nxSpBanner") || "null"); if (sb && !/[?&]social_(connected|error)=/.test(location.search)) { open(); banner(sb[0], sb[1]); } } catch (e) {}
     var q = new URLSearchParams(location.search), ok = q.get("social_connected"), er = q.get("social_error"), det = q.get("social_detail");
     if (ok || er) {

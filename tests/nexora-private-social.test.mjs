@@ -116,3 +116,101 @@ test("cancellation fails closed on database error or unexpected result",async()=
   assert.equal((await r.json()).code,"CANCELAMENTO_INDISPONIVEL");
  });
 });
+
+const slot = (hours=2) => new Date(Date.now()+hours*3600000).toISOString();
+const batch = (extra={}) => ({ action:"schedule-batch", platforms:["facebook","instagram"], mediaType:"image", caption:"Teste lote", socialRef:ref, scheduledForList:[slot(2),slot(7),slot(26)], ...extra });
+const signed = () => J([{path,signedURL:"/object/sign/"+PRIVATE_BUCKET+"/"+path+"?token=fake"}]);
+function batchMock({history=[],insert=rows=>J(rows),owner=A}={}) {
+ return async (url,init) => {
+  const u=new URL(url),method=init?.method||"GET";
+  if(u.pathname==="/auth/v1/user")return J({id:owner});
+  if(u.pathname==="/storage/v1/object/sign/"+PRIVATE_BUCKET)return signed();
+  assert.equal(u.pathname,"/rest/v1/scheduled_posts");
+  if(method==="GET"){assert.equal(u.searchParams.get("user_id"),"eq."+owner);return J(history);}
+  assert.equal(method,"POST");assert.equal(init.headers.Prefer,"return=representation");
+  const rows=JSON.parse(init.body);assert.ok(Array.isArray(rows));return insert(rows);
+ };
+}
+test("batch stores 3 slots x 2 networks atomically, private references, without dispatch",async()=>{
+ const body=batch();let writes=0;
+ await mocked(batchMock({insert:rows=>{
+  writes++;assert.equal(rows.length,6);assert.equal(new Set(rows.map(r=>r.id)).size,6);
+  assert.deepEqual([...new Set(rows.map(r=>r.scheduled_for))],body.scheduledForList);
+  for(const r of rows){assert.equal(r.user_id,A);assert.equal(r.media_url,ref);assert.equal(r.status,"pending");assert.equal(r.claimed_at,null);assert.equal(r.caption,"Teste lote");}
+  return J(rows);
+ }}),async()=>{
+  const r=await social(req(body));assert.equal(r.status,200);const d=await r.json();assert.equal(d.scheduled,true);assert.equal(d.results.length,6);
+ });assert.equal(writes,1);
+});
+test("batch rejects invalid, duplicate, past, distant, missing, oversize and immediate inputs before storage",async()=>{
+ const future=slot();
+ const cases=[
+  [{scheduledForList:[]},"HORARIOS_INVALIDOS"],
+  [{scheduledForList:null},"HORARIOS_INVALIDOS"],
+  [{scheduledForList:[future],scheduledFor:"now"},"HORARIOS_INVALIDOS"],
+  [{scheduledForList:[future,future]},"AGENDAMENTO_DUPLICADO"],
+  [{scheduledForList:[slot(-1)]},"AGENDAMENTO_NO_PASSADO"],
+  [{scheduledForList:[slot(367*24)]},"AGENDAMENTO_DISTANTE"],
+  [{scheduledForList:["2027-02-30T10:00:00.000Z"]},"DATA_INVALIDA"],
+  [{scheduledForList:["now"]},"DATA_INVALIDA"],
+  [{scheduledForList:Array.from({length:31},(_,i)=>slot(i+1))},"HORARIOS_INVALIDOS"],
+ ];
+ await mocked(async url=>{assert.ok(url.endsWith("/auth/v1/user"));return J({id:A});},async()=>{
+  for(const [extra,code] of cases){const r=await social(req(batch(extra)));assert.ok(r.status>=400);assert.equal((await r.json()).code,code);}
+ });
+});
+test("batch rejects anonymous and cross-owner access",async()=>{
+ await mocked(async()=>assert.fail("unexpected fetch"),async()=>{
+  assert.equal((await social(req(batch(),false))).status,401);
+ });
+ await mocked(async url=>{assert.ok(url.endsWith("/auth/v1/user"));return J({id:B});},async()=>{
+  assert.equal((await social(req(batch()))).status,404);
+ });
+});
+test("batch rejects existing same-media network slot, without partial writes",async()=>{
+ const body=batch(),history=[{id:I,platform:"facebook",media_url:ref,scheduled_for:body.scheduledForList[0],status:"pending"}];
+ await mocked(batchMock({history,insert:()=>assert.fail("must not insert any row")}),async()=>{
+  const r=await social(req(body));assert.equal(r.status,409);assert.equal((await r.json()).code,"AGENDAMENTO_DUPLICADO");
+ });
+});
+test("batch same-media same-slot deterministic IDs protect simultaneous/retried requests",async()=>{
+ const body=batch(),ids=new Set();let calls=0;
+ await mocked(batchMock({insert:rows=>{
+  calls++;
+  if(calls===1){for(const r of rows)ids.add(r.id);return J(rows);}
+  assert.ok(rows.every(r=>ids.has(r.id)));return J({code:"23505"},409);
+ }}),async()=>{
+  assert.equal((await social(req(body))).status,200);
+  const second=await social(req(body));assert.equal(second.status,409);
+  assert.equal((await second.json()).code,"AGENDAMENTO_DUPLICADO");
+ });
+});
+test("cancelled slot can be scheduled again, with a new ID",async()=>{
+ const body=batch({platforms:["facebook"],scheduledForList:[slot()]});let previous;
+ await mocked(batchMock({insert:rows=>{previous=rows[0];return J(rows);}}),async()=>assert.equal((await social(req(body))).status,200));
+ await mocked(batchMock({history:[{...previous,status:"cancelled"}],insert:rows=>{
+  assert.notEqual(rows[0].id,previous.id);assert.equal(rows[0].scheduled_for,previous.scheduled_for);return J(rows);
+ }}),async()=>assert.equal((await social(req(body))).status,200));
+});
+test("batch confirms only a complete insert receipt",async()=>{
+ for(const [insert,code] of [[()=>J({},500),"LOTE_INDISPONIVEL"],[rows=>J(rows.slice(1)),"LOTE_NAO_CONFIRMADO"]]){
+  await mocked(batchMock({insert}),async()=>{const r=await social(req(batch()));assert.equal(r.status,503);assert.equal((await r.json()).code,code);});
+ }
+});
+test("batch supports 30 time slots and 4 video networks",async()=>{
+ const videoRef="nx-social:social/"+A+"/"+I+".mp4";
+ const body=batch({mediaType:"video",socialRef:videoRef,platforms:["youtube","instagram","facebook","tiktok"],scheduledForList:Array.from({length:30},(_,i)=>slot(i+1))});
+ await mocked(async(url,init)=>{
+  const u=new URL(url);
+  if(u.pathname==="/auth/v1/user")return J({id:A});
+  if(u.pathname==="/storage/v1/object/sign/"+PRIVATE_BUCKET){
+   const videoPath=videoRef.slice("nx-social:".length);
+   return J([{path:videoPath,signedURL:"/object/sign/"+PRIVATE_BUCKET+"/"+videoPath+"?token=fake"}]);
+  }
+  assert.equal(u.pathname,"/rest/v1/scheduled_posts");
+  if(init.method!=="POST")return J([]);
+  const rows=JSON.parse(init.body);assert.equal(rows.length,120);assert.ok(rows.every(r=>r.media_url===videoRef&&r.claimed_at===null));return J(rows);
+ },async()=>{
+  const r=await social(req(body));assert.equal(r.status,200);assert.equal((await r.json()).results.length,120);
+ });
+});

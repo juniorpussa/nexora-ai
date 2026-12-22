@@ -377,7 +377,7 @@ async function finishPost(env, id, uid, res) {
 async function actStatus(env, user) {
   const [c, q] = await Promise.all([
     fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&select=platform,account_name,status,expires_at`), { headers: sbH(env) }).catch(() => null),
-    fetch(sbUrl(env, `scheduled_posts?user_id=eq.${user.id}&select=id,platform,media_type,caption,hashtags,scheduled_for,status,claimed_at,external_post_id,error_message,created_at&order=created_at.desc&limit=50`), { headers: sbH(env) }).catch(() => null),
+    fetch(sbUrl(env, `scheduled_posts?user_id=eq.${user.id}&select=id,platform,media_type,caption,hashtags,scheduled_for,status,claimed_at,external_post_id,error_message,created_at&order=created_at.desc,id.desc&limit=200`), { headers: sbH(env) }).catch(() => null),
   ]);
   const connections = c?.ok ? await c.json().catch(() => []) : [], queue = q?.ok ? await q.json().catch(() => []) : [];
   return json({ ok: true, configured: Object.fromEntries(PLATFORMS.map((p) => [p, configured(env, p)])), connections, queue, cronConfigured: !!env.CRON_SECRET });
@@ -442,7 +442,67 @@ async function actUpload(env, user, request) {
   if (!r?.ok) return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível salvar a mídia privada." });
   return json({ok:true,ref:"nx-social:"+path,bytes:buf.byteLength});
 }
+// IDs estáveis por usuário/rede/mídia/horário: o PK impede corridas entre lotes.
+async function scheduleId(parts) {
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(JSON.stringify(parts))));
+  b[6] = (b[6] & 15) | 128; b[8] = (b[8] & 63) | 128;
+  const h = Array.from(b.slice(0, 16), x => x.toString(16).padStart(2, "0")).join("");
+  return [h.slice(0,8), h.slice(8,12), h.slice(12,16), h.slice(16,20), h.slice(20)].join("-");
+}
+const MAX_SCHEDULE_SLOTS = 30;
+async function saveScheduleBatch(env, user, common, platforms, times) {
+  // Verifica também registros anteriores ao novo sistema, inclusive cancelados.
+  const isoTimes = times.map(t => new Date(t).toISOString());
+  const query = new URLSearchParams({
+    user_id: "eq." + user.id, platform: "in.(" + platforms.join(",") + ")",
+    scheduled_for: "in.(" + isoTimes.join(",") + ")", select: "id,platform,media_url,scheduled_for,status", limit: "1000"
+  });
+  const existing = await fetch(sbUrl(env, "scheduled_posts?" + query), { headers: sbH(env) }).catch(() => null);
+  const history = existing?.ok ? await existing.json().catch(() => null) : null;
+  if (!Array.isArray(history) || history.length >= 1000) return fail("LOTE_INDISPONIVEL", 503);
+  const rows = [];
+  for (const when of isoTimes) for (const platform of platforms) {
+    const same = history.filter(p => p.platform === platform && p.media_url === common.media_url && Date.parse(p.scheduled_for) === Date.parse(when));
+    if (same.some(p => p.status !== "cancelled")) return fail("AGENDAMENTO_DUPLICADO", 409);
+    // Se o usuário cancelou uma publicação, pode agendar novamente o mesmo horário.
+    const cancelled = same.map(p => p.id).sort();
+    const id = await scheduleId([user.id, platform, common.media_url, when, cancelled]);
+    rows.push({ ...common, id, platform, scheduled_for: when, status: "pending", claimed_at: null });
+  }
+  // Não despacha nem envia para redes neste endpoint. Uma única transação de inserção.
+  if (times.some(t => t < Date.now() + 60000)) return fail("AGENDAMENTO_NO_PASSADO", 400);
+  const ins = await fetch(sbUrl(env, "scheduled_posts?select=id,platform,scheduled_for,status"), {
+    method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify(rows)
+  }).catch(() => null);
+  if (ins?.status === 409) return fail("AGENDAMENTO_DUPLICADO", 409);
+  if (!ins?.ok) return fail("LOTE_INDISPONIVEL", 503);
+  const saved = await ins.json().catch(() => null);
+  const byId = new Map(Array.isArray(saved) ? saved.map(p => [p.id, p]) : []);
+  if (byId.size !== rows.length || rows.some(p => {
+    const q = byId.get(p.id);
+    return !q || q.platform !== p.platform || Date.parse(q.scheduled_for) !== Date.parse(p.scheduled_for) || q.status !== "pending";
+  })) return fail("LOTE_NAO_CONFIRMADO", 503);
+  return json({ ok: true, scheduled: true, results: rows.map(p => ({ platform: p.platform, status: "pending", postId: p.id, scheduledFor: p.scheduled_for })) });
+}
 async function actPublish(env, user, body) {
+  const batch = body.action === "schedule-batch";
+  let times = [];
+  if (batch) {
+    const slots = body.scheduledForList;
+    if (body.scheduledFor != null || !Array.isArray(slots) || !slots.length || slots.length > MAX_SCHEDULE_SLOTS) return fail("HORARIOS_INVALIDOS", 400);
+    const now = Date.now();
+    for (const v of slots) {
+      if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)) return fail("DATA_INVALIDA", 400);
+      const t = Date.parse(v);
+      if (!Number.isFinite(t) || new Date(t).toISOString() !== v) return fail("DATA_INVALIDA", 400);
+      if (t < now + 60000) return fail("AGENDAMENTO_NO_PASSADO", 400);
+      if (t > now + 366 * 86400000) return fail("AGENDAMENTO_DISTANTE", 400);
+      times.push(t);
+    }
+    if (new Set(times).size !== times.length) return fail("AGENDAMENTO_DUPLICADO", 409);
+    times.sort((a,b)=>a-b);
+  }
+
   const platforms = [...new Set(Array.isArray(body.platforms) ? body.platforms.map(String) : [])];
   if (!platforms.length || platforms.length > 4 || platforms.some((p) => !PLATFORMS.includes(p))) return fail("REDE_INVALIDA", 400);
   const mediaType = body.mediaType === "image" ? "image" : body.mediaType === "video" ? "video" : "";
@@ -469,10 +529,10 @@ async function actPublish(env, user, body) {
   if (!caption) return fail("LEGENDA_OBRIGATORIA", 400);
   const hashtags = cleanHashtags(body.hashtags);
   const sf = body.scheduledFor;
-  const immediate = sf == null || sf === "" || sf === "now";
+  const immediate = !batch && (sf == null || sf === "" || sf === "now");
   let when = null;
   if (!immediate) {
-    when = Date.parse(String(sf));
+    when = batch ? times[0] : Date.parse(String(sf));
     if (!Number.isFinite(when)) return fail("DATA_INVALIDA", 400);
     if (when < Date.now() + 60000) return fail("AGENDAMENTO_NO_PASSADO", 400);
     if (when > Date.now() + 366 * 86400000) return fail("AGENDAMENTO_DISTANTE", 400);
@@ -482,6 +542,10 @@ async function actPublish(env, user, body) {
   if(body.socialRef!=null) {
     try {if(!await signSocial(env,user.id,mediaUrl,mediaType,60)) return fail("MIDIA_NAO_ENCONTRADA",404);}
     catch (_) {return fail("MIDIA_INDISPONIVEL",503);}
+  }
+  if (batch) {
+    if (mediaType === "image" && platforms.some(p => p === "youtube" || p === "tiktok")) return fail("TIPO_DE_MIDIA_INVALIDO", 400);
+    return saveScheduleBatch(env, user, { user_id: user.id, media_type: mediaType, media_url: mediaUrl, caption, title: title || null, keywords, hashtags }, platforms, times);
   }
   const results = [];
   for (const platform of platforms) {
@@ -567,7 +631,7 @@ async function handle({ request, env }) {
   try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
   const action = String(body?.action || "");
   if (action === "cron-dispatch" || action === "run-scheduled") return actCron(env, request);
-  if (!["status", "oauth-start", "disconnect", "publish-or-schedule", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
+  if (!["status", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
