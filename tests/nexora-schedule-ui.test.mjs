@@ -51,7 +51,7 @@ test("schedule form adds/removes slots, validates duplicates and confirms batch 
  ui.addSlot();ui.addSlot();
  const slots=elements.get("spSlots");
  const inputs=slots.querySelectorAll("input");assert.equal(inputs.length,3);
- assert.match(elements.get("spScheduleSummary").textContent,/6 publicação/);
+ assert.match(elements.get("spScheduleSummary").textContent,/6 publicações/);
  const original=inputs[1].value;inputs[1].value=inputs[0].value;
  ui.submit(true);assert.equal(dialogs.length,0);assert.equal(calls.length,0);
  assert.match(elements.get("spMsg").textContent,/horários repetidos/);
@@ -70,4 +70,13 @@ test("publish now is separate and requires explicit confirmation",async()=>{
  assert.equal(dialogs.length,1);assert.equal(calls.length,0);
  accept();ui.submit(false);await idle(ui);assert.equal(calls.length,1);
  assert.equal(calls[0].action,"publish-or-schedule");assert.equal(calls[0].scheduledFor,"now");assert.equal(calls[0].scheduledForList,undefined);
+});
+
+test("compact responsive layout lets buttons wrap based on available panel width",()=>{
+ assert.match(source,/\.sp-publish-actions\{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start/);
+ assert.match(source,/\.sp-publish-actions button\{box-sizing:border-box;flex:0 1 auto;width:auto;max-width:100%;min-width:0;min-height:36px/);
+ assert.doesNotMatch(source,/\.sp-publish-actions\{[^}]*grid-template-columns/);
+ assert.match(source,/\.sp-schedule\{box-sizing:border-box;width:100%;max-width:720px;min-width:0/);
+ assert.match(source,/#spSlots\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,320px\),1fr\)\)/);
+ assert.match(source,/@media \(max-width:640px\),\(pointer:coarse\)\{[^}]*min-height:44px/);
 });

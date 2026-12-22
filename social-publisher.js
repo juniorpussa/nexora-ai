@@ -32,7 +32,7 @@
     "#nxSpPanel[hidden]{display:none!important}",
     "#nxSpPanel h3{margin:0 0 4px;font-size:15px;color:#fff}#nxSpPanel .sp-hint{color:#7dd3fc;font-size:12.5px;margin:0 0 12px}",
     ".sp-bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}",
-    ".sp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px}",
+    ".sp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin-bottom:14px}",
     ".sp-card{border:1px solid #2b4452;border-radius:12px;padding:11px;background:rgba(56,189,248,.05);display:flex;flex-direction:column;gap:7px}",
     ".sp-card.on{border-color:#38bdf8}.sp-card strong{font-size:14px}.sp-card small{color:#9fb6c3}",
     ".sp-ico{display:inline-flex;width:28px;height:28px}.sp-lbl{display:block;font-size:12px;font-weight:700;color:#7dd3fc;margin:8px 0 3px}.sp-lbl small{font-weight:400;color:#9fb6c3}",
@@ -43,16 +43,23 @@
     "#nxSpPanel textarea{width:100%;min-height:96px;box-sizing:border-box}",
     "#nxSpPanel button{background:#1d2c40;color:#e9edf5;border:1px solid #435167;border-radius:9px;padding:7px 12px;font-weight:700;cursor:pointer}",
     "#nxSpPanel button.sp-main{background:#0369a1;border-color:#38bdf8;color:#fff}#nxSpPanel button:disabled{opacity:.5;cursor:not-allowed}",
-    "#nxSpPanel .sp-publish-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}",
-    "#nxSpPanel .sp-publish-actions button{min-height:48px;font-size:14px;letter-spacing:.02em;padding:10px}",
-    "#nxSpPanel #spNow{background:linear-gradient(135deg,#065f46,#087f5b);border-color:#10b981;color:#fff}",
-    "#nxSpPanel #spScheduleToggle{background:linear-gradient(135deg,#3730a3,#5145cd);border-color:#818cf8;color:#fff}",
-    "#nxSpPanel #spScheduleToggle[aria-expanded=true]{box-shadow:0 0 0 2px #818cf8}",
-    "#nxSpPanel .sp-schedule{background:rgba(129,140,248,.07);border:1px solid #435167;border-radius:12px;padding:14px;margin-bottom:12px}",
-    "#nxSpPanel .sp-slot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin:8px 0}#nxSpPanel .sp-slot input{width:100%;min-width:0;box-sizing:border-box}",
-    "#nxSpPanel .sp-schedule[hidden]{display:none!important}#nxSpPanel .sp-slot label{min-width:0}",
-    "#nxSpPanel #spQueue{overflow-x:auto}#nxSpPanel .sp-schedule-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}",
-    "@media(max-width:520px){#nxSpPanel .sp-publish-actions{grid-template-columns:1fr}#nxSpPanel .sp-schedule-footer button{flex:1}#nxSpPanel .sp-slot{gap:6px}}",
+    "#nxSpPanel .sp-publish-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;margin:12px 0}",
+    "#nxSpPanel .sp-publish-actions button{box-sizing:border-box;flex:0 1 auto;width:auto;max-width:100%;min-width:0;min-height:36px;padding:7px 14px;border-radius:8px;font-size:12px;line-height:1.25;letter-spacing:.025em;white-space:normal;text-align:center;margin:0}",
+    "#nxSpPanel #spNow{background:#08735a;border-color:#17967a;color:#fff}",
+    "#nxSpPanel #spScheduleToggle{background:#25264c;border-color:#5659a8;color:#e1e3ff}",
+    "#nxSpPanel #spScheduleToggle[aria-expanded=true]{background:#343266;border-color:#8784ee;box-shadow:inset 0 0 0 1px #8784ee}",
+    "#nxSpPanel .sp-publish-actions button:focus-visible,#nxSpPanel .sp-schedule button:focus-visible{outline:2px solid #a5b4fc;outline-offset:2px}",
+    "#nxSpPanel .sp-schedule{box-sizing:border-box;width:100%;max-width:720px;min-width:0;background:rgba(129,140,248,.045);border:1px solid #354052;border-radius:11px;padding:12px;margin:0 0 14px}",
+    "#nxSpPanel .sp-schedule h3{font-size:14px}#nxSpPanel .sp-schedule .sp-hint{font-size:12px;margin:0 0 6px;overflow-wrap:anywhere}",
+    "#nxSpPanel #spSlots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px 14px;margin-top:12px}",
+    "#nxSpPanel .sp-slot{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;min-width:0;margin:0}",
+    "#nxSpPanel .sp-slot label{flex:1 1 190px;min-width:0;max-width:100%;margin:0;font-size:11px}",
+    "#nxSpPanel .sp-slot input{display:block;width:100%;min-width:0;max-width:100%;min-height:34px;box-sizing:border-box;padding:5px 8px;font-size:13px;color-scheme:dark}",
+    "#nxSpPanel .sp-slot button,#nxSpPanel .sp-schedule-footer button{flex:0 1 auto;width:auto;max-width:100%;min-width:0;min-height:34px;padding:6px 10px;font-size:12px;line-height:1.25;white-space:normal;box-sizing:border-box;margin:0}",
+    "#nxSpPanel .sp-schedule[hidden]{display:none!important}",
+    "#nxSpPanel #spQueue{overflow-x:auto}#nxSpPanel .sp-schedule-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}",
+    "#nxSpPanel #spScheduleSummary{flex:1 1 150px;min-width:0;font-size:12px;color:#9fb6c3;overflow-wrap:anywhere}",
+    "@media (max-width:640px),(pointer:coarse){#nxSpPanel .sp-publish-actions button,#nxSpPanel .sp-slot button,#nxSpPanel .sp-schedule-footer button,#nxSpPanel .sp-slot input{min-height:44px}#nxSpPanel .sp-publish-actions{gap:8px}#nxSpPanel .sp-schedule-footer{align-items:flex-start}}",
     ".sp-media{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}",
     ".sp-media video,.sp-media img{max-height:220px;max-width:160px;border-radius:10px;background:#000}",
     ".sp-msg{font-size:13px;margin:8px 0;padding:8px 10px;border-radius:9px;background:rgba(56,189,248,.1)}.sp-msg.err{background:rgba(239,68,68,.15);color:#fecaca}.sp-msg.ok{background:rgba(34,197,94,.15);color:#bbf7d0}",
@@ -258,7 +265,7 @@
   function slotInputs() { return Array.from($("spSlots").querySelectorAll("input")); }
   function showSlotCount() {
     var n = slotInputs().length, p = selected().length;
-    $("spScheduleSummary").textContent = n + (n === 1 ? " horário" : " horários") + " × " + p + (p === 1 ? " rede" : " redes") + " = " + n*p + " publicação(ões)";
+    $("spScheduleSummary").textContent = n + (n === 1 ? " horário" : " horários") + " × " + p + (p === 1 ? " rede" : " redes") + " = " + n*p + (n*p===1 ? " publicação" : " publicações");
     $("spAddSlot").disabled = state.busy || n >= MAX_SLOTS;
     $("spConfirmSchedule").disabled = state.busy;
     $("spSlots").querySelectorAll("button").forEach(function(b) { b.disabled = state.busy || n <= 1; });
@@ -420,7 +427,7 @@
       '<label class="sp-lbl" for="spKeywords">Palavras-chave SEO <small>(separadas por vírgula)</small></label><input type="text" id="spKeywords" placeholder="palavra 1, palavra 2, palavra 3" style="width:100%;box-sizing:border-box">' +
       '<label class="sp-lbl" for="spTags">Hashtags Otimizadas <small>(3 hashtags, do menor ao maior alcance)</small></label><div class="sp-row"><input type="text" id="spTags" placeholder="#hashtag1 #hashtag2 #hashtag3" style="flex:1;min-width:220px"></div>' +
       '<div class="sp-publish-actions"><button type="button" id="spNow">▶ PUBLICAR AGORA</button><button type="button" id="spScheduleToggle" aria-expanded="false" aria-controls="spSchedule">▣ AGENDAR PUBLICAÇÃO</button></div>' +
-      '<section class="sp-schedule" id="spSchedule" hidden aria-label="Agendamento de publicações"><h3>Datas e horários</h3><p class="sp-hint">Até 30 horários para a mídia e redes selecionadas. Para outra mídia, crie outro lote.</p><p class="sp-hint" id="spZone"></p><div id="spSlots"></div><div class="sp-schedule-footer"><button type="button" id="spAddSlot">＋ Adicionar data e horário</button><button type="button" class="sp-main" id="spConfirmSchedule">Confirmar agendamentos</button><span id="spScheduleSummary" role="status"></span></div></section>' +
+      '<section class="sp-schedule" id="spSchedule" hidden aria-label="Agendamento de publicações"><h3>Datas e horários</h3><p class="sp-hint">Até 30 horários para a mídia selecionada. Para outra mídia, crie outro lote.</p><p class="sp-hint" id="spZone"></p><div id="spSlots"></div><div class="sp-schedule-footer"><button type="button" id="spAddSlot">＋ Adicionar horário</button><button type="button" class="sp-main" id="spConfirmSchedule">Confirmar agendamentos</button><span id="spScheduleSummary" role="status"></span></div></section>' +
       '<div class="sp-msg" id="spMsg" hidden style="white-space:pre-line"></div>' +
       '<div class="sp-bar" style="margin-top:14px"><h3>🗂️ Fila de Publicações</h3><button type="button" id="spRefresh">↻ Atualizar</button></div><div id="spQueue"></div>';
     nav.insertAdjacentElement("afterend", panel);
