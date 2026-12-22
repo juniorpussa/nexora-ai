@@ -6974,11 +6974,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const items = (plan || []).filter((x) => x && x.act && x.act.v5Kind);
       const pa = window.NX_V5.auditPlan(sec, items), fa = window.NX_V5.frameAudit(), a = window.__nxV5Audio || null;
       const rows = pa.checks.map((c) => ({ ok: c.ok, t: c.id.replace(/_/g, " "), i: c.info }));
-      rows.push({ ok: !fa || !fa.pairs.some((x) => x.dist < 10), t: "quadros repetidos entre cenas", i: fa ? fa.pairs.length + " pares comparados (aHash ≥ 10/64)" : "não medido" });
+      const aq = window.NX_V5.actionQuality ? window.NX_V5.actionQuality() : null;
+      if (aq) {
+        const suspects = aq.pairs.filter(p => p.status !== "sem_indicio"), motionReview = aq.clips.filter(c => c.motion.status !== "indicio_movimento_independente");
+        rows.push({ ok: !aq.unavailable && aq.clips.length > 0 && !suspects.length && !(aq.activityDup || []).length, t: "sequências de ação repetidas (consultivo)", i: aq.unavailable ? "análise indisponível — revisão visual" : aq.pairs.length + " pares • " + suspects.length + " suspeitos/inconclusivos • " + (aq.activityDup || []).length + " atividades repetidas no plano; sem regeneração automática por este teste" });
+        rows.push({ ok: !aq.unavailable && aq.clips.length > 0 && !motionReview.length, t: "indício de movimento independente da câmera (consultivo)", i: aq.clips.length + " clipes • " + motionReview.length + " para revisão; não comprova movimento corporal real" });
+      } else rows.push({ ok: !fa || !fa.pairs.some((x) => x.dist < 10), t: "quadros repetidos entre cenas", i: fa ? fa.pairs.length + " pares comparados (aHash ≥ 10/64)" : "não medido" });
       rows.push({ ok: Boolean(a) && a.maxGap <= 0.4 && !a.overflow && !a.tooEarly && Math.abs(a.speechStart - 0.1) <= 0.06, t: "locução 0,10s → " + (sec - 1.4).toFixed(1) + "–" + (sec - 0.6).toFixed(1) + "s sem buracos mudos", i: a ? "fala " + a.speechStart.toFixed(2) + "–" + a.speechEnd.toFixed(2) + "s • maior pausa " + a.maxGap.toFixed(2) + "s • taxa " + a.rate.toFixed(2) + "x • pausas aparadas " + (a.trimmedPauses || 0).toFixed(2) + "s" : "sem locução medida" });
       // V5.3: movimento corporal real (fluxo óptico), variedade de whooshes e duração real do arquivo final
       const mo = window.NX_V5.motion ? window.NX_V5.motion() : {}, moK = Object.keys(mo);
-      if (moK.length) { const bad = moK.filter((k) => mo[k] && !mo[k].ok); rows.push({ ok: bad.length === 0, t: "movimento corporal real (fluxo óptico)", i: moK.length + " clipes analisados • resíduo médio " + (moK.reduce((s2, k) => s2 + (mo[k].residual || 0), 0) / moK.length).toFixed(2) + "px" + (bad.length ? " • reprovados: " + bad.map((k) => "#" + (Number(k) + 1)).join(",") : "") }); }
+      if (!aq && moK.length) { const bad = moK.filter((k) => mo[k] && !mo[k].ok); rows.push({ ok: bad.length === 0, t: "movimento corporal real (fluxo óptico)", i: moK.length + " clipes analisados • resíduo médio " + (moK.reduce((s2, k) => s2 + (mo[k].residual || 0), 0) / moK.length).toFixed(2) + "px" + (bad.length ? " • reprovados: " + bad.map((k) => "#" + (Number(k) + 1)).join(",") : "") }); }
       const wk = window.__nxV5WhooshKinds || {}, wkN = Object.keys(wk).length;
       rows.push({ ok: wkN >= 4, t: "whooshes variados", i: wkN + " timbres (" + Object.keys(wk).join(", ") + ")" });
       try {
@@ -19357,7 +19362,9 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-ugc.js?v=36"></script>
-  <script src="./nexora-v5-commercial.js?v=36"></script>
+  <script src="./nexora-action-audit.js?v=1"></script>
+  <script src="./nexora-smart-cache.js?v=1"></script>
+  <script src="./nexora-v5-commercial.js?v=38"></script>
   <script src="./nexora-homologacao.js?v=36"></script>
 
 <script>

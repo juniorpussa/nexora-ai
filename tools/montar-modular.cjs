@@ -5,6 +5,7 @@
  * Não depende do gerador de vídeo para transições sonoras: o whoosh é sintetizado aqui. Saída 0 = liberado (técnico); 1 = reprovado. */
 const cp = require("child_process"), fs = require("fs"), path = require("path");
 const M = require("../nexora-modular.js"), Q = require("../nexora-quality.js");
+const { auditFreeze, describeFreeze } = require("./lib-freeze.cjs");
 const run = (c, a) => cp.spawnSync(c, a, { encoding: "utf8", maxBuffer: 1 << 28 });
 const args = process.argv.slice(2), cmd = args[0];
 const opt = (k) => { const i = args.indexOf("--" + k); return i < 0 ? null : args[i + 1]; };
@@ -34,13 +35,14 @@ function gate(file) {
   chk("proporcao_9:16", vs.width && vs.height && Math.abs(vs.width / vs.height - 9 / 16) < 0.002, vs.width + "x" + vs.height);
   chk("faixa_de_audio", !!au, au ? au.codec_name + " " + au.sample_rate + "Hz" : "sem áudio");
   const dec = run("ffmpeg", ["-v", "error", "-i", file, "-f", "null", "-"]); chk("sem_quadros_corrompidos", !(dec.stderr || "").trim() && dec.status === 0, (dec.stderr || "").trim().slice(0, 200) || "decodificação limpa");
-  const fz = run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vf", "freezedetect=n=-60dB:d=0.4", "-an", "-f", "null", "-"]); const fzN = ((fz.stderr || "").match(/freeze_start/g) || []).length; chk("sem_quadros_congelados", fzN === 0, fzN + " trechos congelados ≥0,4 s");
+  const fz = auditFreeze(file); R.congelamentos = fz;
+  chk("sem_quadros_congelados", fz.verificado && fz.intervalos.length === 0, describeFreeze(fz));
   const cuts = M.cortes(); let okPk = 0; const det = [];
   if (au) cuts.forEach((c) => { const a = rms(file, c.tempoS - 0.4, 0.5), b = rms(file, c.tempoS + 0.7, 0.5), d = a != null && b != null ? Number((a - b).toFixed(1)) : null; if (d != null && d >= 2) okPk++; det.push({ corteS: c.tempoS, rmsCorte: a, rmsBase: b, picoDb: d }); });
   chk("picos_de_transicao_nos_cortes_2_4_6_8s", au && okPk === 4, JSON.stringify(det));
   const sc = run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vf", "select='gt(scene,0.2)',showinfo", "-an", "-f", "null", "-"]), ts = [...(sc.stderr || "").matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1]));
   const okCuts = cuts.every((c) => ts.some((t) => Math.abs(t - c.tempoS) <= 1 / 30 + 0.005)); chk("cortes_secos_visuais_nos_tempos_exatos", okCuts, "cortes detectados em " + JSON.stringify(ts), false); // consultivo: tomadas muito parecidas podem não disparar o detector
-  const ev = { criterios: { tecnica: R.criticos.length ? 0 : 1, cortes: okCuts ? 1 : 0.5, som: au && okPk === 4 ? 1 : 0 }, criticas: [] }; if (!fz.status && fzN) ev.criticas.push("deformacao_temporal");
+  const ev = { criterios: { tecnica: R.criticos.length ? 0 : 1, cortes: okCuts ? 1 : 0.5, som: au && okPk === 4 ? 1 : 0 }, criticas: [] }; if (fz.verificado && fz.intervalos.length) ev.criticas.push("deformacao_temporal");
   const mt = Q.pontuar(ev); R.matriz = { total: mt.total, status: mt.status, naoAvaliados: mt.naoAvaliados, aviso: "só critérios técnicos medidos; fidelidade, realismo, direção, hero, narração etc. exigem revisão humana" };
   R.liberado = R.criticos.length === 0 && mt.status !== "reprovado_falha_critica"; R.status = R.liberado ? "liberado_tecnico_aguarda_revisao_humana" : "bloqueado";
   return R;

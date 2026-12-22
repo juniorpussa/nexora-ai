@@ -1500,7 +1500,7 @@
   // V5.6: espera via Web Worker (index.html: NX_WSLEEP) — sem throttling quando a aba fica em segundo plano
   function sleep(ms) { return typeof window.NX_WSLEEP === "function" ? window.NX_WSLEEP(ms) : new Promise(function (r) { setTimeout(r, ms); }); }
   function aborted(signal) { if (signal && signal.aborted) throw new Error("ABORTED_RUN"); }
-  function fatal(e) { return e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED" || e.code === "USD_BUDGET" || e.code === "V5_USD_BUDGET" || /(^|→ )ABORTED_RUN$/.test(String(e.message || ""))); } /* v5.11: o erro de cancelamento recebe o prefixo do passo (tagErr) — continua fatal e NÃO apaga o registro do job pendente */
+  function fatal(e) { return e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED" || e.code === "USD_BUDGET" || e.code === "V5_USD_BUDGET" || e.code === "NX_RELEASE_LOCKED" || e.code === "NX_PILOT_STEP_BLOCKED" || e.code === "NX_PILOT_FORBIDDEN" || /(^|→ )ABORTED_RUN$/.test(String(e.message || ""))); } /* v5.11: o erro de cancelamento recebe o prefixo do passo (tagErr) — continua fatal e NÃO apaga o registro do job pendente */
 
   // poll próprio: repassa `charged` para o servidor estornar os créditos se o job falhar na fila
   async function poll(r, signal, onState, tag) {
@@ -2040,11 +2040,12 @@
     // 4 direções complementares (0 supergancho • 1 lateral • 2 detalhe • 3 hero final). Fidelidade auditada por visão (original × gerado); reprovou 2x ⇒ volta ao quadro composto protegido. Desligável: localStorage nxPremiumMockup = "0".
     var lazyP = function (fn) { var p = null; return function () { return p || (p = fn()); }; }; // v8.1: execução preguiçosa (só gasta se for realmente necessária)
     var premiumOn = function () { try { return window.__nxPremiumMockup !== false && localStorage.getItem("nxPremiumMockup") !== "0"; } catch (e) { return true; } };
-    // v8.1: mockups APROVADOS (fidelidade ok e NÃO inconclusivos) persistem 24 h por produto (hash do Hero) — regenerar/recarregar não paga de novo  por imagem
-    var MC_KEY = "nxMockCache", MC_TTL = 24 * 3600 * 1000;
-    var mockCacheAll = function () { try { return JSON.parse(localStorage.getItem(MC_KEY) || "{}"); } catch (e) { return {}; } };
-    var mockCacheGet = function (h, d, sl) { var e = mockCacheAll()[h + "|" + d + "|" + sl]; return e && Date.now() - e.t < MC_TTL ? e.f : null; };
-    var mockCachePut = function (h, d, sl, f, final) { if (final !== "mockup_premium") return; try { var a = mockCacheAll(), ks = Object.keys(a).sort(function (x, y) { return a[x].t - a[y].t; }); a[h + "|" + d + "|" + sl] = { t: Date.now(), f: f }; while (ks.length > 8) delete a[ks.shift()]; localStorage.setItem(MC_KEY, JSON.stringify(a)); } catch (e) { /* cota cheia: segue sem cache */ } };
+    // Smart Cache: somente mockups com fidelidade explicitamente aprovada, fonte EXATA, conta e contexto.
+    // Não importa nxMockCache legado: a chave antiga não tinha conta/contexto/digest completo.
+    var mockOwner = function () { try { return (window.NX_ML_CONTEXT && window.NX_ML_CONTEXT() || {}).owner || ""; } catch (e) { return ""; } };
+    var mockOwnerAtStart = mockOwner(), smartMock = null;
+    try { if (window.NX_SMART_CACHE) smartMock = window.NX_SMART_CACHE.create(localStorage, mockOwner, window.crypto && window.crypto.subtle); } catch (e) {}
+    var mockCachePut = async function (ctx, src, frame, final, evidence) { if (final !== "mockup_premium") return; if (smartMock) await smartMock.put(ctx, src, frame, evidence); };
     var MOCK_NAMES = ["supergancho luxuoso", "luz lateral", "detalhe", "hero final"];
     var getMockSrc = async function () { await getCut(); return cache.mockSrc || (cache.mockSrc = await flattenHero(cache.cutData)); };
     var toFrame = async function (url) { // cover 720x1280 opaco (RGB), como os demais quadros do motor
@@ -2055,18 +2056,21 @@
     var premiumFrame = async function (dir, idxs, salt) {
       if (!premiumOn()) return null;
       var ck = "mock" + dir + "s" + (salt || 0); if (cache[ck] !== undefined) return cache[ck];
-      var pc = mockCacheGet(hHash, dir, salt || 0); if (pc) { cache[ck] = pc; window.__nxV5Mockups = (window.__nxV5Mockups || []).concat([{ dir: dir, nome: MOCK_NAMES[dir], final: "reaproveitado_do_cache_aprovado", tentativas: [] }]); costReuse("mockup"); return pc; }
       var rec = { dir: dir, nome: MOCK_NAMES[dir], tentativas: [], final: "composto_protegido" };
       window.__nxV5Mockups = (window.__nxV5Mockups || []).concat([rec]);
       try {
         var src = await getMockSrc(), res = null;
+        var mcCtx = { owner: mockOwnerAtStart, theme: th, kind: productKind(), demo: dk, dir: dir, salt: salt || 0 };
+        var pc = smartMock && await smartMock.get(mcCtx, src);
+        if (pc) { cache[ck] = pc; rec.final = "reaproveitado_do_cache_aprovado"; costReuse("mockup"); return pc; }
+        var evidence = null;
         for (var t = 0; t < 2 && !res; t++) {
           var u = await imgStep("mockup:" + dir, { imageUrl: src, salt: (salt || 0) + t * 3, strict: t > 0 }, "mockup premium " + MOCK_NAMES[dir] + " (Nano Banana Pro)" + (t ? " — identidade estrita" : ""), idxs, 2);
           var chk = null; gs.aux = (gs.aux || 0) + 1; /* v8.2: auditoria de fidelidade conta como trabalho ativo (o teto global não dispara no intervalo entre jobs) */ try { chk = await api({ task: "mockup_fidelity_check", original: src, result: u }, signal); } catch (ce) { if (fatal(ce)) throw ce; } finally { gs.aux--; }
-          rec.tentativas.push({ ok: !chk || chk.ok !== false, inconclusivo: !chk || chk.inconclusive === true, problemas: chk && chk.issues || [], textoOriginal: chk && chk.originalText || "", textoGerado: chk && chk.resultText || "" });
-          if (!chk || chk.ok !== false) res = u; else idxs.forEach(function (i) { st(i, "mockup reprovado na fidelidade (" + (chk.issues || []).join("; ").slice(0, 140) + ")" + (t ? "" : " — nova tentativa estrita")); });
+          rec.tentativas.push({ ok: !chk || chk.ok !== false, inconclusivo: !chk || chk.ok !== true || chk.inconclusive !== false, problemas: chk && chk.issues || [], textoOriginal: chk && chk.originalText || "", textoGerado: chk && chk.resultText || "" });
+          if (!chk || chk.ok !== false) { res = u; evidence = chk; } else idxs.forEach(function (i) { st(i, "mockup reprovado na fidelidade (" + (chk.issues || []).join("; ").slice(0, 140) + ")" + (t ? "" : " — nova tentativa estrita")); });
         }
-        if (res) { rec.final = rec.tentativas[rec.tentativas.length - 1].inconclusivo ? "mockup_premium_inconclusivo_revisar" : "mockup_premium"; var fr = await toFrame(res); mockCachePut(hHash, dir, salt || 0, fr, rec.final); return (cache[ck] = fr); }
+        if (res) { rec.final = rec.tentativas[rec.tentativas.length - 1].inconclusivo ? "mockup_premium_inconclusivo_revisar" : "mockup_premium"; var fr = await toFrame(res); await mockCachePut(mcCtx, src, fr, rec.final, evidence); return (cache[ck] = fr); }
       } catch (e) { if (fatal(e)) throw e; console.warn("[v8.0] mockup premium indisponível — usando quadro composto protegido:", e && e.message); }
       return (cache[ck] = null);
     };
@@ -2269,6 +2273,7 @@
       await loadBlobs(); return true;
     };
     cache.regened = cache.regened || {}; cache.audit = { activityDup: [], hands: {}, productMotion: {}, notes: [] };
+    var actionAuditStage = window.NX_ACTION_AUDIT_STAGING === true; cache.actionQuality = null;
 
     // ---- AUDITORIA 1: ATIVIDADE REPETIDA (mesma atividade em cenas diferentes) -> regenera só a cena repetida com atividade nova
     try {
@@ -2280,7 +2285,7 @@
         if (seenAct[aid] !== undefined) dups.push(ai); else seenAct[aid] = ai;
       }
       cache.audit.activityDup = dups.slice();
-      for (var di = 0; di < dups.length; di++) {
+      for (var di = 0; !actionAuditStage && di < dups.length; di++) {
         var bi0 = dups[di]; if (cache.regened["a" + bi0]) continue; cache.regened["a" + bi0] = true;
         delete cache.activities[bi0];
         await regenKeep(bi0, 3, "atividade repetida (" + ((cache.clipMeta[bi0] && cache.clipMeta[bi0].activity) || "?") + ")");
@@ -2289,7 +2294,7 @@
 
     // ---- AUDITORIA 2: quadros repetidos entre cenas de ação (aHash) -> regenera só a cena parecida
     cache.regened = cache.regened || {};
-    try {
+    if (!actionAuditStage) try {
       var aud = await auditFrames(cache.blobs, sec);
       for (var q = 0; q < aud.similar.length; q++) {
         var bi = aud.similar[q];
@@ -2334,8 +2339,21 @@
       }
     } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de produto indisponível:", e && e.message); }
 
-    // ---- AUDITORIA 4: movimento corporal (fluxo óptico): clipe de ação que é só zoom/pan 2D de imagem parada é reprovado e regenerado (só ele, sem cobrança duplicada)
-    try {
+    // Modo opt-in de homologação: evidência por sequência e por múltiplas janelas locais.
+    // Nunca chama regenKeep, não invalida / apaga clipes e não promete prova de anatomia ou ação real.
+    if (actionAuditStage) {
+      var actionIndices = [];
+      bl.forEach(function (b, i) { if (b.kind === "b2" || b.kind === "ugc") actionIndices.push(i); });
+      try {
+        cache.actionQuality = await window.NX_ACTION_AUDIT.auditBlobs(cache.blobs, actionIndices, flowPair);
+        cache.actionQuality.activityDup = cache.audit.activityDup.slice();
+        if (cache.actionQuality.activityDup.length) cache.actionQuality.reviewRequired = true;
+        cache.actionQuality.clips.forEach(function (c) { if (c.motion.status !== "indicio_movimento_independente") st(c.idx, "Movimento inconclusivo/suspeito — revisão visual; clipe preservado"); });
+      } catch (e) {
+        cache.actionQuality = { mode: "local_consultivo", clips: [], pairs: [], reviewRequired: true, unavailable: true };
+      }
+    // ---- AUDITORIA 4: fluxo legado preservado quando o modo experimental está desligado.
+    } else try {
       for (var mi = 0; mi < bl.length; mi++) {
         if ((bl[mi].kind !== "b2" && bl[mi].kind !== "ugc") || !cache.blobs[mi]) continue;
         if (!cache.motion[mi]) { st(mi, "auditoria de movimento (fluxo óptico)..."); cache.motion[mi] = await motionAudit(cache.blobs[mi]); }
@@ -2684,6 +2702,7 @@
     compose: compose, criticalPath: criticalPath, usdEstimate: usdEstimate, usdLedger: usdLedger, usdGuard: usdGuard, anchorFromRows: anchorFromRows, STUDIO_BASE: STUDIO_BASE, enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
     resolveTrack: resolveTrack, trackName: trackName, motionAudit: motionAudit, motion: function () { return (window.__nxV5Cache && window.__nxV5Cache.motion) || {}; }, voiceRate: voiceRate, cleanCommercialName: cleanCommercialName, applyCommercialName: applyCommercialName, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
     blobs: function () { return (window.__nxV5Cache && window.__nxV5Cache.blobs) || {}; },
+    actionQuality: function () { return (window.__nxV5Cache && window.__nxV5Cache.actionQuality) || null; },
     frameAudit: function () { return (window.__nxV5Cache && window.__nxV5Cache.frameAudit) || null; }
   };
   try { document.addEventListener("DOMContentLoaded", function () { try { stgRender(); } catch (e) {} }); if (document.readyState !== "loading") stgRender(); } catch (e) {} // v8.2: seção de tempos/retomada visível desde o carregamento

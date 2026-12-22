@@ -15,6 +15,7 @@
   sortearCombinacaoVeo31,
   detectarProtecaoFisicaProduto,
 } from "./prompts-database.js";
+import { strictV5Budget, strictV5Reserve, strictV5Snapshot } from "../_lib/v5-budget-guard.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
 const NEXORA_HOOK_CTA_ENFORCED_V3 =
@@ -5201,7 +5202,7 @@ async function refundUserCredits(env, userId, amount, task, reason) {
   } catch (_) {}
 }
 
-async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
+async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null, options = {}) {
   if (isLlmEndpoint(endpointPath) && method !== "GET") return callOpenRouterVisionOrText(bodyObj, 45000);
   const cleanPath = String(endpointPath || "").replace(/^\/+/, "");
   const url = `${FAL_QUEUE_BASE}/${cleanPath}`;
@@ -5217,7 +5218,8 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
   }
   const transientStatuses = new Set([429, 500, 502, 503, 504]);
   let lastResult = { ok: false, status: 502, data: { error: "Falha de conexão fal.ai" } };
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const maxAttempts = options.singleAttempt === true ? 1 : 2;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const resp = await fetch(url, init);
       const text = await resp.text();
@@ -5228,12 +5230,12 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
         json = { raw: text };
       }
       lastResult = { ok: resp.ok, status: resp.status, data: json };
-      if (resp.ok || !transientStatuses.has(resp.status) || attempt === 1) {
+      if (resp.ok || !transientStatuses.has(resp.status) || attempt === maxAttempts - 1) {
         return lastResult;
       }
     } catch (err) {
       lastResult = { ok: false, status: 502, data: { error: err?.message || "Erro de rede fal.ai" } };
-      if (attempt === 1) return lastResult;
+      if (attempt === maxAttempts - 1) return lastResult;
     }
     await new Promise((r) => setTimeout(r, 1200));
   }
@@ -5851,6 +5853,8 @@ async function mockupFidelityCheck(body, falKey) {
     if (!m) continue;
     try {
       const p = JSON.parse(m[0]), t = (x) => x === true || String(x).toLowerCase() === "true", issues = [];
+      const bools = ["text_identical", "logo_or_brand_changed", "shape_proportions_changed", "colors_changed", "parts_added_or_removed", "invented_text_or_details", "looks_like_pasted_cutout", "product_floating_without_contact_shadow"];
+      if (!p || bools.some((k) => typeof p[k] !== "boolean") || !Number.isInteger(p.product_count) || p.product_count < 0 || typeof p.original_text !== "string" || typeof p.result_text !== "string") return { ok: true, inconclusive: true, skipped: "evidência de fidelidade incompleta — revisão visual" };
       if (!t(p.text_identical)) issues.push("texto do rótulo diferente do original");
       if (t(p.logo_or_brand_changed)) issues.push("marca/logotipo alterado");
       if (t(p.shape_proportions_changed)) issues.push("formato/proporções alterados");
@@ -5859,8 +5863,8 @@ async function mockupFidelityCheck(body, falKey) {
       if (t(p.invented_text_or_details)) issues.push("texto/detalhe inventado");
       if (t(p.looks_like_pasted_cutout)) issues.push("aparência de recorte colado");
       if (t(p.product_floating_without_contact_shadow)) issues.push("produto flutuando/sem sombra de contato");
-      if (Number(p.product_count) > 1) issues.push("mais de uma unidade do produto");
-      return { ok: issues.length === 0, issues, originalText: String(p.original_text || "").slice(0, 300), resultText: String(p.result_text || "").slice(0, 300), model, note: "auditoria por visão: NÃO substitui a revisão humana" };
+      if (p.product_count !== 1) issues.push("quantidade de unidades diferente de uma");
+      return { ok: issues.length === 0, inconclusive: false, issues, originalText: String(p.original_text || "").slice(0, 300), resultText: String(p.result_text || "").slice(0, 300), model, note: "auditoria por visão: NÃO substitui a revisão humana" };
     } catch (_) {}
   }
   return { ok: true, inconclusive: true, skipped: "visão indisponível" };
@@ -6056,6 +6060,7 @@ function v5IsAdmin(env, user) {
   return [env?.ADMIN_EMAIL, ...String(env?.ADMIN_EMAILS || "").split(/[,;\s]+/), "comercial@jcaatacadista.com"].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean).includes(e);
 }
 async function v5UsdReserve(env, user, tk, base, body) {
+  if (String(env?.V5_BUDGET_GUARD_STRICT || "") === "1") return strictV5Reserve(env, user, tk, base, body, (key) => v5JobPut(env, user.id, "usdpool", key, { state: "failed" }));
   if (v5IsAdmin(env, user)) {
     const cost = v5UsdCost(base, body), run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase();
     const key = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4) + "|" + base + "|" + run8 + "|" + Math.round(cost * 100);
@@ -6087,10 +6092,11 @@ async function handleV5Action(action, body, ctx) {
     }
     const token = await signV5Token(env, { uid: user.id, sec, layout, id: crypto.randomUUID() });
     if (!token) return jsonResponse({ error: "Segredo de assinatura ausente no servidor.", code: "V5_NO_SECRET" }, 500);
-    return jsonResponse({ ok: true, token, sec, layout, admin: v5IsAdmin(ctx.env, user), plan: v5BlockCount(sec, layout), actions: v5BlockCount(sec, layout).actions, creditsNeeded: need, charged: 0 });
+    return jsonResponse({ ok: true, token, sec, layout, admin: !strictV5Budget(env) && v5IsAdmin(ctx.env, user), plan: v5BlockCount(sec, layout), actions: v5BlockCount(sec, layout).actions, creditsNeeded: need, charged: 0 });
   }
   const tk = await verifyV5Token(env, body.token, user.id);
   if (!tk) return jsonResponse({ error: "Sessão do comercial V5.0 inválida ou expirada — gere novamente.", code: "V5_BAD_TOKEN" }, 400);
+  if (strictV5Budget(env) && v5RunId(body.clientRun) === "usdpool") return jsonResponse({error:"Identificador reservado.",code:"V5_BAD_RUN",charged:0},400);
   if (action === "v5_jobs") return jsonResponse({ ok: true, jobs: await v5JobList(env, user.id, body.clientRun, body.resume === true), charged: 0 });
   if (action === "v5_manifest") { // v8.3: manifesto da produção (roteiro, plano, voz, trilha, configurações) no PRÓPRIO nx_v5_jobs (coluna regen_token, texto) — sem migração, sem novo serviço; binários (locução/mockups) NÃO cabem aqui
     const mrun = v5RunId(body.clientRun); if (!mrun || mrun === "usdpool" || /\|regen$/.test(mrun)) return jsonResponse({ error: "clientRun inválido", code: "V5_BAD_RUN" }, 400);
@@ -6106,6 +6112,11 @@ async function handleV5Action(action, body, ctx) {
     } catch (_) { return jsonResponse({ ok: true, manifest: null, charged: 0 }); }
   }
   if (action === "v5_budget") { // v8.3.2: consulta PRÉVIA (somente leitura, sem reserva e sem custo) do saldo do orçamento em US$
+    if (strictV5Budget(env)) {
+      const d=await strictV5Snapshot(env,user,tk);
+      if (!d) return jsonResponse({ok:false,enabled:true,error:"Controle de orçamento indisponível.",code:"V5_USD_BUDGET",charged:0},402);
+      return jsonResponse({ok:true,enabled:true,strict:true,cap:d.cfg.pool,capRun:d.cfg.run,spentPool:d.spentPool,spentRun:d.spentRun,remainingPool:Math.max(0,d.cfg.pool-d.spentPool),remainingRun:Math.max(0,d.cfg.run-d.spentRun),charged:0});
+    }
     if (v5IsAdmin(env, user)) return jsonResponse({ ok: true, enabled: false, admin: true, charged: 0 });
     const cfg = v5UsdCfg(env); if (!cfg.pool && !cfg.run) return jsonResponse({ ok: true, enabled: false, charged: 0 });
     const rows = await v5UsdRows(env); if (!rows) return jsonResponse({ ok: false, enabled: true, error: "Controle financeiro indisponível.", code: "V5_USD_BUDGET", charged: 0 }, 402);
@@ -6168,7 +6179,7 @@ async function handleV5Action(action, body, ctx) {
   // v8.1: reserva de orçamento em US$ ANTES de qualquer cobrança/chamada paga
   const usd = await v5UsdReserve(env, user, tk, base, body);
   if (!usd.ok) {
-    const why = usd.why === "persist" ? "Controle financeiro indisponível (não foi possível registrar a reserva); nenhuma chamada paga foi feita." : `Orçamento autorizado esgotado: gasto estimado US$ ${usd.spentPool.toFixed(2)} (pool US$ ${usd.cfg.pool || "—"}; por produção US$ ${usd.cfg.run || "—"}) + passo ${step} US$ ${usd.cost.toFixed(2)}. Nenhuma chamada paga foi feita.`;
+    const why = usd.why === "config" ? "Orçamento ou estimativas autorizadas ausentes/vencidas; nenhuma chamada paga foi feita." : usd.why === "persist" ? "Controle financeiro indisponível (não foi possível registrar a reserva); nenhuma chamada paga foi feita." : `Orçamento autorizado esgotado: gasto estimado US$ ${usd.spentPool.toFixed(2)} (pool US$ ${usd.cfg.pool || "—"}; por produção US$ ${usd.cfg.run || "—"}) + passo ${step} US$ ${usd.cost.toFixed(2)}. Nenhuma chamada paga foi feita.`;
     return jsonResponse({ error: why, code: "V5_USD_BUDGET", usd: { spentPool: usd.spentPool ?? null, spentRun: usd.spentRun ?? null, cap: usd.cfg.pool || null, capRun: usd.cfg.run || null } }, 402);
   }
   let debited = 0;
@@ -6177,7 +6188,9 @@ async function handleV5Action(action, body, ctx) {
     if (!debit.ok) { if (usd.release) await usd.release(); return jsonResponse({ error: "Seus créditos acabaram! Recarregue seu saldo ou assine um plano para continuar gerando.", code: "INSUFFICIENT_CREDITS", credits: debit.newBalance }, 402); }
     debited = creditCost;
   }
+  let submittedToProvider = false;
   try {
+    if (usd.strict && isVideo) submittedToProvider = true; // includes potential upstream image upload; uncertain result holds reserve
     if (base === "video_b1") {
       const [f, l] = await Promise.all([homologHostImage(falKey, homologImg(body.firstFrameUrl)), homologHostImage(falKey, homologImg(body.lastFrameUrl))]);
       endpoint = HOMOLOG_VIDEO_ENGINES.kling3.endpoint;
@@ -6189,10 +6202,12 @@ async function handleV5Action(action, body, ctx) {
       endpoint = CLIP_MODEL_KLING26_PRO;
       payload = { prompt: base === "video_b2" ? P.video_b2 : base === "video_bp" ? P.video_bp : P.video_b3, start_image_url: await homologHostImage(falKey, homologImg(body.imageUrl)), duration: "5", generate_audio: false, negative_prompt: base === "video_b2" ? (isDemoScene ? V5_NEG_DEMO : V5_NEG_ACTION) : (base === "video_bp" || base === "video_b3") ? V5_NEG_PRODUCT_EXTRA + V5_NEG_HERO : V5_NEG_HERO };
     }
-    const up = await falFetch(endpoint, falKey, "POST", payload);
+    submittedToProvider = true;
+    const up = await falFetch(endpoint, falKey, "POST", payload, { singleAttempt: usd.strict === true });
     if (!up || !up.ok) {
       if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Falha ao iniciar passo V5.0");
-      if (usd.release) await usd.release(); // v8.1: não chegou a cobrar na fal — libera a reserva
+      if (usd.strict) return jsonResponse({error:"Envio não confirmado pelo fornecedor. A reserva foi mantida para conferência, sem nova tentativa automática.",code:"V5_USD_BUDGET",refundRequested:debited>0,refunded:debited>0?null:false,charged:debited>0?null:0},402);
+      if (usd.release) await usd.release(); // modo legado
       const errMsg = formatFalError(up?.data, "Falha ao iniciar passo do comercial V5.0.");
       const bal = isFalBalanceExhausted(up?.data);
       return jsonResponse({ error: `${errMsg} [HTTP ${Number(up?.status || 0)}]`, code: bal ? "FAL_BALANCE_EXHAUSTED" : "V5_UPSTREAM", refunded: debited > 0 }, bal ? 503 : 502);
@@ -6201,6 +6216,10 @@ async function handleV5Action(action, body, ctx) {
     const statusUrl = normalizeFalQueueUrl(upData.status_url || upData.statusUrl) || buildQueueUrlFromRequestId(endpoint, upData.request_id || upData.requestId);
     const responseUrl = normalizeFalQueueUrl(upData.response_url || upData.responseUrl) || (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
     const media = extractMediaUrls(upData);
+    if (usd.strict && !statusUrl && !(isVideo ? media.videoUrl : media.imageUrl)) {
+      if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Resposta sem identificador de job");
+      return jsonResponse({error:"Fornecedor não confirmou o job. Reserva mantida para conferência.",code:"V5_USD_BUDGET",refundRequested:debited>0,refunded:debited>0?null:false,charged:debited>0?null:0},402);
+    }
     if (isVideo && statusUrl && body.clientRun && salt > 0) await v5JobPut(env, user.id, v5RunId(body.clientRun).slice(0, 73) + "|regen", step.slice(0, 22) + "#" + Date.now().toString(36), { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null }); // v8.2: regeneração (salt) registrada em livro SEPARADO — nunca sobrescreve o job original
     else if (isVideo && statusUrl && body.clientRun) await v5JobPut(env, user.id, body.clientRun, step, { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null });
     return jsonResponse({
@@ -6212,6 +6231,7 @@ async function handleV5Action(action, body, ctx) {
     });
   } catch (e) {
     if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Erro inesperado V5.0");
+    if (usd.strict && submittedToProvider) return jsonResponse({error:"Resultado do envio incerto. Reserva mantida para conferência.",code:"V5_USD_BUDGET",refundRequested:debited>0,refunded:debited>0?null:false,charged:debited>0?null:0},402);
     if (usd.release) await usd.release();
     return jsonResponse({ error: "Falha ao iniciar passo do comercial V5.0: " + String(e && e.message || e).slice(0, 200), code: "V5_ERROR", refunded: debited > 0 }, 502);
   }
