@@ -456,3 +456,49 @@ A implantação no notebook não é a solução de inferência SaaS para cliente
 essa diferença permanece bloqueador comercial. Custo completo de 10 s e
 checkout somente após cadeia validada. Seguir a regra absoluta de transferência
 integral de AGENTS.md; não repetir a verificação de GPU nem instalações concluídas.
+
+### 23/12/2026 — Disco confirmado e criação de imagens locais integrada no candidato
+
+Disco do notebook: 237 GB livres de aproximadamente 952 GB; preflight de
+espaço suficiente. RTX 4050 Laptop 6 GB + RAM 32 GB já registrados.
+Foi preparado o ZIP NEXORA-Preparar-Imagens.zip (Library
+libfile_5ce5bc97c0fc8191be317dd5f5646e15), dois arquivos executáveis de
+preparo/código e instruções; não contém pesos. Executar apenas o preparador
+Windows após extrair; não reinstala os motores anteriores. Runtime oficial
+Comfy-Org v0.49.0 NVIDIA portable (1,92 GB, hash publicado verificado no
+código) e checkpoint oficial FLUX.1 Schnell FP8 de 17,2 GB com hash fixado.
+Instalador verifica espaço, CUDA real e hashes, retoma download parcial e
+mantém arquivos em LOCALAPPDATA/NEXORA/flux-v0.49.0. Não exige token de API.
+Após preparo, serviço com Host/Origin/token em 127.0.0.1:8766; o serviço
+existente 8765 fica intocado. Comfy iniciado por trabalho em loopback separado
+com workflow fixo, sem custom nodes nem partner/API nodes (falha fechada),
+low-VRAM, VAE CPU e limite de 15 minutos. Sem fallback remoto, geração de
+produto falso ou demonstrações. Arquivos temporários removidos após trabalho.
+
+No Studio candidato, botão Imagens 9:16 passou de Nano Banana/submit_scene
+para a ponte exata via popup e nonce. PNG transparente de produto aprovado
+permanece no navegador, marca/forma/cores não são recriadas pelo modelo;
+cenário nativo 576x1024 é ampliado e composto em PNG 1080x1920, sem ampliar o
+produto por padrão. Revisão visual obrigatória; não é geração de ângulos
+novos nem equivalência garantida a geração integral por IA. Preset serve à
+direção de cenário; não gera pessoas em ação neste motor. Não foi feita nova
+mídia demonstrativa, não houve cobrança e nenhum código de síntese de voz,
+Stripe, recorte, legenda ou produção foi modificado.
+
+Evidência: tests/local-flux.cjs passou (rota sem callApi/pollFalJob, recorte
+geométrico, transparência, composição proporcional e sintaxe dos scripts
+inline clássicos); tests/local-flux-route.py passou seis verificações HTTP
+com inferência simulada e grafo fixo. Python compilou e ZIP verificado. Não
+foi possível testar instalação Windows, driver CUDA, download real de 19 GB,
+execução Comfy ou inferência/qualidade no executor. A máquina do usuário é o
+ambiente da primeira inferência real. Não chamar isso de homologado/SaaS.
+
+Próxima ação EXATA: o proprietário extrai o ZIP e clica no preparador, aguarda
+"Motor de imagens pronto". Aguardar confirmação do deploy candidato antes de
+abrir Imagens 9:16; reutilizar PNG transparente do relógio existente (não refazer
+recorte aprovado), escolher cenário, gerar uma vez e inspecionar PNG e tempo.
+Se CUDA/instalação falhar, revisar mensagem ou ultimo-processamento.log, sem
+nova pesquisa/instalações aleatórias. Depois testar integração PNG e legendas
+com vídeo narrado existente; voz paga original inalterada. Custo integral de
+10 s e checkout depois. Worker SaaS e clipes com movimento ainda pendentes.
+Não promover main.

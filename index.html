@@ -1776,6 +1776,7 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
             </select>
             <button type="button" class="btn-rand" id="btnRandImg">🎲 Sortear</button>
           </div>
+          <p style="font-size:13px;color:var(--text-soft)">FLUX local cria o cenário, sem pessoas ou nova perspectiva do produto. Use o PNG transparente aprovado e revise a composição final.</p>
           <div class="preset-grid" id="imgPresetGrid"></div>
         </section>
 
@@ -2191,7 +2192,7 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
         <!-- PRIMARY ACTION BUTTONS -->
         <button type="button" class="btn-generate" id="btnBuild">🎬 Gerar Superprodução (10s • 6 Cortes Dinâmicos)</button>
         <button type="button" class="btn-generate hidden" id="btnRunVideoLab">Aplicar voz salva e legendas locais</button>
-        <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Cinema (Nano Banana)</button>
+        <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Local (FLUX)</button>
         <button type="button" class="btn-generate hidden" id="btnGenVoice">🎙️ Gerar Narração PT-BR (10s • Voz Masculina)</button>
         <button type="button" class="btn-generate hidden" id="btnRunRemoveBg">✂️ Recortar localmente e gerar PNG transparente</button>
       </div>
@@ -9056,36 +9057,35 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     });
 
     btnOnlyImg.addEventListener("click", async () => {
-      const mlContext=window.NX_ML_CONTEXT?.();
-      if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
-      const dna = generateUniqueDNA();
-      activeRunController = new AbortController();
-      setAllButtonsDisabled(true);
-      let uiClock = null, stTxt = "enviando...";
-      const t0 = performance.now();
-      try {
-        stage.innerHTML = `<div class="status-msg">Gerando imagem 9:16 Cinema (<strong>${dna.id}</strong>)<br/>${selectedImgModel.name}</div><div class="status-log" id="imgLog">enviando... (0s)</div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:45%"></div></div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>`;
-        document.getElementById("btnCancelNow")?.addEventListener("click", () => activeRunController?.abort());
-        uiClock = setInterval(() => { const el = document.getElementById("imgLog"); if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`; }, 1000);
-        const q = await callApi({ task: "submit_scene", aspectRatio: "9:16", imageBase64: uploadedBase64, mimeType: uploadedMime, imagePrompt: buildStandaloneImagePrompt(selectedImgModel, dna) }, 30000, activeRunController.signal);
-        const r = await pollFalJob(q, (s) => { stTxt = s; }, activeRunController.signal);
-        clearInterval(uiClock);
-        window.NX_ML_MARK?.(r.imageUrl,mlContext,"image","Superprodução",mlContext?.context.name||"Imagem 9:16");
-        stage.innerHTML = `
-          <img class="preview-916" src="${r.imageUrl}" alt="Imagem 9:16" />
-          <div class="dl-box">
-            <div class="dl-title">${selectedImgModel.name} • Cinema 9:16 HD</div>
-            <div class="dl-dna">🛡️ ${dna.id} • Luz: ${dna.light.tag}</div>
-            <div class="dl-grid"><a class="dl-btn main" href="${r.imageUrl}" target="_blank" rel="noopener noreferrer" download="nexora-${dna.id.toLowerCase()}.jpg">Abrir / Baixar Imagem 9:16</a></div>
-          </div>
-        `;
-      } catch (err) {
-        stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Cancelado." : err.message}</div>`;
-      } finally {
-        if (uiClock) clearInterval(uiClock);
-        activeRunController = null;
-        setAllButtonsDisabled(false);
+      const source = uploadedDataUrl;
+      if (!source || !uploadedIsTransparent || !source.startsWith("data:image/png;")) {
+        stage.textContent = "Use o PNG transparente já aprovado da biblioteca ou recorte localmente. O motor não modifica o produto.";
+        return;
       }
+      if (fidelityTracker?.blocked()) { stage.textContent = "Resolva a triagem de fidelidade antes de gerar."; return; }
+      if (activeRunController) return;
+      const dna = generateUniqueDNA();
+      const prompt = ("Luxury editorial product photography setting, realistic materials, high-end studio lighting, vertical 9:16, open space for a product in the center, clean foreground, subtle depth of field. Light: " + dna.light.text + ". Setting style: " + selectedImgModel.genre + ". Lighting: " + selectedImgModel.lighting + ". Surface: " + dna.surfaceNuance + ". No product, people or branding.").slice(0,1500);
+      activeRunController = new AbortController();
+      const signal = activeRunController.signal;
+      setAllButtonsDisabled(true);
+      stage.replaceChildren();
+      const status = document.createElement("p"); status.className="status-msg"; status.textContent="Criação de cenário FLUX.1 Schnell no notebook. Confira a janela local.";
+      const cancel = document.createElement("button");cancel.className="btn-cancel";cancel.textContent="Cancelar";cancel.onclick=()=>activeRunController?.abort();
+      stage.append(status,cancel);
+      try {
+        const bg = await window.NX_LOCAL_FLUX.request(prompt,signal);
+        if(signal.aborted || uploadedDataUrl!==source) throw Error("Referência alterada; resultado não aplicado.");
+        const png = await window.NX_LOCAL_FLUX.compose(source,bg);
+        if(signal.aborted || uploadedDataUrl!==source) throw Error("Referência alterada; resultado não aplicado.");
+        const url=URL.createObjectURL(png);
+        const img=document.createElement("img");img.className="preview-916";img.alt="Composição com o produto original";img.src=url;
+        const title=document.createElement("p");title.textContent="PNG 1080×1920 — cenário FLUX local (576×1024 ampliado) + produto original. Revise antes de publicar.";
+        const dl=document.createElement("button");dl.className="dl-btn main";dl.textContent="Baixar PNG 9:16";dl.onclick=()=>downloadBlob(png,"nexora-flux-"+dna.id.toLowerCase()+".png");
+        stage.replaceChildren(img,title,dl);
+        const cleanup=new MutationObserver(()=>{if(!stage.contains(img)){URL.revokeObjectURL(url);cleanup.disconnect();}});cleanup.observe(stage,{childList:true});
+      } catch(err) { stage.textContent=err.message || "Falha local. Nenhuma API paga foi utilizada."; }
+      finally { activeRunController=null;setAllButtonsDisabled(false); }
     });
 
     // ===========================================================================
@@ -19394,6 +19394,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-local-image.js?v=1"></script>
+  <script src="./nexora-local-flux.js?v=1"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-local-cut.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
