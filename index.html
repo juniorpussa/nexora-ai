@@ -1494,7 +1494,8 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
                 </div>
               </div>
               <button type="button" class="btn-quick-bg" id="btnQuickRemoveBg" disabled>✂️ Remover Fundo (PNG)</button>
-              <a class="btn-quick-bg" id="btnLocalEnhance" href="/pilot-enhance.html" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:center;text-decoration:none">✨ Melhorar imagem (local)</a>
+              <button type="button" class="btn-quick-bg" id="btnLocalEnhance" disabled>Melhorar nitidez localmente</button>
+              <a class="btn-quick-bg" href="/pilot-background.html" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:center;text-decoration:none">Recorte local (motor gratuito)</a>
               <button type="button" class="btn-quick-bg" id="btnGen3Angles" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981,#059669);color:#04130d;font-weight:800;border:none;">✨ Gerar Imagem Hero PNG</button>
             </div>
 
@@ -2044,6 +2045,13 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
               </div>
             </div>
 
+            <div class="req-box">
+              <label for="labLocalVoiceFile">Narração atual já salva (MP3/WAV)</label>
+              <input type="file" id="labLocalVoiceFile" accept="audio/*" />
+              <label for="labLocalCaptionFile">Legendas sincronizadas localmente (Faster-Whisper JSON)</label>
+              <input type="file" id="labLocalCaptionFile" accept=".json,application/json" />
+              <small>Reutiliza a voz original sem sintetizar novamente. Legendas exigem o JSON correspondente ao áudio; nenhuma chamada de API.</small>
+            </div>
             <details class="adv-panel" id="cloneCardLab">
               <summary>🧬 Opcional: Clonar Voz Própria (MiniMax) — você já tem 60 vozes prontas acima</summary>
               <div class="clone-row">
@@ -2161,7 +2169,7 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
 
         <!-- PRIMARY ACTION BUTTONS -->
         <button type="button" class="btn-generate" id="btnBuild">🎬 Gerar Superprodução (10s • 6 Cortes Dinâmicos)</button>
-        <button type="button" class="btn-generate hidden" id="btnRunVideoLab">🧪 Aplicar Narração + Legendas no Vídeo Importado (Zero Custo Vídeo)</button>
+        <button type="button" class="btn-generate hidden" id="btnRunVideoLab">Aplicar voz salva e legendas locais</button>
         <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Cinema (Nano Banana)</button>
         <button type="button" class="btn-generate hidden" id="btnGenVoice">🎙️ Gerar Narração PT-BR (10s • Voz Masculina)</button>
         <button type="button" class="btn-generate hidden" id="btnRunRemoveBg">✂️ Remover Fundo e Gerar PNG Transparente</button>
@@ -4236,8 +4244,9 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
             const c = document.createElement("canvas");
             c.width = w; c.height = h;
             c.getContext("2d").drawImage(img, 0, 0, w, h);
-            const out = c.toDataURL("image/jpeg", 0.92);
-            resolve({ dataUrl: out, base64: out.split(",")[1] || "", mime: "image/jpeg" });
+            const mime = file.type === "image/png" || file.type === "image/webp" ? "image/png" : "image/jpeg";
+            const out = c.toDataURL(mime, 0.92);
+            resolve({ dataUrl: out, base64: out.split(",")[1] || "", mime });
           };
           img.src = dataUrl;
         };
@@ -4320,9 +4329,11 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       uploadedBase64 = base64;
       uploadedMime = mime;
       uploadedIsTransparent = Boolean(isTransparent);
-      // v5.5.1: qualquer foto nova (upload, link, cofre, remoção de fundo) dispara a higienização automática (FLUX.2 Edit -> birefnet) antes de virar Hero PNG
+      // Uma foto importada permanece pendente de aprovação do ativo, sem gerar por API.
       try { if (typeof window.NX_AUTO_CLEAN_TRIGGER === "function") window.NX_AUTO_CLEAN_TRIGGER(dataUrl); } catch {}
       btnQuickRemoveBg.disabled = false;
+      const enhanceBtn = document.getElementById("btnLocalEnhance");
+      if (enhanceBtn) enhanceBtn.disabled = !/^data:image\/(png|jpeg|webp);base64,/i.test(dataUrl);
       const saveBtn = document.getElementById("btnVaultSaveNow");
       if (saveBtn) saveBtn.disabled = !base64;
       if (isTransparent) {
@@ -4343,65 +4354,14 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     let autoDetectRunToken = 0;
     async function autoAnalyzeUploadedProduct(imgUrlOrDataUrl, forceOverwrite = false) {
       if (!imgUrlOrDataUrl) return;
-      const myToken = ++autoDetectRunToken;
+      ++autoDetectRunToken;
       const stEl = document.getElementById("nxAutoDetectStatus");
       if (stEl) {
-        stEl.style.color = "#fde047";
-        stEl.textContent = "🤖 IA analisando a foto do produto para preencher fidelidade 100% e escolher o nicho ideal...";
+        stEl.style.color = "#94a3b8";
+        stEl.textContent = "Foto carregada sem chamada de IA paga. Confira o nome e os detalhes do produto.";
       }
-      try {
-        const res = await describeProductAuto(imgUrlOrDataUrl, null);
-        if (myToken !== autoDetectRunToken) return;
-        if (inlineProductName && !inlineProductName.value.trim() && !(res && res.name) && window.NX_CAPTURE_NAME) {
-          inlineProductName.value = String(window.NX_CAPTURE_NAME);
-          inlineProductName.dataset.nxAuto = "1";
-          inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-        if (res && res.commercialName && window.NX_V5 && window.NX_V5.applyCommercialName) window.NX_V5.applyCommercialName(res.commercialName);
-        if (res && (res.name || res.desc || res.macro)) {
-          if (res.name && inlineProductName && !(res.commercialName && window.NX_COMMERCIAL_NAME) && (forceOverwrite || !inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
-            inlineProductName.value = res.name;
-            inlineProductName.dataset.nxAuto = "1";
-            inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
-            if (enableVideoVoiceover && enableVideoVoiceover.checked && inlineVoiceScript && !inlineVoiceScript.value.trim()) {
-              inlineVoiceScript.value = buildAidaScript(res.name, Number(minDuration?.value || 10) || 10);
-              inlineVoiceScript.dataset.autoGen = "1";
-              inlineVoiceScript.dispatchEvent(new Event("input", { bubbles: true }));
-            }
-          }
-          if (res.desc && productDetailHint && (forceOverwrite || !productDetailHint.value.trim() || productDetailHint.dataset.nxAuto === "1")) {
-            productDetailHint.value = res.desc;
-            productDetailHint.dataset.nxAuto = "1";
-            productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          if (res.macro && macroTarget && (forceOverwrite || !macroTarget.value.trim() || macroTarget.dataset.nxAuto === "1")) {
-            macroTarget.value = res.macro;
-            macroTarget.dataset.nxAuto = "1";
-            macroTarget.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          if (typeof window.__NEXORA_APPLY_NICHE__ === "function") {
-            window.__NEXORA_APPLY_NICHE__();
-          }
-          const prof = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
-          if (stEl) {
-            stEl.style.color = "#86efac";
-            stEl.textContent = `✅ IA identificou: ${res.name || "Produto analisado"} • Diretor IA adaptado (${prof ? prof.badge : "Fidelidade 100%"})`;
-          }
-          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") {
-            window.__NEXORA_VAULT_AUTOSAVE__("detecção IA");
-          }
-        } else if (stEl) {
-          stEl.style.color = "#94a3b8";
-          stEl.textContent = "💡 Foto carregada! Se quiser, você também pode editar os detalhes abaixo ou clicar em Gerar 6 Ângulos.";
-          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") {
-            window.__NEXORA_VAULT_AUTOSAVE__("foto enviada");
-          }
-        }
-      } catch {
-        if (stEl) {
-          stEl.style.color = "#94a3b8";
-          stEl.textContent = "💡 Foto carregada! Preencha o nome do produto ou faça login para detecção automática IA.";
-        }
+      if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") {
+        window.__NEXORA_VAULT_AUTOSAVE__("foto enviada");
       }
     }
 
@@ -4452,12 +4412,12 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       }
       const a3St = document.getElementById("angles3Status");
       if (a3St) {
-        a3St.textContent = 'Analisando nova foto... depois clique em "✨ Gerar Imagem Hero PNG" (fica salvo permanente!)';
+        a3St.textContent = 'Foto carregada sem geração automática. Confira o produto antes de continuar.';
       }
       const stEl = document.getElementById("nxAutoDetectStatus");
       if (stEl) {
         stEl.style.color = "#fde047";
-        stEl.textContent = "🔄 Campos anteriores limpos! IA iniciando leitura completa da nova foto do produto...";
+        stEl.textContent = "Campos anteriores limpos. Preencha os dados do novo produto.";
       }
       if (typeof window.__NEXORA_REFRESH_SUMMARY__ === "function") {
         window.__NEXORA_REFRESH_SUMMARY__();
@@ -4477,6 +4437,34 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       const isWhiteBg = await detectWhiteCatalogBg(opt.dataUrl);
       setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, f.type === "image/png" && !isWhiteBg, isWhiteBg);
       if (!skipReset) autoAnalyzeUploadedProduct(opt.dataUrl, true);
+    });
+
+    document.getElementById("btnLocalEnhance")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btnLocalEnhance");
+      const source = uploadedDataUrl;
+      if (!/^data:image\/(png|jpeg|webp);base64,/i.test(source) || btn.disabled) return;
+      const status = document.getElementById("nxAutoDetectStatus");
+      btn.disabled = true;
+      let bitmap;
+      try {
+        const blob = await (await fetch(source)).blob(); // data: local, não é API
+        bitmap = await window.NX_LOCAL_IMAGE.open(blob);
+        const result = await window.NX_LOCAL_IMAGE.enhance(bitmap, 1, true);
+        if (result.blob.size > window.NX_LOCAL_IMAGE.MAX_FILE) throw Error("PNG maior que 5 MB; foto original preservada.");
+        if (uploadedDataUrl !== source) return;
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(result.blob);
+        });
+        if (uploadedDataUrl !== source) return;
+        // Preserva a referência original em productImg.files; nova imagem exige revisão do produto.
+        setUploadedProduct(dataUrl, dataUrl.split(",")[1], "image/png", uploadedIsTransparent);
+        if (status) status.textContent = "Nitidez local aplicada. Confira a fidelidade antes de continuar. Nenhuma chamada de IA.";
+      } catch (e) {
+        if (status) status.textContent = e.message || "Falha no tratamento local.";
+      } finally {
+        if (bitmap) bitmap.close();
+        btn.disabled = !/^data:image\/(png|jpeg|webp);base64,/i.test(uploadedDataUrl);
+      }
     });
 
     async function callApi(payload, timeoutMs = 26000, outerSignal = null) {
@@ -6372,6 +6360,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
+      if (!voiceDecoded) { cleanupVid(); throw Error("Narração não decodificada. Vídeo sem voz não será exportado."); }
+      if (subStyle !== "none" && (!Array.isArray(whisperChunks) || !whisperChunks.length)) {
+        cleanupVid(); throw Error("Legendas exigem sincronização local válida.");
+      }
       let voiceTrimStart = 0;
       let speechSpan = 0;
       let labWhisperAligned = whisperChunks;
@@ -6446,7 +6438,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       try { rec = recProf.mimeType ? new MediaRecorder(stream, { mimeType: recProf.mimeType, videoBitsPerSecond: 12000000, audioBitsPerSecond: 192000 }) : new MediaRecorder(stream); }
       catch {
         try { rec = recProf.mimeType ? new MediaRecorder(stream, { mimeType: recProf.mimeType, videoBitsPerSecond: 8000000 }) : new MediaRecorder(stream); }
-        catch { rec = new MediaRecorder(canvasStream); }
+        catch { cleanupVid(); throw Error("O navegador não suporta exportar vídeo com áudio neste modo."); }
       }
 
       const chunks = [];
@@ -10741,10 +10733,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return;
       }
 
-      const gender = labVoiceGender.value;
-      const voiceId = labVoiceStyle.value;
-      const voiceLabel = labVoiceStyle.options[labVoiceStyle.selectedIndex]?.text || voiceId;
-      const speed = Number(labVoiceSpeed.value) || 1.14;
+      const voiceLabel = "Narração original importada";
       const subStyle = labSubtitleStyle.value;
       const subPos = labSubtitlePos.value;
       const subSize = labSubtitleSize.value;
@@ -10755,7 +10744,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       activeRunController = new AbortController();
       setAllButtonsDisabled(true);
-      let uiClock = null, stTxt = "gerando narração PT-BR...";
+      let uiClock = null, stTxt = "validando narração existente...";
       const t0 = performance.now();
 
       try {
@@ -10771,22 +10760,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`;
         }, 800);
 
-        // 1) Generate PT-BR Voiceover (Adam / Natasha / Clone / Others)
-        const vRes = await generateVoiceWithTripleFallback(scriptText, gender, voiceId, speed, (s) => { stTxt = `🎙️ Voz: ${s}`; }, activeRunController.signal);
-        if (!vRes || !vRes.audioUrl) throw new Error(vRes?.error || "Falha ao gerar narração PT-BR.");
-
-        const barEl = document.getElementById("labBar");
-        if (barEl) barEl.style.width = "55%";
-
-        // 2) Download voice + run Whisper word-level sync in parallel (if captions enabled)
-        stTxt = subStyle !== "none" ? "⬇️ Baixando áudio + sincronizando legendas (Whisper)..." : "⬇️ Baixando áudio da narração...";
-        const [voiceBlob, whisperChunks] = await Promise.all([
-          fetchMediaBlob(vRes.audioUrl),
-          subStyle !== "none"
-            ? transcribeWordsWithWhisper(vRes.audioUrl, (s) => { stTxt = `📝 Legenda: ${s}`; }, activeRunController.signal)
-            : Promise.resolve(null)
-        ]);
-        const voiceArrayBuf = await voiceBlob.arrayBuffer();
+        stTxt = "Validando áudio e legendas locais...";
+        const local = await window.NX_LOCAL_CAPTION.load(
+          document.getElementById("labLocalVoiceFile").files[0],
+          document.getElementById("labLocalCaptionFile").files[0],
+          audioCtx, subStyle !== "none"
+        );
+        if (activeRunController.signal.aborted) throw Error("ABORTED_RUN");
+        if (local.duration > importedLabDurationSec + 0.05) throw Error("Use uma narração que caiba no vídeo original.");
+        const voiceArrayBuf = local.bytes;
+        const whisperChunks = local.chunks;
 
         clearInterval(uiClock); uiClock = null;
 
@@ -10816,8 +10799,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           videoFile: importedLabFile,
           videoArrayBuf: importedLabArrayBuf,
           voiceArrayBuf,
-          voiceUrl: vRes.audioUrl,
-          voiceEngine: vRes.engine,
+          voiceUrl: "",
+          voiceEngine: "Áudio existente + sincronização local",
           voiceLabel,
           scriptText,
           whisperChunks,
@@ -11865,30 +11848,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return runTask;
     }
     window.NX_GENERATE_HERO_PNG = generateSingleHeroPng;
-    // v5.5.1: disparo AUTOMÁTICO da higienização ao subir/importar qualquer foto (sem botão e sem etapa extra para o usuário)
-    let nxAutoCleanTimer = null, nxAutoCleanSig = "";
+    // Importação é gratuita: limpeza paga somente por ação explícita autorizada.
+    let nxAutoCleanSource = null;
     window.NX_AUTO_CLEAN_TRIGGER = function (dataUrl) {
       if (window.__nxHookSkip || window.__NX_DISABLE_AUTO_6ANGLES__ || !dataUrl) return;
-      /* v8.5.3: higienização automática SÓ após gesto confiável recente e sem produção interrompida pendente; recarga/restauração de foto nunca gasta (a higienização roda como etapa da produção autorizada em Gerar) */
-      let nxRecPend = false; try { nxRecPend = Boolean(window.__nxV5ResumeRun || localStorage.getItem("nxV5ResumePersist")); } catch {}
-      if (nxRecPend || !(window.NX_PAID && window.NX_PAID.recent(90000))) { window.__nxAutoCleanDeferred = dataUrl; return; }
-      if (dataUrl === window.__nxHeroPngDataUrl || dataUrl === window.__nxHandCleanedSource) return; // já é o ativo higienizado
-      const sig = String(dataUrl.length) + ":" + String(dataUrl).slice(-48);
-      if (sig === nxAutoCleanSig && (window.__nxHandCleanState === "running" || window.__nxHandCleanState === "ok")) return; // mesma imagem (importação de link dispara várias vezes)
-      if (window.__nxHeroGenPromise && window.__nxHeroGenSig === sig) return;
-      nxAutoCleanSig = sig;
-      // nova foto: derruba o ativo anterior e qualquer cache que possa conter mão; o botão de gerar fica bloqueado até a limpeza terminar
-      try { window.NX_V5 && window.NX_V5.purgeHandCaches && window.NX_V5.purgeHandCaches(); } catch {}
-      window.__nxCleanAsset = null; window.__nxHeroCleanOk = false; window.__nxHandCleanState = "running"; window.NX_COMMERCIAL_NAME = ""; // foto nova = produto novo: descarta o nome comercial anterior
+      if (dataUrl === window.__nxHeroPngDataUrl || dataUrl === window.__nxHandCleanedSource || dataUrl === nxAutoCleanSource) return;
+      nxAutoCleanSource = dataUrl;
+      try { if (window.__nxCleanFlight?.ctl) window.__nxCleanFlight.ctl.abort(); } catch {}
+      try { if (activeRunController) nxAbortRun("foto do produto trocada"); } catch {}
+      try { window.NX_V5?.purgeHandCaches?.(); } catch {}
+      window.__nxHeroGenPromise = null;
+      window.__nxCleanAsset = null;
+      window.__nxHandCleanedSource = "";
+      window.__nxHeroCleanOk = false;
+      window.__nxHandCleanState = "pending";
+      window.__nxAutoCleanDeferred = dataUrl;
+      window.NX_COMMERCIAL_NAME = "";
       try { setAllButtonsDisabled(false); } catch {}
-      clearTimeout(nxAutoCleanTimer);
-      nxAutoCleanTimer = setTimeout(() => {
-        // só chega aqui para uma foto DIFERENTE da que está em andamento: a execução antiga é cancelada de forma silenciosa (nxIsCurrentRun)
-        try { if (window.__nxCleanFlight && window.__nxCleanFlight.sig !== sig && window.__nxCleanFlight.ctl) window.__nxCleanFlight.ctl.abort(); } catch {}
-        try { if (activeRunController) nxAbortRun("foto do produto trocada durante a execução"); } catch {}
-        window.__nxHeroGenPromise = null;
-        generateSingleHeroPng({ forceFresh: true, auto: true });
-      }, 450);
     };
 
     btnGen3Angles?.addEventListener("click", (ev) => {
@@ -19362,6 +19338,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=36"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
+  <script src="./nexora-local-image.js?v=1"></script>
+  <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-action-audit.js?v=1"></script>
   <script src="./nexora-smart-cache.js?v=1"></script>
