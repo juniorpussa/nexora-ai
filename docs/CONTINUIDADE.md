@@ -701,3 +701,18 @@ PR #2 draft, main 7905b838ba37d2eff32a08099111482a00ae2d19. Consultas de status
 combinado e workflows push retornaram vazias; implantação Cloudflare da
 correção da biblioteca ainda não confirmada. Nenhum novo teste pago,
 repetição de homologação ou mudança de produção.
+
+### 23/12/2026 17:22 BRT — GPU CUDA aprovada, download FLUX iniciado
+
+Captura real confirma extração funcional do runtime, NVIDIA GeForce RTX 4050
+Laptop GPU (6,0 GiB de VRAM) e CUDA OK: 1.0. O preflight passou; não repetir.
+Download flux1-schnell-fp8.safetensors iniciado: 50/16437 MiB (~0,3%).
+Sem velocidade de transferência sustentada medida; não prometer prazo.
+Manter notebook ligado à tomada, sem suspensão e sem downloads concorrentes.
+Instalador corrigido preserva o parcial e valida SHA-256; retomada depende
+suporte Range do servidor. VRAM 6 GiB exige validar inferência lowvram real,
+não confundir CUDA OK com qualidade/tempo/estabilidade FLUX homologados.
+Próxima ação EXATA: aguardar verificação SHA-256 e motor de imagens pronto
+em 127.0.0.1:8766, iniciar teste Imagens 9:16 com original existente, depois
+recorte PNG integrado e legendas. Não alterar vozes pagas, não repetir
+aprovações, não liberar checkout ou inferência paga. Nenhuma nova geração.
