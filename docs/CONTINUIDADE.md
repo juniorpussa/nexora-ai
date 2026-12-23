@@ -808,3 +808,30 @@ S e Enter. Após VERIFICADO, reabrir preparador original para iniciar o motor.
 Não reinstalar runtime nem trocar modelo. Nenhuma API paga, mudança de
 narração, checkout, site de produção ou deployment. Teste real de imagens
 continua pendente, seguido de PNG e legendas.
+
+
+### 23/12/2026 — Avanço durante aceleração FLUX: validação da resposta de legendas
+Captura do acelerador: prefixo preservado 2338/16437 MiB (~14,2%), quatro
+conexões iniciadas; velocidade efetiva e download final ainda não comprovados.
+Não reiniciar, não executar preparador original junto. Após SHA-256 verificado,
+abrir preparador original para disponibilizar o motor em 127.0.0.1:8766.
+Auditoria do código do candidato confirmou que o fluxo isolado de Imagens 9:16
+chama NX_LOCAL_FLUX e compõe com o produto original; recorte passa por
+NX_LOCAL_CUT; sincronização usa NX_LOCAL_CAPTION. Middleware bloqueia geração
+paga não autorizada no piloto (não confundir estes caminhos com motores legados
+da superprodução ou com a possibilidade de armazenamento tarifado).
+Atenção: isso é inspeção de código, não prova de deploy nem de integração SaaS.
+Identificada uma lacuna no reconhecimento da resposta de legenda: antes,
+request() aceitava documento estruturalmente superficial e o fluxo de importação
+podia anunciar sincronização mesmo com hash de outra voz ou timestamps inválidos.
+Correção isolada em nexora-local-caption.js: calcular SHA-256 do Blob original
+e validar a resposta (versão, hash, duração declarada até 60 s, texto e tempos)
+antes de resolver a promessa. load() permanece responsável pela comparação com
+a duração do áudio decodificado antes da renderização. Não altera o áudio,
+provedor, fallback, texto reconhecido, interface, checkout ou produção.
+Novo teste node tests/local-caption-response.cjs: 7 casos aprovados, sem rede,
+sem geração/síntese e sem repetir homologações existentes. node --check válido.
+Próximo ponto EXATO: aguardar o FLUX finalizar, testar qualidade de imagens
+9:16 do produto existente, depois recorte PNG e legendas locais. Confirmar
+deploy e testes reais autenticados, inclusive isolamento. Só então medir
+custo completo de vídeo de 10 s e configurar checkout. Main preservada.

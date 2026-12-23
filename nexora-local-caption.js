@@ -2,9 +2,13 @@
 (function (root) {
   "use strict";
   const audioLimit = 20 * 1024 * 1024;
+  async function audioHash(bytes) {
+    return Array.from(new Uint8Array(await root.crypto.subtle.digest("SHA-256", bytes)), x => x.toString(16).padStart(2,"0")).join("");
+  }
   function validate(doc, hash, duration) {
     if (!doc || doc.version !== 1 || doc.audioSha256 !== hash ||
-        !Number.isFinite(doc.duration) || doc.duration <= 0 ||
+        !Number.isFinite(duration) || duration <= 0 || duration > 60 ||
+        !Number.isFinite(doc.duration) || doc.duration <= 0 || doc.duration > 60 ||
         Math.abs(doc.duration - duration) > 0.15 ||
         !Array.isArray(doc.chunks) || !doc.chunks.length || doc.chunks.length > 1000)
       throw Error("Legendas inválidas ou não correspondem à narração selecionada.");
@@ -31,7 +35,7 @@
     if (requireCaptions) {
       if (!captionFile || (captionFile instanceof Blob && (!captionFile.size || captionFile.size > 1024 * 1024)))
         throw Error("Sincronize as legendas no motor Faster-Whisper local.");
-      const hash = Array.from(new Uint8Array(await root.crypto.subtle.digest("SHA-256", bytes)), x => x.toString(16).padStart(2,"0")).join("");
+      const hash = await audioHash(bytes);
       chunks = validate(captionFile instanceof Blob ? JSON.parse(await captionFile.text()) : captionFile, hash, decoded.duration);
     }
     return {bytes, chunks, duration: decoded.duration};
@@ -44,7 +48,7 @@
     const popup=root.open(LOCAL+"/#nx-caption="+nonce,"_blank","popup,width=840,height=720");
     if(!popup)return Promise.reject(Error("O navegador bloqueou a janela do motor local."));
     return new Promise((resolve,reject)=>{
-      let sent=false,timer,interval,settled=false;
+      let sent=false,timer,interval,settled=false,validating=false;
       function finish(err,doc){if(settled)return;settled=true;root.removeEventListener("message",receive);root.clearTimeout(timer);root.clearInterval(interval);if(err){try{popup.close()}catch{}reject(err)}else resolve(doc)}
       function receive(event){
         if(event.origin!==LOCAL||event.source!==popup||event.data?.nonce!==nonce||settled)return;
@@ -52,8 +56,17 @@
         if(msg.type==="nx-caption-ready"&&!sent){sent=true;root.clearTimeout(timer);
           timer=root.setTimeout(()=>finish(Error("Tempo de sincronização excedido.")),180000);
           popup.postMessage({type:"nx-caption-input",nonce,blob:voice,language},LOCAL);
-        }else if(msg.type==="nx-caption-result"&&sent&&msg.doc?.version===1&&Array.isArray(msg.doc.chunks)&&msg.doc.chunks.length>0&&msg.doc.chunks.length<=1000){
-          finish(null,msg.doc);
+        }else if(msg.type==="nx-caption-result"&&sent&&!validating){
+          validating=true;
+          // Verify the exact original audio before any UI can report success.
+          // load() additionally checks the decoded duration before final rendering.
+          (async()=>{
+            try{
+              const hash=await audioHash(await voice.arrayBuffer());
+              validate(msg.doc,hash,msg.doc?.duration);
+              finish(null,msg.doc);
+            }catch(e){finish(e);}
+          })();
         }
       }
       root.addEventListener("message",receive);
