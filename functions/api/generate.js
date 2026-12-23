@@ -6300,6 +6300,10 @@ export async function onRequestPost(context) {
     const body = await request.json();
     const rawAction = String(body.action || body.mode || body.task || "").trim().toLowerCase();
     const action = ACTION_ALIASES[rawAction] || rawAction;
+    // Trilha e transcrição são locais por decisão comercial; nenhum fallback tarifado.
+    if (action === "submit_music" || action === "transcribe_words") {
+      return jsonResponse({ok:false,error:"Use os motores locais de trilha e legenda.",code:"NX_LOCAL_RESOURCE_ONLY",charged:0},423);
+    }
     const sportStillKey = rawAction === "sport_scene_still" ? String(body.stillKey || "").trim() : ""; // v189: allowlist — o cliente só escolhe a chave, o prompt é montado aqui
     if (rawAction === "sport_scene_still" && !SPORT_STILLS[sportStillKey]) return jsonResponse({ error: "stillKey inválida.", code: "BAD_STILL_KEY" }, 400);
 

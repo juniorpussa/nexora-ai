@@ -1189,7 +1189,7 @@
   // devolve { file, url, buf, duration, bpm, energetic, tried[] } ou { file:"", tried[] } se nada carregar
   async function resolveTrack(opts) {
     opts = opts || {};
-    var tried = [], tracks = await ensureCatalog(), th = opts.theme || theme(), want = TRACK_NICHES[th] || TRACK_NICHES.generic;
+    var tried = [], tracks = (await ensureCatalog()).filter(function(t){return t.license === "CC0" && !t.excluded && t.auto !== false;}), th = opts.theme || theme(), want = TRACK_NICHES[th] || TRACK_NICHES.generic;
     var cand = [];
     var push = function (t) { if (t && t.file && cand.indexOf(t) < 0) cand.push(t); };
     var byName = function (n) { return tracks.filter(function (t) { return trackName(t.file) === n; })[0]; };

@@ -442,9 +442,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
   function syncLegacyMusicEngine() {
     const legEng = document.getElementById("nexoraMusicEngine2000");
     if (!legEng) return;
-    if (state.fonteTrilha === "instant") legEng.value = "tracks";
-    else if (state.fonteTrilha === "fast") legEng.value = "fast";
-    else legEng.value = "lyria2";
+    legEng.value = "tracks";
   }
 
   function notifySummaryUpdate() {
@@ -2468,47 +2466,18 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
 
   function installFetchBridge() {
     const origFetch = window.fetch.bind(window);
-    window.fetch = async function (input, init) {
-      const urlStr = typeof input === "string" ? input : (input && input.url) || "";
-      if (urlStr.includes("/api/generate") && init && typeof init.body === "string") {
-        try {
-          const parsed = JSON.parse(init.body);
-          const act = String(parsed.action || parsed.task || parsed.mode || "").toLowerCase();
-          const nicheProf = window.NEXORA_GET_NICHE_PROFILE();
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && !parsed.creativeStyle) {
-            // v153: estilo criativo (Automático por nicho = servidor escolhe entre os de maior conversão) viaja em roteiro, keyframes e clipes
-            parsed.creativeStyle = document.getElementById("nxSelectEstiloCriativo")?.value || "auto";
-            init = { ...init, body: JSON.stringify(parsed) };
-          }
-
-          if (act === "submit_clip" || act === "generate_video" || act === "video" || act === "clip") {
-            const prod = getProductInfoFromDOM();
-            parsed.usePromptDatabase = true;
-            parsed.personaGender = document.getElementById("inlineVoiceGender")?.value || "";
-            parsed.engine = document.getElementById("videoEngine")?.value || "veo31_fast";
-            parsed.nomeProduto = parsed.nomeProduto || prod.nome || "premium commercial product";
-            parsed.detalhesProduto = parsed.detalhesProduto || prod.detalhes;
-            parsed.detalheMacro = parsed.detalheMacro || prod.macro;
-            parsed.modeloPreferido = getActiveModeloPreferido();
-            parsed.trilhaPreferida = getActiveTrilhaPreferida();
-            parsed.idsJaUsados = getUsedList(STORAGE_USED_PROMPTS);
-            parsed.arquivosTrilhaJaUsados = getUsedList(STORAGE_USED_TRACKS);
-            init = { ...init, body: JSON.stringify(parsed) };
-          } else if (act === "generate_angle" || act === "submit_scene" || act === "scene" || act === "generate_image") {
-            // V53: Kit de Ângulos e cenas sempre sem logotipo/marca registrada (blindagem de propriedade intelectual)
-            parsed.keepBrandOnProduct = false;
-            init = { ...init, body: JSON.stringify(parsed) };
-          } else if (act === "submit_music" || act === "music") {
-            const prod = getProductInfoFromDOM();
-            let effectiveMusicMode = state.fonteTrilha === "instant" ? "instant" : "lyria2";
-            const activeTrkId = getActiveTrilhaPreferida();
-
-            if (!parsed.__isMusicPreviewDirect) {
+    // Existing procedural/catalog engine, exposed directly without sending /api/generate.
+    window.NX_LOCAL_MUSIC = async function(parsed = {}) {
+      const prod = getProductInfoFromDOM();
+      const nicheProf=window.NEXORA_GET_NICHE_PROFILE();
+      const activeTrkId=getActiveTrilhaPreferida();
               // V53 + Alta Retencao: prioriza veo-01..62.mp3 (custo zero) e casa BPM/energia real com o nicho e produto
               const trkObj = state.trilhas.find((t) => t.id === activeTrkId);
-              const localCandidates = localTrackCandidates(activeTrkId, trkObj);
+              const declared = new Set(catalogTracks().filter(t => t.license === "CC0" && !t.excluded && t.auto !== false).map(t => t.file));
+              let localCandidates = localTrackCandidates(activeTrkId,trkObj).filter(path => /^tracks\/[A-Za-z0-9._-]+\.mp3$/i.test(path) && declared.has(path));
               const manualSel = document.getElementById("nxSelectFonteTrilha")?.value || "";
               let hasManual = String(manualSel).startsWith("tracks/");
+              if(hasManual) localCandidates=localCandidates.filter(path=>path===manualSel);
               const nicheKeyNow = String(nicheProf?.id || state.ultimaCategoria || "universal").toLowerCase();
               const prodTextNow = `${prod.nome || ""} ${prod.detalhes || ""}`.toLowerCase();
               const isCalmBaby = /\b(bebe|baby|recem|sono|dormir|meditac|relax|aromaterapia)\b/.test(prodTextNow);
@@ -2532,6 +2501,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
                   return new Response(JSON.stringify({ status: "COMPLETED", engine: "Trilha TV (" + tv.name + " • " + tv.bpm + " BPM)", audioUrl: tvUrl, audio_url: tvUrl, url: tvUrl, bpm: tv.bpm, charged: 0 }), { status: 200, headers: { "Content-Type": "application/json" } });
                 } catch (e) { console.warn("[v171] motor procedural falhou; usando MP3 do catálogo:", e); }
               }
+              if(String(manualSel).startsWith("nxproc:")) return new Response(JSON.stringify({status:"FAILED",error:"Preset local indisponível.",charged:0}),{status:503,headers:{"Content-Type":"application/json"}});
               const analyzeMusicBuffer = async (blob) => {
                 try {
                   const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -2625,41 +2595,40 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
                 error: "Nenhuma trilha MP3 encontrada na pasta tracks/ — adicione os arquivos (ex.: tracks/veo-01.mp3). Nenhuma música por IA foi gerada.",
                 status: "FAILED"
               }), { status: 404, headers: { "Content-Type": "application/json" } });
-            }
+    };
+    window.fetch = async function (input, init) {
+      const urlStr = typeof input === "string" ? input : (input && input.url) || "";
+      if (urlStr.includes("/api/generate") && init && typeof init.body === "string") {
+        try {
+          const parsed = JSON.parse(init.body);
+          const act = String(parsed.action || parsed.task || parsed.mode || "").toLowerCase();
+          const nicheProf = window.NEXORA_GET_NICHE_PROFILE();
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && !parsed.creativeStyle) {
+            // v153: estilo criativo (Automático por nicho = servidor escolhe entre os de maior conversão) viaja em roteiro, keyframes e clipes
+            parsed.creativeStyle = document.getElementById("nxSelectEstiloCriativo")?.value || "auto";
+            init = { ...init, body: JSON.stringify(parsed) };
+          }
 
-            const customTrkPrompts = {
-              moda_editorial: NICHE_PROFILES.moda_feminina.lyriaPrompt,
-              brinquedos_alegre: NICHE_PROFILES.brinquedos.lyriaPrompt,
-              pet_carinhoso: NICHE_PROFILES.pet.lyriaPrompt,
-              luxo_asmr: NICHE_PROFILES.beleza.lyriaPrompt,
-              hollywood_phonk: NICHE_PROFILES.relogios.lyriaPrompt,
-              scifi_cyberpunk: NICHE_PROFILES.eletronicos.lyriaPrompt,
-              impacto_industrial: NICHE_PROFILES.calcados.lyriaPrompt,
-              virada_dinamica: NICHE_PROFILES.casa.lyriaPrompt,
-              lounge_executivo: NICHE_PROFILES.oculos.lyriaPrompt,
-              epico_cinematografico: "IMMEDIATE HOLLYWOOD BLOCKBUSTER COMMERCIAL SCORE AT 0:00, ZERO SLOW INTRO. Monumental percussion, heroic modern brass and clean sub-bass, pure instrumental, strictly no vocals."
-            };
-            const chosenPrompt = (state.modoTrilha === "melhor_opcao" && nicheProf.lyriaPrompt)
-              ? nicheProf.lyriaPrompt
-              : (customTrkPrompts[activeTrkId] || nicheProf.lyriaPrompt);
-
-            if (chosenPrompt) {
-              parsed.musicPrompt = chosenPrompt;
-              parsed.prompt = chosenPrompt;
-              parsed.useMusicDatabase = false;
-            } else {
-              parsed.useMusicDatabase = true;
-            }
-            parsed.musicMode = effectiveMusicMode;
-            if (state.fonteTrilha === "fast" && parsed.engineIndex === 0) {
-              parsed.engineIndex = 1;
-            }
-            parsed.nomeProduto = parsed.nomeProduto || prod.nome;
+          if (act === "submit_clip" || act === "generate_video" || act === "video" || act === "clip") {
+            const prod = getProductInfoFromDOM();
+            parsed.usePromptDatabase = true;
+            parsed.personaGender = document.getElementById("inlineVoiceGender")?.value || "";
+            parsed.engine = document.getElementById("videoEngine")?.value || "veo31_fast";
+            parsed.nomeProduto = parsed.nomeProduto || prod.nome || "premium commercial product";
             parsed.detalhesProduto = parsed.detalhesProduto || prod.detalhes;
+            parsed.detalheMacro = parsed.detalheMacro || prod.macro;
             parsed.modeloPreferido = getActiveModeloPreferido();
-            parsed.trilhaPreferida = activeTrkId;
+            parsed.trilhaPreferida = getActiveTrilhaPreferida();
+            parsed.idsJaUsados = getUsedList(STORAGE_USED_PROMPTS);
             parsed.arquivosTrilhaJaUsados = getUsedList(STORAGE_USED_TRACKS);
             init = { ...init, body: JSON.stringify(parsed) };
+          } else if (act === "generate_angle" || act === "submit_scene" || act === "scene" || act === "generate_image") {
+            // V53: Kit de Ângulos e cenas sempre sem logotipo/marca registrada (blindagem de propriedade intelectual)
+            parsed.keepBrandOnProduct = false;
+            init = { ...init, body: JSON.stringify(parsed) };
+          } else if (act === "submit_music" || act === "music") {
+            try { return await window.NX_LOCAL_MUSIC(parsed); }
+            catch (e) { return new Response(JSON.stringify({status:"FAILED",error:"Trilha local indisponível. Nenhuma API paga acionada."}),{status:503,headers:{"Content-Type":"application/json"}}); }
           }
 
           const resp = await origFetch(input, init);

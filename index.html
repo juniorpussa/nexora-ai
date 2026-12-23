@@ -1933,6 +1933,11 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
                   <label for="inlineVoiceScript">Roteiro / Narração</label>
                   <textarea id="inlineVoiceScript" placeholder="1º escreva o produto acima e clique em '✨ Gerar Narração Persuasiva', ou digite sua narração aqui..."></textarea>
                   <div class="char-meta"><span id="inlineCharCount">0 caracteres</span><span id="inlineVoiceReadyTag" style="color:#86efac;"></span></div>
+                  <div class="action-inline">
+                    <button type="button" class="btn-rand" id="btnMainPrepareVoice">Abrir narração atual</button>
+                    <button type="button" class="btn-rand" id="btnMainSyncLocal">Sincronizar legendas localmente</button>
+                  </div>
+                  <div id="mainLocalCaptionStatus" role="status" class="char-meta">Use sua voz atual; a legenda é sincronizada sem API paga.</div>
                 </div>
               </div>
             </div>
@@ -3765,6 +3770,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     let savedVoiceUrl = "";
     let savedVoiceScriptText = "";
     let savedWhisperChunks = null;
+    let mainCaptionBinding = null;
     let activeVideoBlobUrl = "";
     let activeRunController = null;
     // v7.2: toda interrupção da execução registra a CAUSA (cancelamento do usuário, teto de tempo, saldo, troca de foto) — ABORTED_RUN deixa de ser um erro mudo
@@ -3901,14 +3907,63 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       updateInlineVoiceUI();
     });
     inlineVoiceGender.addEventListener("change", () => populateVoiceSelectWithCloneLabel(inlineVoiceStyle, inlineVoiceGender.value));
-    inlineVoiceScript.addEventListener("input", (ev) => { if (ev && ev.isTrusted) { /* v8.7: edição HUMANA = roteiro manual imutável; cancela refinamento automático/assíncrono e reparos automáticos */ inlineVoiceScript.dataset.autoGen = "0"; inlineVoiceScript.dataset.nxManual = "1"; window.__nxManualScript = { text: inlineVoiceScript.value, at: Date.now() }; } savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; if (inlineVoiceScript.value.trim()) enableVideoVoiceover.checked = true; updateInlineVoiceUI(); });
+    [inlineVoiceGender,inlineVoiceStyle,inlineVoiceSpeed].forEach(el=>el?.addEventListener("change",()=>{
+      if(!savedVoiceBuf)return;
+      savedVoiceBuf=null;savedVoiceUrl="";savedVoiceScriptText="";savedWhisperChunks=null;mainCaptionBinding=null;savedVoiceMeta="";
+      document.getElementById("mainLocalCaptionStatus").textContent="Seleção de voz alterada. Use a narração correspondente; nenhuma síntese automática.";
+      updateInlineVoiceUI();
+    }));
+    inlineVoiceScript.addEventListener("input", (ev) => { if (ev && ev.isTrusted) { /* v8.7: edição HUMANA = roteiro manual imutável; cancela refinamento automático/assíncrono e reparos automáticos */ inlineVoiceScript.dataset.autoGen = "0"; inlineVoiceScript.dataset.nxManual = "1"; window.__nxManualScript = { text: inlineVoiceScript.value, at: Date.now() }; } savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null; if (inlineVoiceScript.value.trim()) enableVideoVoiceover.checked = true; updateInlineVoiceUI(); });
     btnAutoInlineScript.addEventListener("click", () => {
       const prod = (typeof requireProductNameForScript === "function" && requireProductNameForScript(inlineProductName, "inlineProdReqBox", "inlineProdErr")) || (inlineProductName && inlineProductName.value.trim());
       if (!prod) return;
-      savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
+      savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null;
       enableVideoVoiceover.checked = true;
       inlineVoiceScript.value = buildAidaScript(prod, Number(minDuration.value) || 10);
       updateInlineVoiceUI();
+    });
+
+    document.getElementById("btnMainPrepareVoice").addEventListener("click", () => {
+      studioVoiceScript.value = inlineVoiceScript.value.trim();
+      studioProductName.value = inlineProductName.value;
+      studioVoiceDuration.value = minDuration.value;
+      studioGender = inlineVoiceGender.value;
+      btnGenderMale.classList.toggle("active",studioGender==="male");
+      btnGenderFemale.classList.toggle("active",studioGender==="female");
+      populateVoiceSelectWithCloneLabel(studioVoiceStyle,studioGender);
+      studioVoiceStyle.value=inlineVoiceStyle.value;
+      if(!Array.from(studioVoiceSpeed.options).some(o=>o.value===inlineVoiceSpeed.value)){
+        const opt=new Option(inlineVoiceSpeed.selectedOptions[0]?.textContent||inlineVoiceSpeed.value,inlineVoiceSpeed.value);
+        studioVoiceSpeed.add(opt);
+      }
+      studioVoiceSpeed.value=inlineVoiceSpeed.value;
+      updateStudioVoiceUI();
+      setMode("voice");
+    });
+    document.getElementById("btnMainSyncLocal").addEventListener("click", async () => {
+      const buf=savedVoiceBuf, script=inlineVoiceScript.value.trim();
+      const status=document.getElementById("mainLocalCaptionStatus"), btn=document.getElementById("btnMainSyncLocal");
+      if(!buf||!script||script!==savedVoiceScriptText.trim()){status.textContent="Use a saída da narração atual para este roteiro.";return;}
+      if(preparedMainCaptions(buf,script)){status.textContent="Legendas locais já sincronizadas para esta voz.";return;}
+      btn.disabled=true;
+      let ac;
+      try {
+        status.textContent="Aguardando Faster-Whisper local...";
+        const blob=new Blob([buf],{type:"application/octet-stream"});
+        const language=(document.documentElement.lang||"pt").toLowerCase().split("-")[0];
+        // Abre a janela no clique, antes de qualquer await.
+        const AC=window.AudioContext||window.webkitAudioContext; ac=new AC();
+        const resumed=ac.state==="suspended"?ac.resume():Promise.resolve();
+        const promise=window.NX_LOCAL_CAPTION.request(blob,["en","es"].includes(language)?language:"pt");
+        const doc=await promise;
+        await resumed;
+        const validated=await window.NX_LOCAL_CAPTION.load(blob,doc,ac,true);
+        if(savedVoiceBuf!==buf||inlineVoiceScript.value.trim()!==script||savedVoiceScriptText.trim()!==script)throw Error("A voz ou o roteiro mudou; sincronize novamente.");
+        mainCaptionBinding={buf,text:script,chunks:validated.chunks};
+        savedWhisperChunks=validated.chunks;
+        status.textContent=validated.chunks.length+" palavras sincronizadas nesta voz. Nenhuma API de legenda.";
+      }catch(e){status.textContent=e.message;}
+      finally{if(ac)try{await ac.close();}catch{}btn.disabled=false;}
     });
 
     function setMode(mode) {
@@ -4591,55 +4646,32 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       throw new Error("Fila da IA demorou além do limite rápido");
     }
 
+    // Mesmo catálogo local do V5; nenhuma geração remota de trilha ou fallback pago.
     async function generateMusicWithTripleFallback(mKey, dna, durationSec, onStatus, signal) {
-      const prompt = buildUniqueMusicPrompt(mKey, dna);
-      let lastErr = "Falha na trilha.";
-      const modeSel = document.getElementById("nexoraMusicEngine2000")?.value || "tracks";
-      // Lyria 2 leva ~35-55s na fila GPU e roda 100% em paralelo com os 7 cortes 3D (= 0s extras de espera!)
-      // NUNCA abortar Lyria 2 em 30s para não deixar o vídeo final sem trilha sonora!
-      const engineTimeoutMs = (idx) => {
-        if (modeSel === "fast") return idx === 0 ? 40000 : 75000;
-        return idx === 0 ? 92000 : 48000;
-      };
-      for (let engIdx = 0; engIdx <= 2; engIdx++) {
-        if (signal && signal.aborted) return null;
-        const attemptCtrl = new AbortController();
-        const onOuterAbort = () => attemptCtrl.abort();
-        if (signal) signal.addEventListener("abort", onOuterAbort, { once: true });
-        const waitMs = engineTimeoutMs(engIdx);
-        let timedOutLocal = false;
-        const fastTimer = setTimeout(() => { timedOutLocal = true; attemptCtrl.abort(); }, waitMs);
-        try {
-          const firstLbl = modeSel === "fast" ? "enviando (Estúdio Rápido IA)..." : "enviando (Lyria 2 Pro)...";
-          if (onStatus) onStatus(engIdx === 0 ? firstLbl : `fallback motor ${engIdx + 1}...`);
-          const qm = await callApi({ task: "submit_music", engineIndex: engIdx, musicPrompt: prompt, musicNegativePrompt: MUSIC_CLEAN_NEGATIVE, duration: durationSec }, 26000, attemptCtrl.signal);
-          const engName = qm.engine || `Motor ${engIdx + 1}`;
-          // Se já voltou pronta (MP3 instantâneo ou Lyria 2 em cache), usa na hora sem consultar fila!
-          if (qm && qm.status === "COMPLETED" && (qm.audioUrl || qm.audio_url || qm.url)) {
-            const directAudioUrl = qm.audioUrl || qm.audio_url || qm.url;
-            if (onStatus) onStatus(`pronta ✓ (${engName})`);
-            return { audioUrl: directAudioUrl, engine: engName };
+      if (signal?.aborted) return null;
+      try {
+        if (onStatus) onStatus("Carregando trilha do catálogo local...");
+        if (typeof window.NX_LOCAL_MUSIC === "function") {
+          const response=await window.NX_LOCAL_MUSIC({duration:durationSec});
+          const result=await response.json();
+          if(signal?.aborted)return null;
+          if(response.ok && result.audioUrl && result.status==="COMPLETED"){
+            if(onStatus)onStatus("Trilha local pronta ✓");
+            return {audioUrl:result.audioUrl,engine:result.engine};
           }
-          if (onStatus) onStatus(`${engName}: gerando...`);
-          const rm = await pollFalJob(qm, (st) => { if (onStatus) onStatus(`${engName}: ${st}`); }, attemptCtrl.signal);
-          if (rm && (rm.audioUrl || rm.audio_url || rm.url)) {
-            const finalAudioUrl = rm.audioUrl || rm.audio_url || rm.url;
-            if (window.NEXORA_MUSIC_CACHE_SAVE) {
-              try { window.NEXORA_MUSIC_CACHE_SAVE(finalAudioUrl); } catch {}
-            }
-            if (onStatus) onStatus(`pronta ✓ (${engName})`);
-            return { audioUrl: finalAudioUrl, engine: engName };
-          }
-        } catch (err) {
-          if (signal && signal.aborted) return null;
-          lastErr = timedOutLocal ? "fila lenta (trocando motor)" : (err.message || "erro");
-        } finally {
-          clearTimeout(fastTimer);
-          if (signal) signal.removeEventListener("abort", onOuterAbort);
+          // Não trocar a faixa/preset manual do cliente por outro quando falhar.
+          const selected=document.getElementById("nxSelectFonteTrilha")?.value || "";
+          if(selected.startsWith("tracks/")||selected.startsWith("nxproc:"))throw Error("Trilha selecionada indisponível.");
         }
+        const rt = await window.NX_V5.resolveTrack({theme:window.NX_V5.theme(), preferred:(window.__nxTrackAnalysis?.file || window.__nxPreselectedTrack || "")});
+        if (signal?.aborted) return null;
+        if (!rt?.buf || !rt.url || rt.duration <= 0) throw Error("Trilha local indisponível.");
+        if (onStatus) onStatus("Trilha local pronta ✓");
+        return { audioUrl:rt.url, audioBuf:rt.buf, engine:"Biblioteca local", track:rt };
+      } catch (e) {
+        if (onStatus) onStatus("Trilha local indisponível; nenhuma API paga acionada.");
+        return {audioUrl:null,engine:"",error:e.message || "Trilha local indisponível."};
       }
-      if (onStatus) onStatus(`seguindo com Whoosh Sutil`);
-      return { audioUrl: null, engine: "", error: lastErr };
     }
 
     async function generateVoiceWithTripleFallback(text, gender, voiceId, speed, onStatus, signal) {
@@ -4670,18 +4702,24 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       return { audioUrl: null, engine: "", error: lastErr };
     }
 
-    async function transcribeWordsWithWhisper(audioUrl, onStatus, signal) {
-      if (!audioUrl) return null;
-      try {
-        if (onStatus) onStatus("sincronizando palavras (Whisper)...");
-        const qw = await callApi({ task: "transcribe_words", audioUrl }, 22000, signal);
-        const rw = await pollFalJob(qw, (st) => { if (onStatus) onStatus(`Whisper: ${st}`); }, signal);
-        if (rw && Array.isArray(rw.chunks) && rw.chunks.length > 0) {
-          if (onStatus) onStatus("palavras sincronizadas ✓");
-          return rw.chunks;
-        }
-      } catch {}
-      return null;
+    // Associação em memória: apenas a transcrição validada para estes bytes é reutilizável.
+    function preparedMainCaptions(buf, text) {
+      return buf && mainCaptionBinding?.buf === buf && mainCaptionBinding.text === String(text || "").trim()
+        ? mainCaptionBinding.chunks : null;
+    }
+    function mainCaptionsRequested() {
+      return enableVideoVoiceover.checked
+        && !(typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE())
+        && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
+    }
+    function mainCaptionPreflight() {
+      if (!mainCaptionsRequested()) return true;
+      const text=inlineVoiceScript.value.trim();
+      if (preparedMainCaptions(savedVoiceBuf,text)) return true;
+      const msg="Para usar legendas, prepare a voz atual e sincronize no motor local antes de gerar ou remontar o vídeo. Nenhuma API de legenda é usada.";
+      document.getElementById("mainLocalCaptionStatus").textContent=msg;
+      stage.textContent=msg;
+      return false;
     }
 
     function encodeMonoWavBuffer(audioBuffer, maxSec = 20, targetSr = 22050) {
@@ -7090,6 +7128,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
 
     async function renderHollywoodMaster(mediaItems, totalSec, dna, editMode, withSfx, audioCtx, soundtrackArrayBuf, voiceoverArrayBuf = null, allowLightBg = false, captionCfg = null) {
+      if(captionCfg && captionCfg.style !== "none" && (!voiceoverArrayBuf || !Array.isArray(captionCfg.whisperChunks)||!captionCfg.whisperChunks.length)) throw Error("Legendas sem tempos reais não serão exportadas.");
       const cleanVideoModeEarly = !captionCfg && typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE(); // v141: bypass mudo só quando o áudio está explicitamente mudo
       const singleRawVeoClip = Array.isArray(mediaItems) && mediaItems.length === 1 && mediaItems[0] && mediaItems[0].type === "video" && mediaItems[0].blob;
       if (cleanVideoModeEarly && singleRawVeoClip) {
@@ -7383,6 +7422,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       });
 
       let captionBlocks = [];
+      if(captionCfg && captionCfg.style !== "none" && (!voiceMixedOk || !alignedWhisperChunks?.length)) throw Error("Não foi possível aplicar a voz e as legendas sincronizadas.");
       if (captionCfg && captionCfg.style && captionCfg.style !== "none" && captionCfg.text && voiceMixedOk) {
         let cleanCaptionText = window.NEXORA_AUDIO_STUDIO && window.NEXORA_AUDIO_STUDIO.fixPtAccents
           ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(captionCfg.text)
@@ -8594,7 +8634,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         });
       });
       document.getElementById("btnNewVideoSameProd")?.addEventListener("click", () => {
-        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
+        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null;
         updateInlineVoiceUI();
         const panel = document.getElementById("nxSmartPromptPanel") || document.getElementById("productSection");
         panel?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -8607,6 +8647,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function remixLastSession() {
+      if (!mainCaptionPreflight()) return;
       if (!lastMasterSession) return;
       const mKey = musicPreset.value;
       if (mKey === "custom" && !customAudioBuf) {
@@ -8634,9 +8675,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (mRes && mRes.audioUrl) {
             newMusicUrl = mRes.audioUrl;
             newEngine = mRes.engine;
-            soundtrackBuf = await (await fetchMediaBlob(newMusicUrl)).arrayBuffer();
+            soundtrackBuf = mRes.audioBuf || await (await fetchMediaBlob(newMusicUrl)).arrayBuffer();
           } else {
-            warn = `Aviso trilha: ${mRes?.error || "indisponível"}`;
+            throw Error(mRes?.error || "Trilha local indisponível. Nenhuma API paga acionada.");
           }
         }
 
@@ -8652,6 +8693,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               newVoiceUrl = vRes.audioUrl;
               voiceBuf = await (await fetchMediaBlob(newVoiceUrl)).arrayBuffer();
               savedVoiceBuf = voiceBuf;
+              savedVoiceScriptText = inlineVoiceScript.value.trim();
+              savedVoiceUrl = newVoiceUrl;
+              savedWhisperChunks=null;mainCaptionBinding=null;
               savedVoiceMeta = `${inlineVoiceGender.value === "male" ? "Masc" : "Fem"} • ${vRes.engine}`;
               updateInlineVoiceUI();
             } else {
@@ -8662,13 +8706,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         stage.innerHTML = `<div class="status-msg"><strong>Re-mixando MP4 (<span id="renderProgressSec">0.0s / ${lastMasterSession.targetSec}.0s</span>)...</strong></div><div class="progress-bar-wrap"><div class="progress-bar-fill" id="renderProgressFill" style="width:12%"></div></div>`;
         lastMasterSession.dna = remixDna;
-        let remixWhisper = savedWhisperChunks;
+        const remixWhisper = preparedMainCaptions(voiceBuf,inlineVoiceScript.value.trim());
         const isCleanRemixNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
         const wantsRemixSubs = !isCleanRemixNow && enableVideoVoiceover.checked && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
-        if (wantsRemixSubs && newVoiceUrl && !remixWhisper) {
-          remixWhisper = await transcribeWordsWithWhisper(newVoiceUrl, null, null);
-          savedWhisperChunks = remixWhisper;
-        }
+        if (wantsRemixSubs && !remixWhisper) throw Error("Sincronize as legendas locais com a voz atual.");
         const remixCaptionCfg = wantsRemixSubs
           ? { style: inlineSubtitleStyle.value, pos: inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: inlineVoiceScript.value.trim(), whisperChunks: remixWhisper }
           : null;
@@ -8726,7 +8767,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const isCleanRetryNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
         const isMuteRetryNow = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
         const wantsRetrySubs = !isCleanRetryNow && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
+        const retryAudio=s.voiceBuf||s.preloadedVoiceBuf||null;
         const effectiveRetryCaptionCfg = wantsRetrySubs ? (s.captionCfg || null) : null;
+        if(wantsRetrySubs && retryAudio && !effectiveRetryCaptionCfg?.whisperChunks?.length) throw Error("Esta montagem ainda não possui legenda sincronizada; use a sincronização local antes de remontar.");
         window.__nxV5Active = Boolean(s.nxV5On);
         const out = await renderHollywoodMaster(
           s.mediaItems,
@@ -8886,6 +8929,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           savedVoiceBuf = audioArrayBuf;
           savedVoiceUrl = res.audioUrl || "";
           savedVoiceScriptText = text;
+          mainCaptionBinding = null;
           savedWhisperChunks = null;
           savedVoiceMeta = `${genderLabel} • ${sec}s • ${res.engine}`;
           minDuration.value = String(sec);
@@ -8894,7 +8938,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           inlineVoiceGender.value = studioGender;
           populateVoiceSelectWithCloneLabel(inlineVoiceStyle, studioGender);
           inlineVoiceStyle.value = voiceId;
+          if(!Array.from(inlineVoiceSpeed.options).some(o=>o.value===String(speed)))inlineVoiceSpeed.add(new Option(String(speed)+"x",String(speed)));
+          inlineVoiceSpeed.value=String(speed);
           inlineVoiceScript.value = text;
+          inlineVoiceScript.dataset.autoGen="0";
+          inlineVoiceScript.dataset.nxManual="1";
+          document.getElementById("mainLocalCaptionStatus").textContent="Voz original recebida. Sincronize as legendas localmente.";
+          updateInlineVoiceUI();
           refreshBtn();
           setMode("video");
         });
@@ -9273,6 +9323,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     btnBuild.addEventListener("click", async () => {
+      if (!mainCaptionPreflight()) return; // antes do Hero e de qualquer chamada paga
       if (window.__nxHeroGenPromise) {
         stage.innerHTML = `<div class="err-msg">⏳ Aguarde o Hero PNG limpo de 1 única unidade terminar antes de gerar o vídeo.</div>`;
         return;
@@ -9348,7 +9399,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const limitSec = nxV5On ? Math.max(900, limitSecBase) : limitSecBase; // v5.6.2: teto de 900s no Comercial V5
       window.__nxV5Active = nxV5On;
       // V5.5 FONTE ÚNICA DE VERDADE: finalSpokenScript = a string EXATA enviada ao TTS e a mesma que gera a legenda do Canvas 2D (sincronizada pelos timestamps reais do áudio)
-      if (nxV5On && window.NX_DIRECTOR && voiceScriptText && inlineVoiceScript.dataset.autoGen === "nx") {
+      if (nxV5On && !savedVoiceBuf && window.NX_DIRECTOR && voiceScriptText && inlineVoiceScript.dataset.autoGen === "nx") {
         try { // v6.6: roteiro automático passa pelo diretor antes da locução; texto digitado pelo usuário nunca é alterado
           const dIn = { title: ((document.getElementById("inlineProductName") || {}).value || ""), description: ((document.getElementById("productDetailHint") || {}).value || "") };
           if (window.NX_DIRECTOR.classify(dIn).status === "ok") {
@@ -9358,7 +9409,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         } catch (e) {}
       }
-      if (nxV5On && window.NX_V5 && typeof window.NX_V5.finalSpokenScript === "function" && voiceScriptText) {
+      if (nxV5On && !savedVoiceBuf && window.NX_V5 && typeof window.NX_V5.finalSpokenScript === "function" && voiceScriptText) {
         voiceScriptText = window.NX_V5.finalSpokenScript(voiceScriptText);
         try { // V5.8: coerência semântica produto × argumento — frases de outra categoria/genéricas/alegações sem respaldo são removidas ANTES do TTS (abertura e CTA preservadas)
           const nxPt = ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "") + " " + (window.NX_COMMERCIAL_NAME || "");
@@ -9373,7 +9424,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (nxAuto && typeof window.NX_V5.repairScript === "function") {
               const rr = window.NX_V5.repairScript(voiceScriptText, { nome: window.NX_COMMERCIAL_NAME || rIn.title, productText: rIn.title + " " + rIn.description + " " + (window.NX_COMMERCIAL_NAME || ""), sec: targetSec, input: rIn, seed: window.__nxVariationSeed || String(Date.now()) });
               window.__nxScriptRepair = rr;
-              if (rr.alterado) { console.info("[v7.6] roteiro corrigido automaticamente:", rr.passos.join(" | "), "| antes:", rr.inicial); voiceScriptText = rr.text; try { inlineVoiceScript.value = rr.text; } catch (e) {} if (window.__nxApprovedScript) window.__nxApprovedScript.texto = rr.text; savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; /* v7.6: texto mudou ⇒ nunca reutilizar a narração/legenda do texto antigo */ }
+              if (rr.alterado) { console.info("[v7.6] roteiro corrigido automaticamente:", rr.passos.join(" | "), "| antes:", rr.inicial); voiceScriptText = rr.text; try { inlineVoiceScript.value = rr.text; } catch (e) {} if (window.__nxApprovedScript) window.__nxApprovedScript.texto = rr.text; savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null; /* v7.6: texto mudou ⇒ nunca reutilizar a narração/legenda do texto antigo */ }
               if (!rr.ok) { window.__nxScriptPreBlock = rr.restantes; console.warn("[v7.6] roteiro ainda reprovado após correção automática:", rr.restantes); }
             }
           } catch (e) { console.warn("[v7.6] reparo do roteiro indisponível:", e && e.message || e); }
@@ -9384,6 +9435,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         try { window.__nxV5ScriptAudit = window.NX_V5.auditScript(voiceScriptText, window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "", ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "")); } catch (e) {}
       }
 
+      if(savedVoiceBuf && wantsVoice) {
+        if(savedVoiceScriptText.trim()!==voiceScriptText) {stage.textContent="O roteiro foi alterado após a gravação. Selecione a voz correspondente antes de gerar.";return;}
+        if(window.NX_DIRECTOR?.claimIssues && window.NX_DIRECTOR.claimIssues(voiceScriptText).length && !window.confirm("O roteiro gravado contém alegações que precisam de comprovação. Confirma que possui comprovação para o anúncio?")) return;
+        window.__nxFinalSpokenScript=voiceScriptText;
+      }
+      if (mainCaptionsRequested() && !preparedMainCaptions(savedVoiceBuf,voiceScriptText)) {
+        stage.textContent="O roteiro aprovado difere da voz preparada. Revise o roteiro antes de gerar; não foi solicitada nova síntese.";
+        return;
+      }
       const dna = retryState ? retryState.dna : generateUniqueDNA();
       if (!retryState) window.__nxVariationSeed = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
       if (!retryState && typeof window.__NEXORA_ROLL_UNIQUE_RUN__ === "function") {
@@ -9501,10 +9561,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let noteMsg = "";
       let preloadedMusicBuf = retryState?.preloadedMusicBuf || null;
       let preloadedVoiceBuf = retryState?.preloadedVoiceBuf || null;
-      let parallelWhisperChunks = retryState?.parallelWhisperChunks || savedWhisperChunks || null;
+      let parallelWhisperChunks = preparedMainCaptions(savedVoiceBuf,voiceScriptText);
       const isCleanBuildStart = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
       const isMuteBuildStart = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
-      const wantsCaptionsEarly = !isCleanBuildStart && wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
       let aiMusicStatus = isMuteBuildStart ? "mudo (Modo Limpo 100% Puro)" : (preloadedMusicBuf || aiMusicUrl ? `pronta ✓ (reaproveitada 0 cr)` : (mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando...")));
       let aiVoiceStatus = isMuteBuildStart ? "desativada (Modo Limpo 100% Puro)" : (preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando...")));
 
@@ -9516,7 +9575,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (res && res.audioUrl) {
             aiMusicUrl = res.audioUrl;
             aiMusicEngine = res.engine;
-            try { preloadedMusicBuf = await (await fetchMediaBlob(aiMusicUrl)).arrayBuffer(); } catch {}
+            try { preloadedMusicBuf = res.audioBuf || await (await fetchMediaBlob(aiMusicUrl)).arrayBuffer(); } catch {}
           }
           return aiMusicUrl;
         })();
@@ -9558,24 +9617,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (res && res.audioUrl) {
             aiVoiceUrl = res.audioUrl;
             aiVoiceEngine = res.engine;
-            const [vBufRes, wRes] = await Promise.all([
-              nxLoopBuf ? Promise.resolve(nxLoopBuf) : fetchMediaBlob(aiVoiceUrl).then((b) => b.arrayBuffer()).catch(() => null),
-              wantsCaptionsEarly ? transcribeWordsWithWhisper(aiVoiceUrl, (st) => { aiVoiceStatus = `voz ✓ | ${st}`; }, runSignal) : Promise.resolve(null)
-            ]);
-            if (vBufRes) preloadedVoiceBuf = vBufRes;
-            if (wRes) { parallelWhisperChunks = wRes; savedWhisperChunks = wRes; }
+            const vBufRes = nxLoopBuf || await fetchMediaBlob(aiVoiceUrl).then((b) => b.arrayBuffer()).catch(() => null);
+            if (vBufRes) {
+              preloadedVoiceBuf = vBufRes;
+              // Reaproveite o resultado da síntese original, inclusive no remix futuro.
+              if(inlineVoiceScript.value.trim()===voiceScriptText.trim()){
+                savedVoiceBuf=vBufRes;savedVoiceScriptText=voiceScriptText;savedVoiceUrl=aiVoiceUrl;
+                savedVoiceMeta=aiVoiceEngine;savedWhisperChunks=null;mainCaptionBinding=null;
+                updateInlineVoiceUI();
+              }
+            }
             aiVoiceStatus = `pronta ✓ (${aiVoiceEngine}${parallelWhisperChunks ? " + Sync 0.00s" : ""})`;
           } else if (res && res.error) {
             noteMsg += ` | Aviso voz: ${res.error}`;
           }
           nxEndVoz();
           return aiVoiceUrl;
-        })();
-      } else if (!isCleanBuildStart && wantsCaptionsEarly && (savedVoiceUrl || aiVoiceUrl) && !parallelWhisperChunks) {
-        voicePromise = (async () => {
-          const wRes = await transcribeWordsWithWhisper(savedVoiceUrl || aiVoiceUrl, (st) => { aiVoiceStatus = `pronta ✓ | ${st}`; }, runSignal);
-          if (wRes) { parallelWhisperChunks = wRes; savedWhisperChunks = wRes; }
-          return savedVoiceUrl || aiVoiceUrl;
         })();
       }
 
@@ -10482,8 +10539,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // V5.2b: trilha local ENERGÉTICA coerente com o nicho (URL absoluta + buffer validado com duração > 0). Nunca renderiza sem trilha por falha de caminho.
         window.__nxV5Track = null;
-        const nxV5Sport = nxV5On && window.NX_V5 && typeof window.NX_V5.theme === "function" && window.NX_V5.theme() === "sport";
-        if (nxV5On && !isCleanExportNow && mKey !== "custom" && mKey !== "mute" && (!soundtrackBuf || nxV5Sport) && window.NX_V5 && typeof window.NX_V5.resolveTrack === "function") {
+        if (nxV5On && !isCleanExportNow && mKey !== "custom" && mKey !== "mute" && !soundtrackBuf && window.NX_V5 && typeof window.NX_V5.resolveTrack === "function") {
           try {
             const rt = await window.NX_V5.resolveTrack({ theme: window.NX_V5.theme(), preferred: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || window.__nxPreselectedTrack || "" });
             if (rt && rt.buf) { soundtrackBuf = rt.buf; window.__nxV5Track = { file: rt.file, duration: rt.duration, bpm: rt.bpm, title: rt.title }; console.info("[V5.2b] trilha local carregada:", window.__nxV5Track); }
@@ -10491,6 +10547,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           } catch (trErr) { console.warn("[V5.2b] resolveTrack falhou:", trErr && trErr.message); }
         } else if (nxV5On && soundtrackBuf) { window.__nxV5Track = { file: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || "trilha selecionada", duration: 0, bpm: 0, title: "" }; }
 
+        if(!isCleanExportNow && mKey!=="mute" && !soundtrackBuf) throw Error("Trilha solicitada indisponível. Nenhuma API paga foi usada para música.");
         let nativeAudioUsed = false;
         if (!isCleanExportNow && isVeoNative && mKey !== "custom" && mKey !== "mute") {
           const nb = await nxVeoNativeSoundtrack(mediaItems.map((m) => m.blob), targetSec);
@@ -10506,14 +10563,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
+        if(wantsVoice && !isCleanExportNow && !voiceBuf) throw Error("Narração solicitada indisponível. Não será exportado vídeo sem a voz.");
         const totalElapsedSec = Math.round((performance.now() - globalStart) / 1000) + targetSec;
 
-        let buildWhisper = parallelWhisperChunks || savedWhisperChunks;
+        const buildWhisper = preparedMainCaptions(voiceBuf,voiceScriptText);
         const wantsCaptions = !isCleanExportNow && wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
-        if (wantsCaptions && (aiVoiceUrl || savedVoiceUrl) && !buildWhisper) {
-          buildWhisper = await transcribeWordsWithWhisper(aiVoiceUrl || savedVoiceUrl, null, runSignal);
-          savedWhisperChunks = buildWhisper;
-        }
+        if (wantsCaptions && !buildWhisper) throw Error("Legendas locais ainda não vinculadas à voz desta montagem.");
         const buildCaptionCfg = wantsCaptions
           ? { style: inlineSubtitleStyle.value, pos: nxV5On ? "safe_tiktok" : inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: (typeof window.NX_V48_CAPTION_TEXT === "function" ? window.NX_V48_CAPTION_TEXT(voiceScriptText) : voiceScriptText), whisperChunks: buildWhisper }
           : null;
@@ -12206,7 +12261,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
-        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
+        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null;
         updateInlineVoiceUI();
 
         if (angles3Status) {
@@ -12250,7 +12305,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (productDetailHint) { productDetailHint.value = ""; productDetailHint.dispatchEvent(new Event("input", { bubbles: true })); }
         if (macroTarget) { macroTarget.value = ""; macroTarget.dispatchEvent(new Event("input", { bubbles: true })); }
         if (inlineVoiceScript) { inlineVoiceScript.value = ""; }
-        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
+        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null;
         reset3AnglesUI('Envie a foto de um novo produto acima (ou clique num produto salvo)');
         const stEl = document.getElementById("nxAutoDetectStatus");
         if (stEl) {
@@ -15049,7 +15104,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const optsHtml = AGENCY_TRACKS.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
           panel.innerHTML =
             '<div class="nx-music-head">' +
-            '  <span>🎵 Estúdio Musical Agência (Lyria 2 Corrigido + Biblioteca MP3 tracks/ + Ducking Real)</span>' +
+            '  <span>🎵 Estúdio Musical Agência (Biblioteca de Trilhas + Ducking Real)</span>' +
             '  <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#e9d5ff;cursor:pointer;margin:0;text-transform:none;">' +
             '    <input type="checkbox" id="chkMusicPro2000" checked style="width:15px;height:15px;accent-color:#a855f7;cursor:pointer;">' +
             '    <span>Ativo</span>' +
@@ -15059,8 +15114,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             `  <select id="nexoraTrackSelect2000">${optsHtml}</select>` +
             '  <select id="nexoraMusicEngine2000">' +
             '    <option value="tracks" selected>★ Automático por Nicho • Trilhas HD</option>' +
-            '    <option value="lyria2">🏆 Google Lyria 2 Pro (IA Exclusiva • Paralelo no Vídeo)</option>' +
-            '    <option value="fast">⚡ IA Rápida Estúdio (Stable Audio • ~12s • Batida Pesada)</option>' +
             '  </select>' +
             '</div>' +
             '<div class="nx-music-actions">' +
@@ -15095,15 +15148,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             stopMusicPrev();
             const tr = getSelectedAgencyTrack();
             const mode = getSelectedMusicSourceMode();
-            if (statusEl) {
-              if (mode === "tracks") {
-                statusEl.textContent = `Arquivo no GitHub: ${tr.mp3File.replace("./", "")} (0 créditos • fallback automático Lyria 2)`;
-              } else if (musicTrackCache.has(`lyria_${tr.id}`)) {
-                statusEl.textContent = `✓ Trilha Lyria 2 em cache (entra grátis no vídeo!)`;
-              } else {
-                statusEl.textContent = `Pronta: ${tr.name}`;
-              }
-            }
+            if (statusEl) statusEl.textContent="Biblioteca local por nicho; sem geração paga.";
           }
 
           trackSel?.addEventListener("change", refreshMusicHint);
@@ -15157,65 +15202,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
               if (musicPreset.value === "custom" && musicTrackCache.has("custom_upload_preview")) {
                 playable = musicTrackCache.get("custom_upload_preview");
-              } else if (mode === "tracks") {
-                btnPrev.textContent = "⏳ Carregando MP3...";
-                const res = await rawFetch(tr.mp3File);
-                const ct = String(res.headers.get("content-type") || "").toLowerCase();
-                if (!res.ok || ct.includes("text/html")) {
-                  throw new Error(`Suba o arquivo "${tr.mp3File.replace("./", "")}" na pasta tracks/ do GitHub (ou mude para Lyria 2).`);
-                }
-                const blob = await res.blob();
-                playable = URL.createObjectURL(blob);
-                musicTrackCache.set(`tracks_${tr.id}`, playable);
               } else {
-                const cKey = `lyria_${tr.id}`;
-                playable = musicTrackCache.get(cKey) || "";
-                if (!playable) {
-                  const tStartM = Date.now();
-                  let musicStLbl = "iniciando";
-                  const mTick = setInterval(() => {
-                    const s = Math.round((Date.now() - tStartM) / 1000);
-                    if (statusEl) statusEl.textContent = `${musicStLbl} (${s}s)... Dica: MP3 próprio / tracks/ toca em 0s!`;
-                  }, 1000);
-                  let rawUrl = "";
-                  try {
-                    // No generate.js atual: engineIndex 0 = Google Lyria 2 Pro | engineIndex 1 = Stable Audio Rápido
-                    const orderEngines = mode === "fast" ? [1, 0] : [0, 1];
-                    for (const tryEng of orderEngines) {
-                      const engTitle = tryEng === 0 ? "Lyria 2 Pro" : "Estúdio Rápido";
-                      btnPrev.textContent = `⏳ ${engTitle}...`;
-                      musicStLbl = `${engTitle}: enviando`;
-                      const mCtrl = new AbortController();
-                      let mTimedOut = false;
-                      const mTimer = setTimeout(() => { mTimedOut = true; mCtrl.abort(); }, tryEng === 0 ? 82000 : 42000);
-                      try {
-                        const q = await callApi({
-                          task: "submit_music",
-                          __isMusicPreviewDirect: true,
-                          engineIndex: tryEng,
-                          duration: 14,
-                          musicPrompt: tr.lyriaPrompt,
-                          musicNegativePrompt: MUSIC_NEG_STRICT
-                        }, 26000, mCtrl.signal);
-                        const r = await pollFalJob(q, (st) => { musicStLbl = `${engTitle}: ${st}`; }, mCtrl.signal);
-                        rawUrl = r?.audioUrl || r?.audio_url || r?.url || "";
-                        if (rawUrl) break;
-                      } catch (eTry) {
-                        const msg = String(eTry?.message || "");
-                        if (/exhausted balance|user is locked|top up|401|402|403/i.test(msg)) throw eTry;
-                        if (!mTimedOut && tryEng === orderEngines[orderEngines.length - 1]) throw eTry;
-                      } finally {
-                        clearTimeout(mTimer);
-                      }
-                    }
-                  } finally {
-                    clearInterval(mTick);
-                  }
-                  if (!rawUrl) throw new Error("Servidor de música ocupado. Tente de novo ou suba um MP3 (0 créditos!).");
-                  const blob = await fetchMediaBlob(rawUrl);
-                  playable = URL.createObjectURL(blob);
-                  musicTrackCache.set(cKey, playable);
-                }
+                btnPrev.textContent="Carregando trilha local...";
+                const rt=await window.NX_V5.resolveTrack({theme:window.NX_V5.theme(),preferred:tr.mp3File});
+                if(!rt?.buf||!rt.url)throw Error("Trilha local indisponível; nenhuma API paga acionada.");
+                playable=rt.url;
               }
 
               stopMusicPrev();
@@ -15728,82 +15719,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             }
 
             else if (act === "submit_music" || act === "music") {
-              if (payload.__isMusicPreviewDirect) {
-                delete payload.__isMusicPreviewDirect;
-                init = { ...init, body: JSON.stringify(payload) };
-                return rawFetch(input, init);
-              }
-
-              const proMusicOn = !document.getElementById("chkMusicPro2000") || document.getElementById("chkMusicPro2000").checked;
-              if (proMusicOn) {
-                const tr = getSelectedAgencyTrack();
-                const mode = getSelectedMusicSourceMode();
-
-                if (mode === "tracks") {
-                  let localUrl = musicTrackCache.get(`tracks_${tr.id}`) || "";
-                  let usedTrackLabel = tr.id;
-                  if (!localUrl) {
-                    const candidates = [
-                      { id: tr.id, file: tr.mp3File },
-                      { id: "trap_pesado", file: "./tracks/trap-pesado.mp3" }
-                    ];
-                    for (const cand of candidates) {
-                      try {
-                        const rMp3 = await rawFetch(cand.file);
-                        const ct = String(rMp3.headers.get("content-type") || "").toLowerCase();
-                        if (rMp3.ok && !ct.includes("text/html")) {
-                          localUrl = URL.createObjectURL(await rMp3.blob());
-                          usedTrackLabel = cand.id;
-                          musicTrackCache.set(`tracks_${tr.id}`, localUrl);
-                          break;
-                        }
-                      } catch {}
-                    }
-                  }
-                  if (localUrl) {
-                    const jobId = `mp3_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                    virtualMusicJobs.set(jobId, localUrl);
-                    return new Response(JSON.stringify({
-                      status: "COMPLETED",
-                      engine: `Trilha HD (${usedTrackLabel})`,
-                      statusUrl: `https://queue.fal.run/nexora-v14-music/${jobId}/status`,
-                      responseUrl: `https://queue.fal.run/nexora-v14-music/${jobId}`,
-                      audioUrl: localUrl,
-                      charged: 0
-                    }), { status: 200, headers: { "Content-Type": "application/json" } });
-                  }
-                }
-
-                if (musicTrackCache.has(`lyria_${tr.id}`)) {
-                  const cachedUrl = musicTrackCache.get(`lyria_${tr.id}`);
-                  const jobId = `lyc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                  virtualMusicJobs.set(jobId, cachedUrl);
-                  return new Response(JSON.stringify({
-                    status: "COMPLETED",
-                    engine: "Lyria 2 (Cache Grátis)",
-                    statusUrl: `https://queue.fal.run/nexora-v14-music/${jobId}/status`,
-                    responseUrl: `https://queue.fal.run/nexora-v14-music/${jobId}`,
-                    audioUrl: cachedUrl,
-                    charged: 0
-                  }), { status: 200, headers: { "Content-Type": "application/json" } });
-                }
-
-                // No generate.js atual: engineIndex 0 = Google Lyria 2 Pro | engineIndex 1 = Stable Audio Rápido
-                if (mode === "fast" && payload.engineIndex === 0) {
-                  payload.engineIndex = 1;
-                } else if (mode !== "fast" && payload.engineIndex === 1 && !payload.useMusicDatabase) {
-                  payload.engineIndex = 1; // fallback Stable Audio
-                }
-                // Preserva a trilha sob medida escolhida pelo Diretor IA por Nicho (nexora-cinema-ui.js)!
-                const alreadyHasNichePrompt = Boolean(payload.trilhaPreferida && typeof payload.musicPrompt === "string" && payload.musicPrompt.length > 40);
-                if (!payload.useMusicDatabase && !alreadyHasNichePrompt) {
-                  payload.musicPrompt = tr.lyriaPrompt;
-                  payload.prompt = tr.lyriaPrompt;
-                }
-                payload.musicNegativePrompt = payload.musicNegativePrompt || MUSIC_NEG_STRICT;
-                init = { ...init, body: JSON.stringify(payload) };
-              }
+              try {
+                if(typeof window.NX_LOCAL_MUSIC==="function") return await window.NX_LOCAL_MUSIC(payload);
+              } catch {}
+              return new Response(JSON.stringify({status:"FAILED",error:"Trilha local indisponível.",charged:0}),{status:503,headers:{"Content-Type":"application/json"}});
             }
+
           } catch {}
         }
 
@@ -17804,7 +17725,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const myToken = ++scriptToken;
     backendScriptOff = false; // sem "cache preso": cada clique tenta a IA de novo
     const origTxt = "✨ Gerar Narração Persuasiva";
-    try { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; } catch {}
+    try { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null; } catch {}
     const chk = $("enableVideoVoiceover");
     if (chk) { chk.checked = true; chk.dispatchEvent(new Event("change", { bubbles: true })); }
     applyNicheAuto("narração");
@@ -18002,24 +17923,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   // ---------------------------------------------------------------------
   // 8) FETCH: cenas/clipes/trilha alinhados ao generate.js (camada externa)
   // ---------------------------------------------------------------------
-  const trackOk = new Map();
-  let autoSwitchedEngine = false;
   async function ensureTrackSelection(n, nextFetch) {
     const ts = $("nexoraTrackSelect2000");
     if (ts && [...ts.options].some((o) => o.value === n.track)) ts.value = n.track;
     const eng = $("nexoraMusicEngine2000");
-    if (!eng) return;
-    if (eng.value !== "tracks" && !autoSwitchedEngine) return;
-    if (!trackOk.has(n.track)) {
-      let ok = false;
-      try {
-        const r = await nextFetch(`./tracks/${n.track.replace(/_/g, "-")}.mp3`, { method: "HEAD" });
-        ok = r.ok && !String(r.headers.get("content-type") || "").includes("text/html");
-      } catch {}
-      trackOk.set(n.track, ok);
-    }
-    if (trackOk.get(n.track)) { eng.value = "tracks"; autoSwitchedEngine = false; }
-    else { eng.value = "lyria2"; autoSwitchedEngine = true; }
+    if (eng) eng.value = "tracks";
   }
 
   const isProductRole = (r) => /^product_/.test(r);

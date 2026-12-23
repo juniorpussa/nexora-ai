@@ -162,3 +162,53 @@ específica para uma eventual síntese paga e custo máximo, homologar um único
 comercial de 10 s, medir custos completos e então definir checkout. Sem novo
 laboratório, sem redesign, sem geração de demonstrações, sem comandos para o
 proprietário quando executável diretamente.
+
+### 23/12/2026 — Superprodução: narração original, trilhas e legendas locais
+HEAD anterior 33a6530f5b7b4e52ac6d85046824642d744b73c1 confirmado no
+PR #2 draft e check-run Cloudflare Pages success. Main continuou
+7905b838ba37d2eff32a08099111482a00ae2d19; produção não foi alterada.
+A função generateVoiceWithTripleFallback do candidato foi comparada byte a byte
+com o HEAD anterior: idêntica. A narração paga vigente continua intacta.
+
+- Superprodução e remix: novo atalho para o próprio módulo de voz e botão de
+  sincronização local usando o módulo já instalado; não procurar MP3 ou JSON.
+  O resultado original de síntese é preservado em memória. Legendas ficam
+  vinculadas ao mesmo ArrayBuffer e roteiro após validação SHA-256/duração.
+  Troca de seleção de voz ou edição do roteiro invalida o vínculo. Se as
+  legendas forem solicitadas, o preflight ocorre antes do Hero e da geração;
+  falta de transcrição não dispara Whisper comercial nem síntese automática.
+  Não modificar vozes ou velocidade selecionada. Render/retomada recusam
+  ausência de tempos reais quando legendas solicitadas.
+- Trilha: a Superprodução, remix e ponte legada reutilizam diretamente o
+  motor procedural do Studio e o catálogo CC0 declarado no repositório,
+  mantendo os estilos/presets existentes. Sem gerar novas faixas demonstrativas
+  nem chamar Lyria/Stable Audio; se faixa manual faltar, falhar sem trocar por
+  outra. A faixa local não é substituída na finalização. Rótulos de licença no
+  catálogo não constituem verificação jurídica independente da licença.
+- Servidor: bloqueia submit_music/music e transcribe_words/transcribe/subtitles
+  antes de autorização, débito ou rede, inclusive se a futura configuração
+  mudar para live. Não alteradas as travas de orçamento, Stripe ou TTS.
+- Evidência: teste novo tests/free-studio-integration.cjs executou 7 aliases no
+  handler real com transporte interditado, 6 verificações de vínculo/estado
+  para o preflight, caminho procedural e recusa da faixa sem licença
+  declarada via funções reais com dependências simuladas. 43 scripts inline
+  e scripts alterados passaram verificação sintática. Nenhuma nova inferência,
+  nenhum gasto e nenhuma demonstração. O motor local Faster-Whisper ainda
+  depende de instalação no notebook; teste autenticado e inferência pelo
+  endpoint não foram executados. A qualidade acústica, o MP4 comercial e a
+  conversão não foram homologados por esses testes.
+- BLOQUEADOR COMERCIAL: não há motor gratuito de clipes inéditos com movimento
+  homologado nem worker de inferência SaaS. Recorte/legendas locais continuam
+  piloto de notebook. OCR/OpenCV é triagem e não é gate SaaS; não aprovar
+  fidelidade automaticamente. Não declarar que todo o site é gratuito ou
+  completo. Ainda não existe valor medido do comercial de 10 s; manter checkout
+  suspenso até o teste decisivo e contabilizar voz paga, compute, tráfego e
+  armazenamento. A conta de produção não é a conta do ambiente candidato.
+
+Próxima ação EXATA: conferir deploy deste commit e ligar a triagem de fidelidade
+ao fluxo de referência/resultado, sem fazer nova pesquisa ou refazer amostras.
+Validar a rota de transcrição/recorte e montagem no ambiente autenticado
+usando recursos existentes (não pedir MP3 ou alterar voz). Para o teste
+decisivo, só usar uma síntese das nossas vozes atuais com teto explicitamente
+autorizado se necessária; para novos clipes, declarar o bloqueador de compute
+e custo antes de qualquer chamada paga. Não promover main.
