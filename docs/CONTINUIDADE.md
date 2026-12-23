@@ -680,3 +680,24 @@ Preparar-NEXORA-Imagens.cmd; não apagar dados nem reinstalar Python.
 Próximo: confirmar retomada e hash; CUDA preflight antes do checkpoint.
 Enquanto isso, verificar deploy candidato e leitura da biblioteca, sem
 novas gerações. Não declarar integração real nem liberar checkout.
+
+### 23/12/2026 17:17 BRT — Retomada e integridade do ComfyUI confirmadas no notebook
+
+Evidência real do proprietário: o preparador corrigido retomou de 1320 MiB
+até 1966 MiB e exibiu "Verificado: ComfyUI_windows_portable_nvidia.7z".
+Confirma reaproveitamento do prefixo e SHA-256 válido no arquivo final.
+Bloqueador anterior do runtime resolvido; não repetir download, não
+reinstalar Python e não trocar versão. Ainda NÃO confirmado: extração
+concluída, CUDA/VRAM, download/verificação do checkpoint FLUX ou geração.
+O preparador faz essas etapas automaticamente. Manter terminal aberto,
+notebook alimentado e sem suspensão. Próxima ação EXATA: aguardar CUDA OK
+(e conferência da GPU), depois download/checksum do FLUX, e mensagem
+"Motor de imagens pronto: http://127.0.0.1:8766". Se houver falha,
+registrar a mensagem sem reinstalar nem apagar dados. Só então testar
+Imagens 9:16 no piloto autenticado com produto original existente;
+depois PNG e legendas. Voz paga original permanece sem alteração.
+Código da correção anterior confirmado em a9a516a9aaa7e7c4cc8c02be48b0aa0020087679,
+PR #2 draft, main 7905b838ba37d2eff32a08099111482a00ae2d19. Consultas de status
+combinado e workflows push retornaram vazias; implantação Cloudflare da
+correção da biblioteca ainda não confirmada. Nenhum novo teste pago,
+repetição de homologação ou mudança de produção.
