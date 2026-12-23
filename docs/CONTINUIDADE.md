@@ -415,3 +415,44 @@ motor já instalado, e em seguida legendas locais sobre mídia existente
 com fala já gravada. Não pedir nova síntese. Só então custo integral
 do comercial de 10 s e checkout. Sem mudanças em main, design ou
 narração. Transferência integral obrigatória segundo AGENTS.md.
+
+### 23/12/2026 — Hardware confirmado; criação gratuita de imagens é a próxima etapa
+
+O proprietário confirmou por captura do Gerenciador de Tarefas que o notebook
+utilizado na homologação dispõe de GPU NVIDIA RTX 4050 Laptop, 6 GB de VRAM
+dedicada e 32 GB de RAM instalada (31,6 GB utilizáveis). A memória gráfica
+compartilhada não equivale a VRAM dedicada. O uso em repouso não comprova
+compatibilidade CUDA, performance ou qualidade de inferência.
+
+O candidato previamente auditado permanece FLUX.1 Schnell; não trocar por
+outro modelo nem expandir a pesquisa. A distribuição FP8 oficial do Comfy-Org
+(flux1-schnell-fp8.safetensors, 17,2 GB, licença Apache 2.0,
+https://huggingface.co/Comfy-Org/Flux-1-Schnell) é uma opção de implantação
+com gerenciamento de VRAM e offload para RAM; viabilidade real nestes 6 GB
+não está comprovada. Planejar aproximadamente 40 GB livres para pesos,
+runtime e temporários, conferir disco antes do download. Não baixar a versão
+integral nem reinstalar Python/BiRefNet/OCR/Faster-Whisper. O download pode
+levar muitas horas na conexão observada anteriormente; não exigir token nem
+chave de API para este modelo público. Configurar apenas o necessário para
+um teste real com referência de produto existente (sem gerar demonstrações).
+Preservar o produto original ao usar cenário gerado; não confundir composição
+com capacidade de gerar produto/ângulos novos.
+
+PR #2 candidato observado antes do checkpoint: HEAD
+f72f5fee7e4d1984b961d2628652efd56e7d3915, draft, main
+7905b838ba37d2eff32a08099111482a00ae2d19. Último deploy funcional confirmado:
+750cfe85f788e6d51e85b272dedfedbc50d99599. Status do deploy do HEAD documental
+não confirmado. Nenhuma nova instalação, geração, chamada paga, alteração
+nas vozes, cobrança, publicação ou modificação de produção nesta etapa.
+
+Próxima ação EXATA: confirmar espaço livre em disco (sem comandos), preparar
+instalação única do motor FLUX local com configuração de baixa VRAM, preservando
+os motores existentes. Não iniciar download pesado antes da verificação de
+espaço. Implementar/validar rota de criação no Studio candidato, sem fallback
+pago; medir qualidade, tempo e memória em teste real do produto já existente.
+Depois confirmar o recorte local integrado e, na sequência, as legendas locais
+com mídia narrada já existente. Vozes pagas atuais permanecem INALTERADAS.
+A implantação no notebook não é a solução de inferência SaaS para clientes;
+essa diferença permanece bloqueador comercial. Custo completo de 10 s e
+checkout somente após cadeia validada. Seguir a regra absoluta de transferência
+integral de AGENTS.md; não repetir a verificação de GPU nem instalações concluídas.
