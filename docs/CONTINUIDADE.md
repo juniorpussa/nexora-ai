@@ -88,3 +88,16 @@ anteriores, sem criar novas demonstrações.
 A cada avanço atualizar este arquivo. Em nova conversa ler este checkpoint e
 o HEAD em vez de pedir ao José para recontar a história. Não há promessa de
 atividade em segundo plano e nenhuma disponibilidade SaaS confirmada só por deploy.
+
+### Confirmação posterior ao deploy 201019d
+Cloudflare Pages concluiu com success no commit
+201019d8e20c51c7c418572dc5d1d7ca03af3bfb. O navegador recarregado confirmou
+os botões de recorte local nas duas entradas e os três scripts locais
+`nexora-local-image.js`, `nexora-local-caption.js` e `nexora-local-cut.js`.
+A autenticação segura foi retomada, mas o Supabase respondeu "Invalid login
+credentials". Não foi possível entrar no Studio com a conta de teste. Não
+repetir automaticamente o login nem pedir senha no chat; solicitar ao proprietário
+acesso válido à conta de homologação através do formulário seguro. Requisições
+observadas no endpoint /api/generate retornaram 403, nenhum job tarifado iniciado
+por esta auditoria. A etapa 1 acima está concluída quanto ao deploy e pendente
+quanto à autenticação; o próximo teste começa dentro do Studio autenticado.
