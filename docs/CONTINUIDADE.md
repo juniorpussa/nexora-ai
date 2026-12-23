@@ -787,3 +787,24 @@ a locução paga atual. Em paralelo, conferir deploy do candidato e validar
 login/sair/retorno/apresentação, conta A/B e biblioteca com recursos gratuitos.
 Somente depois comercial real de 10s e custo total para checkout. Sem novos
 laboratórios, sem repetir testes já aprovados, sem liberar fornecedor pago.
+
+
+### 23/12/2026 — Aceleração opcional do download FLUX solicitada pelo proprietário
+Último print: 2150/16437 MiB (~13,1%); restante 14287 MiB. Preparador original
+usa conexão única e preserva .part. Foi criado acelerador opcional separado,
+`local-background/flux_accelerator.py` e `local-background/ACELERAR-FLUX.cmd`.
+Mesma origem HTTPS e SHA fixado; até 4 faixas paralelas, prefixo original
+preservado, partes retomáveis, valida tamanho/Content-Range e só instala
+arquivo montado após SHA-256 integral. Não executá-lo simultaneamente ao
+preparador original. Se servidor recusar ou falhar, retornar ao preparador
+original (prefixo intacto). Não promete ganho de velocidade; rede e servidor
+podem limitar. A montagem demanda espaço adicional temporário.
+Testes `python tests/local-flux-accelerator.py`: 9/9 com downloads simulados;
+sem teste de velocidade real, Windows ou tráfego Hugging Face aqui.
+Pacote entregue: NEXORA-Acelerar-FLUX.zip (Library
+libfile_1cf80f90d5588191888f76a0fdc31b37). Extrair ZIP, parar preparador
+original com Ctrl+C, confirmar encerramento, abrir ACELERAR-FLUX.cmd, digitar
+S e Enter. Após VERIFICADO, reabrir preparador original para iniciar o motor.
+Não reinstalar runtime nem trocar modelo. Nenhuma API paga, mudança de
+narração, checkout, site de produção ou deployment. Teste real de imagens
+continua pendente, seguido de PNG e legendas.
