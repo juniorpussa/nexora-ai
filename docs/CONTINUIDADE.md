@@ -316,3 +316,22 @@ verificar o checkpoint e carregar os documentos e artefatos relevantes. Não
 inventar que a memória automática transferiu todos os detalhes. Nenhuma perda
 silenciosa, nenhum reinício, nenhum teste aprovado repetido. Este checkpoint
 não altera o site, o pipeline, vozes, código de pagamento ou produção.
+
+### 23/12/2026 11:36 BRT — Preparação do Faster-Whisper concluída no notebook
+
+Captura de tela do proprietário confirma 3/3 arquivos, download/reconstruction
+100%, ~486 MB, pesos presentes e mensagem final "Legendas locais preparadas.
+As vozes pagas originais nao foram alteradas." BiRefNet, OCR/OpenCV e
+Faster-Whisper estão preparados; não reinstalar ou baixar modelos novamente.
+Instalação não comprova ainda inferência integrada ou exportação comercial.
+
+Próxima ação EXATA: pressionar uma tecla para fechar o instalador, fechar
+somente o terminal do motor antigo e iniciar Iniciar-NEXORA-Recorte.cmd
+na mesma pasta. Isso selecionará o ambiente de legendas preparado. Preservar
+a aba autenticada do Studio candidato com NEXORA-SoundLab-Homologacao-02.mp4,
+10 s, 1080x1920 e saldo inicial 20. Após motor pronto, verificar se existe
+narração vigente disponível; se não, apresentar teto e pedir autorização
+específica antes de uma única síntese paga. Não alterar vozes nem pedir MP3.
+Só depois executar sincronização local e exportação; não gerar novos clipes.
+Não confundir preparação local com implantação SaaS. Nenhuma alteração de
+código, produção ou checkout neste checkpoint.
