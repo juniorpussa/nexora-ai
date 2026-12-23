@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow"><title>NEXORA.AI · Teste de movimento</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;color:#edf0ff;background:#090d18}*{box-sizing:border-box}body{margin:0}main{max-width:1040px;margin:auto;padding:32px 20px 64px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:36px}a{color:#8fddff}h1{font-size:clamp(30px,5vw,48px);margin:0 0 12px}h2{font-size:18px;margin:0 0 16px}p{line-height:1.6;color:#b6bed6}section{padding:24px;background:#11182a;border:1px solid #2b3854;border-radius:18px;margin:18px 0}.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;margin:12px 0}input,select,button{font:inherit}input[type=file],select{width:100%;padding:12px;border:1px solid #48526a;border-radius:9px;background:#091022}button{padding:13px 20px;border:0;border-radius:10px;background:#59d3e9;color:#07131b;font-weight:750;cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}.sub{background:#222d44;color:#e7efff}.status{padding:15px;border-radius:10px;background:#192541;white-space:pre-wrap;overflow-wrap:anywhere}.preview{min-height:220px;background:#080c16;border-radius:12px;display:grid;place-items:center;overflow:hidden;color:#93a2bd;text-align:center;padding:10px}.preview img{max-height:540px;max-width:100%;object-fit:contain}small{color:#abb7d0}.cost{font-size:24px;font-weight:800;color:#71e4dd}.brand{font-size:20px;font-weight:800;letter-spacing:1px}.brand span{color:#9f86ff}#resultLink{display:inline-block;margin-top:12px}[hidden]{display:none!important}@media(max-width:640px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header><div class="brand">NEXORA<span>.AI</span></div><a href="/">Voltar ao Studio</a></header>
+<h1>Teste isolado de movimento</h1>
+<p>Um único clipe de produto de 5 segundos com Kling 2.6 Pro, sem áudio. Nenhuma nova imagem ou tentativa de geração.</p>
+<section><h2>1. Verificar sessão e orçamento</h2><p id="status" class="status" role="status" aria-live="polite">Nenhum pedido de geração enviado.</p><button id="check" class="sub">Verificar autorização (gratuito)</button></section>
+<section><h2>2. Enviar a imagem já gerada</h2><div class="row"><div><label for="photo">Imagem JPG, PNG ou WebP, até 5 MB</label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><label for="kind">Tipo de produto</label><select id="kind"><option value="rigid">Embalagem, eletrônico ou objeto</option><option value="timepiece" selected>Relógio ou joia</option><option value="wear">Vestuário</option><option value="fragrance">Perfume</option></select><label for="theme">Estilo do nicho</label><select id="theme"><option value="luxury">Luxo</option><option value="tech">Tecnologia</option><option value="fashion">Moda</option><option value="beauty">Beleza</option><option value="home">Casa</option><option value="sport">Esporte</option><option value="food">Alimentos</option><option value="generic">Universal</option></select></div><div><div class="preview" id="sourceBox">Imagem de referência</div></div></div></section>
+<section><h2>3. Gerar apenas uma vez</h2><div class="cost">US$ 0,35</div><p>Estimativa de um clipe de 5 segundos, sem áudio. O servidor deve confirmar a reserva anterior de US$ 0,15, o teto acumulado de US$ 0,50 e US$ 0,35 disponíveis para este clipe.</p><label><input type="checkbox" id="consent"> Autorizo uma geração de um clipe de 5 segundos, sem repetição.</label><button id="generate" disabled>Gerar clipe de teste</button><p><small>Não atualize a página durante o processamento. Se houver falha ou resposta incerta, não repita a geração até conferir o fornecedor.</small></p></section>
+<section><h2>Resultado</h2><div id="resultBox" class="preview">O clipe aparecerá aqui.</div><a id="resultLink" target="_blank" rel="noopener noreferrer" hidden>Abrir vídeo gerado</a></section>
+</main>
+<script>
+"use strict";
+const PILOT_HOST="nexora-release-candidate-202.nexora-ai-czd.pages.dev";
+const $=id=>document.getElementById(id);
+const cost=0.35, totalCap=0.50, prior=0.15;
+let bearer="", session="", image="", ready=false, busy=false, attempted=false, reading=false;
+let revision=0;
+const say=msg=>{$("status").textContent=msg;};
+const isPilot=()=>location.protocol==="https:"&&location.host===PILOT_HOST;
+function render(){
+  $("check").disabled=!isPilot()||busy||attempted;
+  $("generate").disabled=!isPilot()||!ready||!image||reading||busy||attempted||!$("consent").checked;
+  for(const id of ["photo","kind","theme","consent"]) $(id).disabled=busy||attempted;
+}
+async function call(body, paid=false){
+  const h={"Content-Type":"application/json",Authorization:"Bearer "+bearer};
+  if(paid)h["x-nx-intent"]="user";
+  const res=await fetch("/api/generate",{method:"POST",cache:"no-store",headers:h,body:JSON.stringify(body),redirect:"error"});
+  const d=await res.json();
+  if(!res.ok||d.error)throw new Error(String(d.error||d.code||("HTTP "+res.status)));
+  return d;
+}
+async function check(){
+  if(!isPilot()||busy||attempted)return;
+  busy=true;ready=false;session="";bearer="";render();
+  try{
+    const res=await fetch("/api/me",{cache:"no-store",redirect:"error"});
+    const d=await res.json();
+    if(!res.ok||!d.publicConfig?.supabaseUrl)throw new Error("Configuração de autenticação indisponível.");
+    const url=new URL(d.publicConfig.supabaseUrl);
+    if(url.protocol!=="https:"||!url.hostname.endsWith(".supabase.co"))throw new Error("Configuração de autenticação inválida.");
+    const key="sb-"+url.hostname.split(".")[0]+"-auth-token";
+    const auth=JSON.parse(localStorage.getItem(key)||"null");
+    if(!auth?.access_token)throw new Error("Entre no Studio com a conta piloto e volte a esta página.");
+    bearer=auth.access_token;
+    const start=await call({action:"v5_start",durationSec:10});
+    if(!start.ok||!start.token||start.charged!==0)throw new Error("Sessão não confirmada.");
+    session=start.token;
+    const budget=await call({action:"v5_budget",token:session});
+    if(!budget.ok||budget.strict!==true||budget.charged!==0||budget.cap!==totalCap||budget.capRun!==cost||budget.spentPool!==prior||budget.spentRun!==0||Math.round(budget.remainingPool*100)!==35||budget.remainingRun!==cost)
+      throw new Error("Teste bloqueado: a reserva anterior e os novos limites devem corresponder a US$ 0,15 já reservados, US$ 0,50 no pool e US$ 0,35 disponíveis nesta sessão.");
+    ready=true;say("Sessão homologada. Autorização financeira conferida: US$ 0,35. Nenhuma geração foi solicitada.");
+  }catch(e){say("Bloqueado: "+e.message+"\nNenhum clipe foi solicitado.");}
+  finally{busy=false;render();}
+}
+function preview(target,url){const img=document.createElement("img");img.alt=target==="sourceBox"?"Imagem de referência do produto":"Imagem de teste gerada";img.src=url;$(target).replaceChildren(img);}
+$("photo").addEventListener("change",async()=>{
+  const rev=++revision, file=$("photo").files[0];image="";reading=true;render();
+  $("sourceBox").textContent="Imagem de referência";
+  try{
+    if(!file)return;
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>5*1024*1024)throw new Error("Selecione JPG, PNG ou WebP de até 5 MB.");
+    const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(new Error("Falha ao ler a foto."));r.readAsDataURL(file);});
+    if(rev!==revision)return;
+    const decoded=new Image();decoded.src=data;await decoded.decode();
+    if(rev!==revision)return;
+    image=data;preview("sourceBox",data);
+  }catch(e){if(rev===revision){$("sourceBox").textContent=e.message;image="";}}
+  finally{if(rev===revision){reading=false;render();}}
+});
+function queueURL(v){const u=new URL(v);if(u.protocol!=="https:"||u.hostname!=="queue.fal.run")throw new Error("Identificador da fila inválido.");return u.href;}
+function resultURL(v){const u=new URL(v);if(u.protocol!=="https:"||!/(^|\.)fal\.(media|run|ai)$/.test(u.hostname))throw new Error("Endereço do resultado inválido.");return u.href;}
+async function generate(){
+  if(!isPilot()||busy||attempted||!ready||!image||reading||!$("consent").checked)return;
+  busy=true;attempted=true;render();const started=Date.now();
+  say("Enviando um único clipe de 5 segundos. Não feche esta página.");
+  const clientRun="pilot-video-"+crypto.randomUUID();
+  try{
+    let r=await call({action:"v5_step",step:"video_bp:0",token:session,clientRun,theme:$("theme").value,kind:$("kind").value,imageUrl:image,salt:0,strict:true},true);
+    if(!r.videoUrl){
+      const statusUrl=queueURL(r.statusUrl),responseUrl=queueURL(r.responseUrl);
+      while(Date.now()-started<600000){
+        await new Promise(resolve=>setTimeout(resolve,3000));
+        r=await call({action:"poll",statusUrl,responseUrl,charged:0});
+        if(r.status==="COMPLETED")break;
+        if(r.status==="FAILED")throw new Error("Fornecedor informou falha.");
+        say("Consultando o único pedido: "+String(r.status||"em andamento")+" · "+Math.round((Date.now()-started)/1000)+" s");
+      }
+    }
+    if(!r.videoUrl)throw new Error("Resultado não confirmado.");
+    const url=resultURL(r.videoUrl);
+    const player=document.createElement("video");player.src=url;player.controls=true;player.playsInline=true;player.preload="metadata";player.style.maxWidth="100%";player.style.maxHeight="540px";$("resultBox").replaceChildren(player);$("resultLink").href=url;$("resultLink").hidden=false;
+    try{await call({action:"v5_job_mark",token:session,clientRun,step:"video_bp:0",state:"done",videoUrl:url});}catch(e){/* A saída continua disponível; não repetir a geração. */}
+    say("Clipe recebido em "+Math.round((Date.now()-started)/1000)+" s. Reserva estimada: US$ 0,35. Confira continuidade do movimento, deformação, estabilidade e cobrança real no fornecedor.");
+  }catch(e){say("Teste interrompido: "+e.message+"\nNão gere novamente. Confira a reserva, cobrança e créditos da conta piloto antes de qualquer nova tentativa.");}
+  finally{busy=false;ready=false;bearer="";session="";render();}
+}
+$("check").addEventListener("click",check);
+$("consent").addEventListener("change",render);
+$("generate").addEventListener("click",generate);
+if(!isPilot())say("Esta página funciona exclusivamente no endereço de homologação.");
+render();
+</script>
+</body></html>
