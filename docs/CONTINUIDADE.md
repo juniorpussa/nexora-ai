@@ -940,3 +940,35 @@ EXATO: conferir visual do preview, continuar FLUX (último estado conhecido
 2338/16437 MiB; não reiniciar), após SHA homologar imagens, PNG, legendas com
 voz paga original; validar P0 no staging e medir custo real 10s antes do checkout.
 Nenhuma chamada de fornecedor, cobrança, geração, publicação ou mudança de main.
+
+### 23/12/2026 20:50 BRT — iPhone aprovado e iluminação reativa global
+
+O proprietário aprovou explicitamente o tamanho do iPhone, timeline e CTA na
+Superprodução ("agora ficou perfeito"). Preservar integralmente essa geometria.
+Solicitou a mesma luz ciano/violeta que acompanha o cursor em todo o site:
+login, apresentação, Studio e respectivos módulos, menus, blocos internos,
+botões, campos, Biblioteca, publicação, modais, rodapé e aviso de responsabilidade.
+Implementado módulo compartilhado nexora-site-glow.js, carregado em index.html,
+creative-intelligence.html, termos.html e privacidade.html. Mantidos os efeitos
+originais do Liquid Glass onde já ativos; preenchimento/borda reativos nos demais
+componentes pintados ou semânticos, inclusive os inseridos dinamicamente. Dois
+overlays reutilizados, pointer-events:none, máximo de um RAF por atualização,
+respeito à rolagem, opção reduzir movimento, touch sem hover e mídia sob o cursor
+com somente borda. Não alterar design, dimensões, ações, idioma, conteúdo ou
+motor de produção; menus nativos do navegador/SO não são estilizados pelo site.
+Node --check e 8 testes de comportamento com DOM simulado passaram, incluindo
+roteamento do cursor, avisos, elementos dinâmicos, mídia, clipping, touch,
+redução de movimento, eventos e carregamento nas quatro páginas. Comparação
+Git confirmou exclusivamente os quatro imports, script e teste. Ainda não é
+homologação visual autenticada; Chromium local indisponível. Proprietário deve
+conferir hover após Ctrl+F5 no notebook, inclusive nas páginas abaixo do fold.
+Commit de código `80555a09fd09040c56c416e2a7ec60974eaacfef`; Cloudflare Deploy successful, prévia imutável
+https://88e5f4c5.nexora-ai-czd.pages.dev/; alias candidato
+https://nexora-release-candidate-202.nexora-ai-czd.pages.dev/. PR #2 draft.
+Produção/main intacta. Nenhum custo, chamada paga, nova geração, alteração
+nas vozes, preços/checkout, banco ou permissões administrativas.
+Próxima ação EXATA: conferir iluminação global e prosseguir com FLUX no notebook
+(último estado informado: acelerador de 4 conexões preservou 2338 MiB de 16437 MiB;
+sem confirmação de conclusão). Após verificação SHA, homologar criação de imagens,
+PNG e legendas usando a narração paga original; seguir bloqueadores P0 e custo
+real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes aceitos.
