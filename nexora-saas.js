@@ -499,7 +499,10 @@
       }
     }
     state.session = next;
-    if (identityChanged) { try { window.__nxMediaLibrary?.onSessionChanged(); } catch (_) {} }
+    if (identityChanged) {
+      try { window.__nxMediaLibrary?.onSessionChanged(); } catch (_) {}
+      try { window.__nxSocialPublisher?.onSessionChanged(); } catch (_) {}
+    }
     renderTopBar();
   }
 

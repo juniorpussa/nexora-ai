@@ -864,3 +864,41 @@ design/produção. PR #2 permanece draft; main preservada.
 Próximo: conferir deploy real do candidato e isolamento/biblioteca no piloto;
 quando FLUX verificado, Imagens 9:16 com produto existente, PNG, legendas;
 somente depois custo completo do comercial de 10s e checkout.
+
+
+### 23/12/2026 — Isolamento da publicação e fila sem disparo implícito
+Durante download FLUX (último estado conhecido: acelerador 4 conexões,
+prefixo 2338/16437 MiB preservado; não há prova de conclusão), auditoria do
+módulo Publicar & Agendar identificou token escolhido por busca genérica,
+criativo mais recente do IndexedDB sem filtro de proprietário, adoção de vídeo
+DOM sem vínculo, rascunhos/conexões/fila mantidos após troca de conta, e botão
+Atualizar disparando run-due (publicação de itens vencidos).
+Correções no candidato: social-publisher.js consome sessão oficial de
+nexora-saas.js, identidade + época; limpa mídia, URL local e formulários/SEO,
+conexões, fila e estado ao trocar conta; filtra cache por proprietário e chave,
+ignora leitura/consulta tardia e seleção superada; usa somente vídeo com
+proveniência registrada ou arquivo/URL explicitamente selecionado, ou entrega
+privada da Minha Biblioteca com vínculo e ID. media-library.js passa contexto
+do produto e binding da sessão; nexora-saas.js notifica os dois módulos.
+Upload e ações verificam a época antes e depois de respostas; pedidos já
+aceitos pelo servidor antes do logout não são cancelados por esta mudança.
+Não adota vídeo antigo sem marca nem armazena aviso OAuth privado; retorno
+OAuth é associado à conta iniciadora e status confirma conexão. SEO usa apenas
+contexto vinculado e campos próprios. O vídeo do Studio com vínculo, mas sem
+ID de biblioteca, usa upload privado no momento de publicar/agendar, em vez de
+reaproveitar URL externa implicitamente; armazenamento pode ter custo.
+Atualizar agora só consulta status; não executa run-due. O endpoint e executor
+cron existentes foram preservados; ausência de CRON_SECRET sinalizada na área
+de agendamento, e existência da flag não prova cron ativo. Confirmar execução
+autenticada em ambiente de teste antes de habilitar publicação comercial.
+Testes novos: node --test tests/social-session-isolation.cjs, 11/11.
+Fixture da regressão afetada nexora-schedule-ui.test.mjs adaptada à sessão
+oficial: 4/4; total 15/15, rede/auth/DOM simulados. node --check nos 3 JS OK.
+Sem publicação, conexão OAuth real, chamada de mídia/voz paga, alteração no
+checkout, design ou produção. PR #2 draft, main preservada; deploy e validação
+real de duas contas/RLS ainda pendentes. Não presumir conclusão do lançamento.
+Próximo EXATO: conferir deploy candidato, verificar isolamento com duas contas
+e status/cron sem publicação. Quando FLUX terminar com SHA verificado, iniciar
+motor 8766 e usar Imagens 9:16 com produto original, avaliar fidelidade e tempo;
+depois PNG e legendas locais. Locução paga original permanece intocada; validar
+comercial de 10 s e custo real completo antes de precificar checkout.

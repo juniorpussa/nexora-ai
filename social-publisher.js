@@ -1,6 +1,6 @@
 // NEXORA.AI -> 📲 Publicar & Agendar (módulo isolado). Carregado pelo index.html com UMA tag <script>.
 // Adiciona uma aba na barra existente e um painel próprio. SOMENTE LÊ o que os estúdios já produziram:
-//   vídeo da Superprodução (#outPlayer.src) e último criativo do Creative Studio (IndexedDB "ci_scene_cache", somente leitura).
+//   vídeo da Superprodução com proveniência da sessão e criativo do Creative Studio da conta atual (IndexedDB, somente leitura).
 // Nunca chama setMode, nunca altera o DOM/estado do vídeo ou do Creative Studio e nunca usa API paga: só /api/social.
 (function () {
   "use strict";
@@ -77,27 +77,46 @@
     (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return e;
   }
-  function token() {
-    try { var k = Object.keys(localStorage).find(function (x) { return x.indexOf("auth-token") >= 0; }); if (k) return JSON.parse(localStorage.getItem(k)).access_token || ""; } catch (e) {}
-    return "";
+  // Usa a sessão oficial do Studio, sem procurar tokens arbitrários no armazenamento.
+  function session(){return window.NexoraSaas?.librarySession?.() || {owner:"",epoch:-1,token:""};}
+  function current(binding){var a=session();return !!(binding&&binding.owner&&a.token&&a.owner===binding.owner&&a.epoch===binding.epoch);}
+  var statusVersion=0, selectionVersion=0;
+  function clearMedia(){var m=state.media;state.media=null;if(m?.ownedObjectUrl)try{URL.revokeObjectURL(m.src);}catch(_){}}
+  function syncIdentity(){
+    var a=session();
+    if(state.owner===a.owner&&state.epoch===a.epoch)return false;
+    state.owner=a.owner;state.epoch=a.epoch;statusVersion++;selectionVersion++;
+    clearMedia();state.conns={};state.cfg={};state.queue=[];state.busy=false;
+    ["spFile","spUrl","spProduct","spTitle","spCaption","spKeywords","spTags"].forEach(function(id){var e=$(id);if(e){e.value="";e.removeAttribute("data-dirty");}});
+    ["spCards","spSlots","spQueue"].forEach(function(id){var e=$(id);if(e)e.textContent="";});
+    if($("spSchedule"))$("spSchedule").hidden=true;
+    $("spScheduleToggle")?.setAttribute("aria-expanded","false");
+    ["spNow","spScheduleToggle","spConfirmSchedule","spRefresh"].forEach(function(id){var e=$(id);if(e)e.disabled=false;});
+    msg("");banner("");renderMedia();renderCards();renderQueue();showCronStatus(null);
+    return true;
   }
-  function api(body) {
-    var t = token();
-    if (!t) return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar o módulo."), { code: "NAO_AUTENTICADO" }));
-    return fetch("/api/social", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify(body) }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.ok) throw Object.assign(new Error(d.message || d.code || "Falha HTTP " + r.status), { code: d.code, data: d }); return d; });
+  function api(body,binding) {
+    var a=session(), expected=binding||a;
+    if(!a.token)return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar o módulo."),{code:"NAO_AUTENTICADO"}));
+    if(!current(expected))return Promise.reject(Error("Sessão alterada"));
+    return fetch("/api/social",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+a.token},body:JSON.stringify(body)}).then(function(r){
+      return r.json().catch(function(){return {};}).then(function(d){
+        if(!current(expected))throw Error("Sessão alterada");
+        if(!r.ok||!d.ok)throw Object.assign(new Error(d.message||d.code||"Falha HTTP "+r.status),{code:d.code,data:d});return d;
+      });
     });
   }
   function uploadLocal(m) {
-    var t = token();
-    if (!t) return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar o módulo."), { code: "NAO_AUTENTICADO" }));
-    return fetch(m.src).then(function (r) { if(!r.ok)throw new Error("Mídia indisponível");return r.blob(); }).then(function (blob) {
-      var type = (blob.type || "").split(";")[0] || (m.type === "video" ? "video/mp4" : "image/png");
-      if (blob.size > 50 * 1024 * 1024) throw Object.assign(new Error("Arquivo acima de 50 MB."), { code: "ARQUIVO_GRANDE" });
-      return fetch("/api/social?action=upload-media", { method: "POST", headers: { "Content-Type": type, Authorization: "Bearer " + t, "x-file-name": encodeURIComponent(m.name || (m.type === "video" ? "nexora-video" : "nexora-criativo")) }, body: blob });
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.ok || !/^nx-social:social\//.test(d.ref || "")) throw Object.assign(new Error(d.message || d.code || "Falha no upload (HTTP " + r.status + ")"), { code: d.code }); return d.ref; });
-    });
+    if(!current(m))return Promise.reject(Error("Sessão alterada"));
+    return fetch(m.src).then(function(r){if(!r.ok)throw Error("Mídia indisponível");return r.blob();}).then(function(blob){
+      if(!current(m)||state.media!==m)throw Error("Sessão ou mídia alterada");
+      var a=session(), type=(blob.type||"").split(";")[0]||(m.type==="video"?"video/mp4":"image/png");
+      if(blob.size>50*1024*1024)throw Object.assign(Error("Arquivo acima de 50 MB."),{code:"ARQUIVO_GRANDE"});
+      return fetch("/api/social?action=upload-media",{method:"POST",headers:{"Content-Type":type,Authorization:"Bearer "+a.token,"x-file-name":encodeURIComponent(m.name||(m.type==="video"?"nexora-video":"nexora-criativo"))},body:blob});
+    }).then(function(r){return r.json().catch(function(){return {};}).then(function(d){
+      if(!current(m)||state.media!==m)throw Error("Sessão ou mídia alterada");
+      if(!r.ok||!d.ok||!/^nx-social:social\//.test(d.ref||""))throw Object.assign(Error(d.message||d.code||"Falha no upload"),{code:d.code});return d.ref;
+    });});
   }
   var ERR = {
     DATA_INVALIDA: "Escolha uma data e hora válidas.", HORARIOS_INVALIDOS: "Escolha de 1 a 30 horários.", AGENDAMENTO_DISTANTE: "Escolha um horário dentro dos próximos 366 dias.",
@@ -115,12 +134,13 @@
     var b = $("spBanner"); if (!b) return;
     b.textContent = text || ""; b.className = "sp-msg" + (kind ? " " + kind : ""); b.hidden = !text;
     if (text) b.appendChild(h("button", { type: "button", text: "✕ Fechar", style: "margin-left:10px", onclick: function () { banner(""); try { sessionStorage.removeItem("nxSpBanner"); } catch (e) {} } }));
-    try { if (text) sessionStorage.setItem("nxSpBanner", JSON.stringify([text, kind || ""])); } catch (e) {}
+    try { sessionStorage.removeItem("nxSpBanner"); } catch (e) {}
   }
   function msg(text, kind) { var m = $("spMsg"); if (!m) return; m.textContent = text || ""; m.className = "sp-msg" + (kind ? " " + kind : ""); m.hidden = !text; }
 
   // ---------- mídia herdada (somente leitura) ----------
-  function lastCreative() {
+  function lastCreative(binding) {
+    if(!current(binding))return Promise.resolve(null);
     return new Promise(function (resolve) {
       try {
         var req = indexedDB.open("ci_scene_cache", 1);
@@ -130,50 +150,52 @@
           var db = req.result, best = null;
           try {
             var cur = db.transaction("posters").objectStore("posters").openCursor();
-            cur.onsuccess = function () { var c = cur.result; if (c) { if (c.value && c.value.data && (!best || c.value.ts > best.ts)) best = c.value; c.continue(); } else { db.close(); resolve(best); } };
+            cur.onsuccess = function () { var c = cur.result; if (c) { if(current(binding)&&c.value?.owner===binding.owner&&String(c.key).startsWith(binding.owner+"|")&&c.value.data&&(!best||c.value.ts>best.ts))best=c.value; c.continue(); } else { db.close(); resolve(current(binding)?best:null); } };
             cur.onerror = function () { db.close(); resolve(null); };
           } catch (e) { db.close(); resolve(null); }
         };
       } catch (e) { resolve(null); }
     });
   }
-  function setMedia(m) { m.owner=libraryOwner(); state.media = m; renderMedia(); genSeo(false); }
+  function setMedia(m,binding) {
+    syncIdentity();if(!current(binding))return false;
+    selectionVersion++;clearMedia();state.media=Object.assign(m,{owner:binding.owner,epoch:binding.epoch});renderMedia();genSeo(false);return true;
+  }
   function useVideo() {
-    var p = $("outPlayer"), src = p && p.getAttribute("src");
-    if (!src) { msg("Ainda não há vídeo gerado na Superprodução nesta sessão.", "err"); return; }
-    setMedia({ type: "video", src: src, source: "Superprodução", pub: /^https:/.test(src) ? src : "" });
+    var a=session(), p=$("outPlayer"), src=p&&p.getAttribute("src");
+    var context=src&&window.NX_ML_CONTEXT_FOR?.(src);
+    if(!current(a)||!context){msg("Use um vídeo vinculado à sua sessão ou selecione-o na biblioteca.","err");return;}
+    setMedia({type:"video",src:src,source:"Superprodução",pub:"",context:context},a);
   }
   function useCreative() {
-    lastCreative().then(function (r) {
-      if (!r) { msg("Nenhum criativo do Creative Studio encontrado neste navegador.", "err"); return; }
-      setMedia({ type: "image", src: r.data, source: "Creative Studio", pub: "" });
+    syncIdentity();var a=session(), version=++selectionVersion;
+    lastCreative(a).then(function(r){
+      if(!current(a)||version!==selectionVersion)return;
+      if(!r){msg("Nenhum criativo desta conta foi encontrado neste navegador.","err");return;}
+      setMedia({type:"image",src:r.data,source:"Creative Studio",pub:"",name:r.name||"",context:r.productContext||{}},a);
     });
   }
   function useFile(ev) {
-    var f = ev.target.files && ev.target.files[0]; if (!f) return;
-    setMedia({ type: /^video\//.test(f.type) ? "video" : "image", src: URL.createObjectURL(f), source: "Arquivo: " + f.name, pub: "", name: f.name });
+    var a=session(),f=ev.target.files&&ev.target.files[0];if(!f||!current(a))return;
+    setMedia({type:/^video\//.test(f.type)?"video":"image",src:URL.createObjectURL(f),source:"Arquivo: "+f.name,pub:"",name:f.name,ownedObjectUrl:true},a);
   }
   function useUrl() {
-    var u = val("spUrl");
-    if (!/^https:\/\/[^\s]+$/i.test(u)) { msg("Cole uma URL pública começando com https://", "err"); return; }
-    setMedia({ type: /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u) ? "video" : "image", src: u, source: "URL pública", pub: u });
-  }
-  function libraryOwner() {
-    try { var p=token().split(".")[1].replace(/-/g,"+").replace(/_/g,"/"); return JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,"="))).sub||""; }catch(_){return "";}
+    var a=session(),u=val("spUrl");if(!current(a))return;
+    if(!/^https:\/\/[^\s]+$/i.test(u)){msg("Cole uma URL pública começando com https://","err");return;}
+    setMedia({type:/\.(mp4|mov|webm|m4v)(\?|$)/i.test(u)?"video":"image",src:u,source:"URL pública",pub:u},a);
   }
   function libraryDownload(m) {
-    var uid=libraryOwner();
-    if(!uid||m.owner!==uid){msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
-    fetch("/api/media-library?id="+encodeURIComponent(m.libraryId)+"&limit=1",{headers:{Authorization:"Bearer "+token()}})
-      .then(function(r){if(!r.ok)throw new Error("Mídia indisponível");return r.json();})
-      .then(function(d){var row=d.items&&d.items[0];if(!row||!row.file_url||uid!==libraryOwner())throw new Error("Mídia indisponível");return fetch(row.file_url);})
-      .then(function(r){if(!r.ok)throw new Error("Mídia indisponível");return r.blob();})
-      .then(function(b){if(uid!==libraryOwner())throw new Error("Sessão alterada");var url=URL.createObjectURL(b),a=h("a",{href:url,download:m.name||"nexora"});document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},4000);})
-      .catch(function(e){msg(e.message,"err");});
+    if(!current(m)){msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
+    fetch("/api/media-library?id="+encodeURIComponent(m.libraryId)+"&limit=1",{headers:{Authorization:"Bearer "+session().token}})
+      .then(function(r){if(!r.ok||!current(m))throw Error("Mídia indisponível");return r.json();})
+      .then(function(d){var row=d.items&&d.items[0];if(!row||!row.file_url||!current(m))throw Error("Mídia indisponível");return fetch(row.file_url);})
+      .then(function(r){if(!r.ok||!current(m))throw Error("Mídia indisponível");return r.blob();})
+      .then(function(b){if(!current(m))throw Error("Sessão alterada");var url=URL.createObjectURL(b),a=h("a",{href:url,download:m.name||"nexora"});document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},4000);})
+      .catch(function(e){if(current(m))msg(e.message,"err");});
   }
   function renderMedia() {
-    var box = $("spMedia"), m = state.media; box.textContent = "";
-    if(m&&m.owner!==libraryOwner()){state.media=null;m=null;}
+    var box = $("spMedia"), m = state.media; if(!box)return; box.textContent = "";
+    if(m&&!current(m)){clearMedia();m=null;}
     if (!m) { box.appendChild(h("span", { class: "sp-hint", text: "Nenhuma mídia selecionada. Use um dos botões acima." })); return; }
     box.appendChild(m.type === "video" ? h("video", { src: m.src, controls: "", muted: "", playsinline: "" }) : h("img", { src: m.src, alt: "Prévia" }));
     var typeSel = h("select", { id: "spType", onchange: function () { state.media.type = this.value; renderCards(); } }, [h("option", { value: "video", text: "Tipo: vídeo" }), h("option", { value: "image", text: "Tipo: imagem" })]);
@@ -188,21 +210,20 @@
   }
 
   // ---------- legenda SEO + hashtags (local, grátis, sem inventar preço/promessa) ----------
-  function niche() { try { var p = window.NEXORA_GET_NICHE_PROFILE && window.NEXORA_GET_NICHE_PROFILE(); if (p && p.nome && !/universal/i.test(String(p.id || "") + p.nome)) return String(p.nome); } catch (e) {} return ""; }
   function slug(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase(); }
   // Termos proibidos/arriscados (anti-ban TikTok Shop): preço, desconto, escassez falsa, promessas enganosas, "link na bio".
   var BANNED = /R\$\s?\d[\d.,]*|\d+\s?%|(^|[^\p{L}\p{N}])(desconto|descontos|promo[cç][aã]o|oferta|ofertas|cupom|gr[aá]tis|frete|[uú]ltimas? unidades?|estoque|garantid[oa]|milagr\w*|cura|curar|imperd[ií]vel|compre j[aá]|link na bio|black friday|pre[cç]o|pre[cç]os|barat\w*)(?![\p{L}\p{N}])/giu;
   function clean(t) { return String(t || "").replace(BANNED, "$1").replace(/[ \t]{2,}/g, " ").replace(/\s+([.,!?])/g, "$1").trim(); }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function uniq(a) { var seen = {}; return a.filter(function (x) { var k = x.toLowerCase(); if (!x || seen[k]) return false; seen[k] = 1; return true; }); }
-  // Contexto: nome do produto (campo do estúdio/painel, ou nome do arquivo), nicho detectado e roteiro/narração já existentes (somente leitura).
+  // Contexto: apenas os dados da mídia vinculada e os campos deste painel.
   function seoContext() {
-    var m = state.media, name = clean(val("spProduct") || val("inlineProductName"));
+    var m=current(state.media)?state.media:null, context=m?.context||{}, name=clean(val("spProduct")||context.name||"");
     if (!name && m && m.name) name = clean(m.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/\d{6,}/g, ""));
     if (!name) name = "Achado do dia";
-    var script = clean(val("inlineVoiceScript") || val("labVoiceScript") || val("studioVoiceScript")).replace(/\s+/g, " ");
+    var script=clean(context.description||"").replace(/\s+/g," ");
     var sent = (script.match(/[^.!?]+[.!?]?/g) || []).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 12; }).slice(0, 2).join(" ").slice(0, 220);
-    return { name: name.slice(0, 60), niche: clean(niche()), script: sent };
+    return { name: name.slice(0, 60), niche: clean(context.niche||""), script: sent };
   }
   function buildSeo() {
     var c = seoContext(), n = c.niche, name = c.name, low = n.toLowerCase();
@@ -219,6 +240,7 @@
   var SEO_IDS = ["spTitle", "spCaption", "spKeywords", "spTags"];
   // force=true (botão): sobrescreve tudo. force=false (automático): só preenche campos que o usuário ainda não editou.
   function genSeo(force) {
+    if(!current(session()))return;
     try {
       var r = buildSeo(), map = { spTitle: r.title, spCaption: r.desc, spKeywords: r.kws, spTags: r.tags };
       SEO_IDS.forEach(function (id) { var e = $(id); if (!e) return; if (force === true) e.removeAttribute("data-dirty"); if (e.getAttribute("data-dirty") !== "1") e.value = map[id]; });
@@ -248,12 +270,18 @@
     if ($("spSlots")) showSlotCount();
   }
   function connect(platform) {
+    var a=session();if(!current(a))return;
     msg("Abrindo autorização oficial da rede…");
-    api({ action: "oauth-start", platform: platform }).then(function (d) { location.href = d.url; }).catch(function (e) { msg(errMsg(e.code || e.message), "err"); });
+    api({action:"oauth-start",platform:platform},a).then(function(d){
+      if(!current(a))return;
+      try{sessionStorage.setItem("nxSpOAuthOwner",a.owner);}catch(_){}
+      location.href=d.url;
+    }).catch(function(e){if(current(a))msg(errMsg(e.code||e.message),"err");});
   }
   function disconnect(platform) {
+    var a=session();if(!current(a))return;
     if (!confirm("Desconectar " + platform + "? Posts agendados dessa rede passarão a gerar o pacote manual.")) return;
-    api({ action: "disconnect", platform: platform }).then(function () { msg("Rede desconectada.", "ok"); refresh(); }).catch(function (e) { msg(errMsg(e.code || e.message), "err"); });
+    api({action:"disconnect",platform:platform},a).then(function(){if(current(a)){msg("Rede desconectada.","ok");return refresh();}}).catch(function(e){if(current(a))msg(errMsg(e.code||e.message),"err");});
   }
 
   // ---------- publicar / agendar ----------
@@ -316,9 +344,9 @@
   }
   function hashtagList() { return val("spTags").split(/[\s,]+/).filter(Boolean); }
   function submit(schedule) {
-    if (state.busy) return;
+    var a=session();if(state.busy||!current(a))return;
     var plats = selected(), m = state.media;
-    if(m&&m.owner!==libraryOwner()){state.media=null;renderMedia();msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
+    if(m&&!current(m)){clearMedia();renderMedia();msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
     if (!m) { msg("Selecione a mídia (vídeo, criativo, arquivo ou URL).", "err"); return; }
     if (!plats.length) { msg("Marque ao menos uma rede.", "err"); return; }
     var caption=val("spCaption");
@@ -337,11 +365,12 @@
     var ready;
     if (m.libraryId || m.socialRef) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(null); }
     else if (m.pub) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(m.pub); }
-    else { msg("Enviando mídia para nuvem de publicação..."); ready = uploadLocal(m).then(function (u) { if(m.owner!==libraryOwner()||state.media!==m)throw new Error("Sessão ou mídia alterada"); m.socialRef = u; msg(schedule ? "Mídia enviada. Agendando…" : "Mídia enviada. Publicando…"); renderMedia(); return null; }); }
+    else { msg("Enviando mídia para nuvem de publicação..."); ready = uploadLocal(m).then(function (u) { if(!current(m)||state.media!==m)throw new Error("Sessão ou mídia alterada"); m.socialRef = u; msg(schedule ? "Mídia enviada. Agendando…" : "Mídia enviada. Publicando…"); renderMedia(); return null; }); }
     ready.then(function(pubUrl){
-      if(m.owner!==libraryOwner()||state.media!==m)throw new Error("Sessão ou mídia alterada");
-      return api(Object.assign(payload,{mediaUrl:pubUrl,libraryId:m.libraryId||undefined,socialRef:m.socialRef||undefined}));
+      if(!current(m)||state.media!==m)throw new Error("Sessão ou mídia alterada");
+      return api(Object.assign(payload,{mediaUrl:pubUrl,libraryId:m.libraryId||undefined,socialRef:m.socialRef||undefined}),a);
     }).then(function(d){
+      if(!current(a))return;
       if(schedule){
         if(d.scheduled!==true||!Array.isArray(d.results)||d.results.length!==times.length*plats.length)throw new Error("LOTE_NAO_CONFIRMADO");
         var expected=new Set(times.flatMap(function(t){return plats.map(function(p){return p+"|"+t;});}));
@@ -355,25 +384,29 @@
       msg(lines.join("\n")+(manual?"\nUse “Baixar mídia” e “Copiar legenda” para publicar manualmente.":""),d.results.every(function(r){return r.status!=="failed";})?"ok":"err");
       return loadStatus();
     }).catch(function(e){
+      if(!current(a))return;
       msg(errMsg(e.code||e.message,e.message),"err");
       if(schedule && (e.code==="AGENDAMENTO_DUPLICADO"||e.code==="LOTE_NAO_CONFIRMADO"||e.code==="LOTE_INDISPONIVEL"||!e.code)) return loadStatus();
-    }).then(function(){setPublishBusy(false);});
+    }).then(function(){if(current(a))setPublishBusy(false);});
   }
   function cancelScheduled(q, btn) {
+    var a=session();if(!current(a)||!state.queue.includes(q))return;
     if (btn.disabled || !window.confirm("Cancelar este agendamento? A publicação permanecerá no histórico.")) return;
     btn.disabled = true;
-    api({ action: "cancel-scheduled", postId: q.id }).then(function (d) {
+    api({action:"cancel-scheduled",postId:q.id},a).then(function(d){
+      if(!current(a))return;
       if (d.status !== "cancelled" || d.postId !== q.id) throw new Error("Cancelamento não confirmado.");
       q.status = "cancelled"; renderQueue(); msg("Agendamento cancelado. Histórico preservado.", "ok");
       return loadStatus();
     }).catch(function (e) {
+      if(!current(a))return;
       var detail = { ID_INVALIDO: "Agendamento inválido.", AGENDAMENTO_NAO_CANCELAVEL: "Agendamento indisponível ou já em processamento.", CANCELAMENTO_INDISPONIVEL: "Não foi possível confirmar o cancelamento. Atualize a fila." };
       msg(detail[e.code] || errMsg(e.code || e.message), "err");
       return loadStatus();
     }).then(function () { btn.disabled = false; });
   }
   function renderQueue() {
-    var box = $("spQueue"); box.textContent = "";
+    var box=$("spQueue");if(!box)return;box.textContent="";
     if (!state.queue.length) { box.appendChild(h("span", { class: "sp-hint", text: "Nenhuma publicação ainda." })); return; }
     var L = { pending: "Agendado ⏰", published: "Publicado ✅", failed: "Falhou ❌", ready_manual: "Pacote pronto 📦", cancelled: "Cancelado" };
     var tb = h("tbody");
@@ -388,21 +421,25 @@
     });
     box.appendChild(h("table", { class: "sp-q" }, [h("thead", {}, [h("tr", {}, ["Rede", "Status", "Quando", "Detalhes", "Ações"].map(function (t) { return h("th", { text: t }); }))]), tb]));
   }
-  function loadStatus() {
-    return api({ action: "status" }).then(function (d) {
-      state.cfg = d.configured || {}; state.conns = {};
-      (d.connections || []).forEach(function (c) { if (c.status === "connected") state.conns[c.platform] = c; });
-      state.queue = d.queue || []; renderCards(); renderQueue();
-    }).catch(function (e) { renderCards(); renderQueue(); if (e.code !== "NAO_AUTENTICADO") msg(errMsg(e.code || e.message), "err"); else msg(errMsg(e.code), "err"); });
+  function showCronStatus(configured) {
+    var el=$("spZone");if(!el)return;
+    el.textContent="Fuso horário: "+(Intl.DateTimeFormat().resolvedOptions().timeZone||"local do dispositivo")+(configured===false?" · Atenção: executor de agendamentos não configurado.":"");
   }
-  // Processa os agendados vencidos do usuário (falha silenciosa) e só então lista a fila; o botão nunca fica preso.
+  function loadStatus() {
+    syncIdentity();var a=session(), version=++statusVersion;
+    if(!current(a))return Promise.resolve();
+    return api({action:"status"},a).then(function(d){
+      if(!current(a)||version!==statusVersion)return;
+      state.cfg=d.configured||{};state.conns={};
+      (d.connections||[]).forEach(function(c){if(c.status==="connected")state.conns[c.platform]=c;});
+      state.queue=d.queue||[];renderCards();renderQueue();
+      showCronStatus(d.cronConfigured);
+    }).catch(function(e){if(current(a)&&version===statusVersion){renderCards();renderQueue();msg(errMsg(e.code||e.message),"err");}});
+  }
+  // Status é somente leitura. O executor de agendamentos é separado (cron autenticado).
   function refresh() {
-    var btn = $("spRefresh");
-    if (btn) btn.disabled = true;
-    return Promise.resolve().then(function () { return api({ action: "run-due" }).catch(function () {}); })
-      .then(loadStatus)
-      .catch(function () {})
-      .then(function () { if (btn) btn.disabled = false; });
+    syncIdentity();var a=session(),btn=$("spRefresh");if(btn)btn.disabled=true;
+    return loadStatus().finally(function(){if(btn&&(current(a)||!a.token))btn.disabled=false;});
   }
 
   // ---------- painel ----------
@@ -421,7 +458,7 @@
       '<div class="sp-row"><button type="button" id="spUseVideo">🎬 Último vídeo da Superprodução</button><button type="button" id="spUseCreative">🎨 Último criativo do Creative Studio</button><label>📁 <input type="file" id="spFile" accept="video/*,image/*"></label></div>' +
       '<div class="sp-row"><input type="url" id="spUrl" placeholder="https://… URL pública da mídia" style="flex:1;min-width:220px"><button type="button" id="spUseUrl">Usar URL</button></div>' +
       '<div class="sp-media" id="spMedia"></div><div class="sp-grid" id="spCards"></div>' +
-      '<div class="sp-row"><input type="text" id="spProduct" placeholder="Nome do produto (opcional se já preenchido no estúdio)" style="flex:1;min-width:220px"><button type="button" id="spSeo">✨ Regerar SEO Completo</button><button type="button" id="spCopy">📋 Copiar tudo</button></div>' +
+      '<div class="sp-row"><input type="text" id="spProduct" placeholder="Nome do produto (opcional se já vinculado à mídia)" style="flex:1;min-width:220px"><button type="button" id="spSeo">✨ Regerar SEO Completo</button><button type="button" id="spCopy">📋 Copiar tudo</button></div>' +
       '<label class="sp-lbl" for="spTitle">Título SEO <small>(YouTube e cabeçalho · máx. 100)</small></label><input type="text" id="spTitle" maxlength="100" placeholder="Título SEO" style="width:100%;box-sizing:border-box">' +
       '<label class="sp-lbl" for="spCaption">Descrição Otimizada <small>(gancho, benefícios e CTA)</small></label><textarea id="spCaption" maxlength="2200" placeholder="Descrição Otimizada"></textarea>' +
       '<label class="sp-lbl" for="spKeywords">Palavras-chave SEO <small>(separadas por vírgula)</small></label><input type="text" id="spKeywords" placeholder="palavra 1, palavra 2, palavra 3" style="width:100%;box-sizing:border-box">' +
@@ -435,34 +472,36 @@
     $("spUseVideo").onclick = useVideo; $("spUseCreative").onclick = useCreative; $("spFile").onchange = useFile; $("spUseUrl").onclick = useUrl;
     $("spSeo").onclick = function () { genSeo(true); };
     SEO_IDS.forEach(function (id) { $(id).addEventListener("input", function () { this.setAttribute("data-dirty", "1"); }); }); $("spNow").onclick = function(){submit(false);}; $("spScheduleToggle").onclick = function(){toggleSchedule();}; $("spAddSlot").onclick=function(){addSlot();}; $("spConfirmSchedule").onclick=function(){submit(true);}; $("spCards").addEventListener("change",showSlotCount); $("spRefresh").onclick = refresh;
-    $("spCopy").onclick = function () { var t = [val("spTitle"), val("spCaption"), val("spKeywords") && "Palavras-chave: " + val("spKeywords"), val("spTags")].filter(Boolean).join("\n\n"); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg("SEO copiado (título, descrição, palavras-chave e hashtags).", "ok"); }, function () { $("spCaption").select(); msg("Selecione e copie manualmente (Ctrl+C).", "err"); }); };
+    $("spCopy").onclick = function () { var a=session();if(!current(a))return;var t = [val("spTitle"), val("spCaption"), val("spKeywords") && "Palavras-chave: " + val("spKeywords"), val("spTags")].filter(Boolean).join("\n\n"); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { if(current(a))msg("SEO copiado (título, descrição, palavras-chave e hashtags).", "ok"); }, function () { if(!current(a))return;$("spCaption").select(); msg("Selecione e copie manualmente (Ctrl+C).", "err"); }); };
     // Qualquer outra aba da barra apenas fecha este painel; o handler original dela continua intacto.
     nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && state.opened) close(); }, true);
-    $("spZone").textContent = "Fuso horário: " + (Intl.DateTimeFormat().resolvedOptions().timeZone || "local do dispositivo");
+    showCronStatus(null);
     renderMedia(); toggleSchedule(false);
-    try { var sb = JSON.parse(sessionStorage.getItem("nxSpBanner") || "null"); if (sb && !/[?&]social_(connected|error)=/.test(location.search)) { open(); banner(sb[0], sb[1]); } } catch (e) {}
-    var q = new URLSearchParams(location.search), ok = q.get("social_connected"), er = q.get("social_error"), det = q.get("social_detail");
-    if (ok || er) {
-      open();
-      banner(ok ? "✅ Conta conectada com sucesso: " + ok : "❌ Não foi possível conectar: " + errMsg(er) + (er ? " [" + er + "]" : "") + (det ? "\nDetalhe: " + det : ""), ok ? "ok" : "err");
-      try { panel.scrollIntoView({ block: "start" }); } catch (e) {}
-      try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+    var q=new URLSearchParams(location.search), callback={ok:q.get("social_connected"),error:q.get("social_error")};
+    if(callback.ok||callback.error){try{history.replaceState(null,"",location.pathname+location.hash);}catch(_){}}
+    function handleCallback(){
+      if(!callback.ok&&!callback.error)return;
+      var a=session();if(!current(a))return;
+      var intended="";try{intended=sessionStorage.getItem("nxSpOAuthOwner")||"";sessionStorage.removeItem("nxSpOAuthOwner");}catch(_){}
+      if(intended===a.owner){
+        open();
+        // O status consultado no servidor confirma ou não a conexão.
+        banner(callback.ok?"Autorização retornou. Confira a conexão na lista.":"Não foi possível confirmar a autorização. Tente novamente.",callback.ok?"ok":"err");
+      }
+      callback={};
     }
-    // API para outros módulos (ex.: Minha Biblioteca): abre a aba com a mídia já pronta (URL pública) e dispara o SEO automático.
-    window.__nxSocialPublisher = { open: open, close: close, useMedia: function (m) {
-      if (!m || !/^https:\/\//.test(m.url || "")) return false;
+    window.__nxSocialPublisher={open:open,close:close,onSessionChanged:function(){if(syncIdentity()&&state.opened)refresh();handleCallback();},useMedia:function(m){
+      if(!m||!current(m.binding)||!m.libraryId||!/^https:\/\//.test(m.url||""))return false;
       open();
-      if (m.title && $("spProduct")) $("spProduct").value = String(m.title).slice(0, 80);
-      SEO_IDS.forEach(function (id) { var e = $(id); if (e) e.removeAttribute("data-dirty"); });
-      setMedia({ type: m.type === "image" ? "image" : "video", src: m.url, source: m.source || "Minha Biblioteca", pub: m.libraryId ? "" : m.url, libraryId: m.libraryId || "", owner:libraryOwner(), name: m.title || "" });
-      return true;
-    } };
+      if($("spProduct"))$("spProduct").value=String(m.context?.name||m.title||"").slice(0,80);
+      SEO_IDS.forEach(function(id){var e=$(id);if(e)e.removeAttribute("data-dirty");});
+      return setMedia({type:m.type==="image"?"image":"video",src:m.url,source:m.source||"Minha Biblioteca",pub:"",libraryId:m.libraryId,name:m.title||"",context:m.context||{}},m.binding);
+    }};
+    syncIdentity();handleCallback();
   }
   function open() {
-    if (state.opened) return; state.opened = true;
-    if(state.media&&state.media.owner!==libraryOwner()){state.media=null;renderMedia();}
+    syncIdentity();if(state.opened)return;state.opened=true;
     document.body.classList.add("nx-sp-open"); panel.hidden = false; tab.classList.add("active");
-    if (!state.media) { var p = $("outPlayer"); if (p && p.getAttribute("src")) useVideo(); }
     refresh(); try { panel.scrollIntoView({ block: "start" }); } catch (e) {}
   }
   function close() {

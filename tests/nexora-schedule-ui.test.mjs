@@ -25,8 +25,8 @@ function fixture() {
  elements.get("spSchedule").hidden=true;elements.get("spChk_youtube").checked=true;elements.get("spChk_tiktok").checked=true;
  elements.get("spCaption").value="Descrição";
  const user="aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",token="x."+btoa(JSON.stringify({sub:user}))+".x";
- const window={confirm:s=>{dialogs.push(s);return answer;}};
- const localStorage={"auth-token":"",getItem:()=>JSON.stringify({access_token:token})};
+ const window={NexoraSaas:{librarySession:()=>({owner:user,token,epoch:1})},confirm:s=>{dialogs.push(s);return answer;}};
+ const localStorage={getItem:()=>{throw Error("unsafe token lookup");}};
  const ctx={window,document:{getElementById:id=>elements.get(id),createElement:tag=>el(tag),createTextNode:s=>s},
   localStorage,Date,Intl,atob,console,fetch:async(url,init)=>{
    assert.equal(url,"/api/social");const b=JSON.parse(init.body);calls.push(b);
@@ -34,7 +34,7 @@ function fixture() {
    return {ok:true,json:async()=>d};
   }};
  vm.runInNewContext(instrumented,ctx);
- const ui=window.testUI;ui.state.media={type:"video",libraryId:"bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",owner:user,source:"Teste"};
+ const ui=window.testUI;ui.state.media={type:"video",libraryId:"bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",owner:user,epoch:1,source:"Teste"};
  return {ui,elements,calls,dialogs,accept(v=true){answer=v;}};
 }
 async function idle(ui){for(let i=0;i<50&&ui.state.busy;i++)await new Promise(r=>setTimeout(r,0));assert.equal(ui.state.busy,false);}

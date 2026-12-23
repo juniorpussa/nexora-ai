@@ -231,7 +231,7 @@
     freshItem(it).then(function(row){
       if(!current(auth)) return;
       close();
-      if (!api.useMedia({ url: row.file_url, libraryId:row.id, type: row.media_type, title: row.title || "", source: "Minha Biblioteca" })) throw new Error("Mídia indisponível.");
+      if (!api.useMedia({ url: row.file_url, libraryId:row.id, type: row.media_type, title: row.title || "", source: "Minha Biblioteca", binding:{owner:auth.owner,epoch:auth.epoch}, context:row.product_context||{} })) throw new Error("Mídia indisponível.");
     }).catch(function(e){if(current(auth))toast(e.message,"err");});
   }
   function download(it) {
