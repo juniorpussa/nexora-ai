@@ -749,3 +749,41 @@ chamada paga; preservar alternativas gratuitas para recorte/OCR/legendas/pós.
 Nenhuma mudança de narração, motor ativo, checkout, main ou deployment.
 Próxima ação permanece aguardar FLUX verificado e teste real local, depois
 PNG e legendas; custo real do comercial de 10s antes de precificação.
+
+
+### 23/12/2026 — Avanço paralelo ao download FLUX: isolamento de sessão no Studio
+
+A versão candidata pública abriu apresentação e login; este navegador está
+deslogado, portanto não foi realizado teste autenticado real de duas contas
+nem provado o deploy do HEAD mais recente. Main V41 preservada. O arquivo
+`ComfyUI_windows_portable_nvidia.7z` foi verificado e a RTX 4050 6 GiB/CUDA
+detectada no notebook; FLUX FP8 em transferência, 200/16437 MiB no último
+print de progresso. Suspensão na tomada configurada para Nunca. Não reiniciar
+downloads, não confundir instalação concluída com homologação da geração.
+
+Correção isolada em `nexora-saas.js`: dados de perfil, extrato, saldo,
+plano e administração limpos ao trocar identidade ou sair; respostas de
+perfil/geração antigas deixam de atualizar a conta atual, inclusive 401
+atrasado. Modal privado invalidado na transição, verificação de identidade e
+permissão após await antes de abrir extrato/admin e antes de salvar ajuste.
+Interceptor somente injeta token nas rotas exatas de geração/me/checkout
+da própria origem, preserva cabeçalhos de Request e ignora saldo de outra
+autorização. Login explícito mantém a interface aprovada, sem troca de
+provedor e sem navegar automaticamente ao Studio. Falhas de perfil não
+exibem dados privados anteriores. Não alterar nem liberar preços, checkout,
+narração paga, qualidade, design ou publicação.
+Novos testes `node --test tests/saas-session-isolation.cjs`: 8 passaram,
+0 falharam, DOM/auth/rede simulados; `node --check nexora-saas.js` válido.
+Não substituem verificação de duas contas reais/RLS e de outros módulos no
+browser; não representam proteção completa, nem implantação confirmada.
+Nenhum gasto de IA, chamada a banco de produção ou mudança de configuração.
+A prévia pública ainda tem promessas de estorno/publicação não plenamente
+homologadas: manter como bloqueadores existentes, sem afirmar prontidão.
+
+Próxima ação EXATA: continuar download e confirmar SHA + motor de imagens
+pronto no notebook; executar primeira geração de Imagens 9:16 com o produto
+original, medir qualidade e tempo; depois PNG e legendas locais, mantendo
+a locução paga atual. Em paralelo, conferir deploy do candidato e validar
+login/sair/retorno/apresentação, conta A/B e biblioteca com recursos gratuitos.
+Somente depois comercial real de 10s e custo total para checkout. Sem novos
+laboratórios, sem repetir testes já aprovados, sem liberar fornecedor pago.
