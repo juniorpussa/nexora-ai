@@ -101,3 +101,14 @@ acesso válido à conta de homologação através do formulário seguro. Requisi
 observadas no endpoint /api/generate retornaram 403, nenhum job tarifado iniciado
 por esta auditoria. A etapa 1 acima está concluída quanto ao deploy e pendente
 quanto à autenticação; o próximo teste começa dentro do Studio autenticado.
+
+### Conta do proprietário — decisão de continuidade
+O proprietário confirmou sessão ativa no endereço de PRODUÇÃO em captura da tela
+do Studio. A conta de produção possui créditos reais e não deve receber teste de
+geração, upload que acione análise antiga ou alterações de cobrança. Aproveitar a
+sessão exclusivamente para localizar/reutilizar conteúdo já existente em Minha
+Biblioteca (narração original aprovada ou comercial com voz). O navegador remoto
+não compartilha a sessão do notebook. Próxima ação do proprietário: abrir Minha
+Biblioteca e mostrar o acervo, sem gerar novos ativos. Se houver áudio aprovado,
+usar no teste integrado local; não promover main nem reconectar staging ao banco
+de produção. O deploy candidato continua separado.
