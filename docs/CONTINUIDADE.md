@@ -533,3 +533,70 @@ confirmar motor e deploy candidato, reutilizar PNG existente e testar
 Imagens 9:16 uma vez. Depois validar integração PNG e legendas locais com
 mídia narrada existente. Preservar as 60 vozes pagas originais, testes
 aprovados e main. Calcular custo integral de 10 s antes do checkout.
+
+
+### 23/12/2026 — Fornecedores KAIROGEN e arquitetura de produção (pesquisa solicitada)
+
+EVIDÊNCIA: https://app.kairogen.ai/legal/privacy seção 6.5 lista expressamente
+Fal.ai, Google, OpenAI, ByteDance/Seedance, Wan/Alibaba e Topaz Labs entre
+terceiros; Meta e Stripe também aparecem, sem evidência de serem motores.
+Os termos seção 4 confirmam agregação de IAs externas. Há um erro de
+atribuição nesses termos (Kling não é da ByteDance); catálogo distingue
+Kling AI, ByteDance, Google DeepMind, BFL e Alibaba. Não foi comprovado
+que fal.ai execute todos os modelos nem qual contrato/tarifa de atacado
+a KAIROGEN tem. Fonte: https://kairogen.ai/modelos .
+Confirmação no index.html do PR candidato: pollFalJob e filas/rotas fal.ai
+já existem, inclusive referências Veo, Kling e Seedance; não confundir
+existência do código com homologação live ou saldo disponível.
+
+Organização pública: catálogo multimodelo, roteador, direção de arte
+KairoBoost, receitas de campanha/produto/UGC, orçamento em créditos antes
+da chamada, imagem de referência -> geração de vídeo, edição/upscale.
+MCP expõe list_models, estimate_cost, get_credits, generate_image/video;
+são evidências de interfaces e funcionalidades, não de algoritmo privado
+ou de pipeline universal de seis cenas. Fontes:
+https://kairogen.ai/mcp-imagem-e-video ,
+https://kairogen.ai/en/mcp/recipes ,
+https://glama.ai/mcp/servers/kairogenai/mcp .
+A NEXORA já tem matriz por nicho, direção, fila, orçamento, pós local,
+biblioteca e candidato de proteção. Aproveitar estes componentes.
+
+Cotações públicas sem geração ou pagamento:
+- Veo 3.1 Lite via fal.ai: 1080p sem áudio US$0,05/s; 4/6/8s, 9:16.
+  Oito segundos custam US$0,40, possibilidade de completar 2s de produto
+  original com pós local já aprovada (não pessoas estáticas, não inventar
+  movimento). Alternativa 6+4s US$0,50 se parâmetros aceitos; qualidade e
+  continuidade não verificadas. 720p US$0,03/s. Não confundir com Fast
+  (1080p sem áudio US$0,10/s no Google). Endpoint e docs:
+  https://fal.ai/models/fal-ai/veo3.1/lite/image-to-video/api .
+- MiniMax H3-Lite: fabricante anuncia ~US$0,20/5s 768p (= US$0,40/10s em
+  equivalente linear), também 480p desde US$0,025/s; não tem 1080p nativo,
+  precisa upscale, e acesso/tarifa exatos do endpoint para NEXORA não
+  confirmados. https://www.minimax.io/blog/minimax-h3-family .
+- Alibaba wan2.6-i2v-flash internacional Singapore: US$0,0375/s sem
+  áudio a 1080p (= US$0,375/10s), porém DESCONTINUAÇÃO prevista 01/03/2027;
+  excluir como dependência principal de lançamento. Wan3.0 1080p
+  internacional US$0,20/s (= US$2/10s com apenas imagem de entrada), 30s
+  de cota promocional elegível em Singapore, não gratuita recorrente.
+  https://www.alibabacloud.com/help/en/model-studio/wan2-6-i2v-flash ,
+  https://www.alibabacloud.com/help/en/model-studio/model-depreciation ,
+  https://www.alibabacloud.com/help/en/model-studio/model-pricing .
+- Kling 3 Pro via fal sem áudio US$0,112/s (= US$1,12/10s); Seedance
+  2.0 Fast 720p com áudio US$0,2419/s (= US$2,419/10s).
+  https://fal.ai/explore/image-to-video-apis .
+Custos só de imagem em movimento, não custo integral/medido. APIs pagas
+continuam bloqueadas; autorização e limite explícito necessários antes
+de qualquer piloto. Priorizar avaliação do próprio fal já integrado e
+somente depois do fluxo gratuito, sem substituir a voz. Fal possui termos
+específicos para integrar soluções de clientes a usuários finais, com
+restrições e deveres: https://fal.ai/legal/api-services ; verificar licença
+por modelo, política de dados, retenção privada de mídia, orçamento, fila,
+idempotência, devolução e termos para clientes antes de liberação comercial.
+Não há autorização para assinar ou mudar a arquitetura; não houve geração.
+
+Próxima ação EXATA segue a mesma: concluir preparo FLUX Windows, confirmar
+deploy do candidato, testar Imagens 9:16 com PNG existente, depois integração
+de recorte/legendas sobre mídia existente. Só então piloto real autorizado
+de 10s com aproveitamento do motor/fornecedor que já temos; medir qualidade,
+tempo, custos reais/pós/voz paga/infra/retries antes do checkout. Main e
+vozes pagas originais inalteradas.
