@@ -343,6 +343,14 @@
     return new Date(iso).toLocaleString("pt-BR",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",timeZoneName:"short"});
   }
   function hashtagList() { return val("spTags").split(/[\s,]+/).filter(Boolean); }
+  // Preserve the same operation across ambiguous HTTP outcomes and refreshes.
+  // Only a digest and a random UUID are stored, scoped to the account.
+  async function immediateOperation(a,payload) {
+    var digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([a.owner,payload]))));
+    var key="nxSocialPending:"+Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");
+    var id=sessionStorage.getItem(key)||crypto.randomUUID();
+    sessionStorage.setItem(key,id);return {key:key,id:id};
+  }
   function submit(schedule) {
     var a=session();if(state.busy||!current(a))return;
     var plats = selected(), m = state.media;
@@ -362,13 +370,18 @@
       title:val("spTitle"),description:caption,caption:caption,keywords:val("spKeywords"),hashtags:hashtagList()};
     if(schedule)payload.scheduledForList=times;else payload.scheduledFor="now";
     setPublishBusy(true);
-    var ready;
+    var ready, operation;
     if (m.libraryId || m.socialRef) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(null); }
     else if (m.pub) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(m.pub); }
     else { msg("Enviando mídia para nuvem de publicação..."); ready = uploadLocal(m).then(function (u) { if(!current(m)||state.media!==m)throw new Error("Sessão ou mídia alterada"); m.socialRef = u; msg(schedule ? "Mídia enviada. Agendando…" : "Mídia enviada. Publicando…"); renderMedia(); return null; }); }
     ready.then(function(pubUrl){
       if(!current(m)||state.media!==m)throw new Error("Sessão ou mídia alterada");
-      return api(Object.assign(payload,{mediaUrl:pubUrl,libraryId:m.libraryId||undefined,socialRef:m.socialRef||undefined}),a);
+      var body=Object.assign(payload,{mediaUrl:pubUrl,libraryId:m.libraryId||undefined,socialRef:m.socialRef||undefined});
+      if(schedule)return api(body,a);
+      return immediateOperation(a,body).then(function(op){
+        operation=op;if(!current(a))throw new Error("Sessão alterada");
+        return api(Object.assign(body,{operationId:op.id}),a);
+      });
     }).then(function(d){
       if(!current(a))return;
       if(schedule){
@@ -379,13 +392,16 @@
         msg(d.results.length+" publicações agendadas com sucesso. Confira na fila abaixo.","ok");
         return loadStatus();
       }
-      var lines=d.results.map(function(r){return r.platform+": "+({published:"publicado ✅",pending:"agendado ⏰",ready_manual:"pacote pronto 📦",failed:"falhou ❌"}[r.status]||r.status)+(r.message?" — "+r.message:"");});
+      if(!Array.isArray(d.results)||d.results.length!==plats.length||d.results.some(function(r){return !r.postId||!["published","ready_manual","failed","uncertain"].includes(r.status);}))throw new Error("Resultado não confirmado. Confira a fila.");
+      if(operation&&!d.results.some(function(r){return r.status==="uncertain";}))sessionStorage.removeItem(operation.key);
+      var lines=d.results.map(function(r){return r.platform+": "+({published:"publicado ✅",pending:"agendado ⏰",ready_manual:"pacote pronto 📦",failed:"falhou ❌",uncertain:"resultado incerto — confira a rede ⚠️"}[r.status]||r.status)+(r.message?" — "+r.message:"");});
       var manual=d.results.some(function(r){return r.status==="ready_manual";});
-      msg(lines.join("\n")+(manual?"\nUse “Baixar mídia” e “Copiar legenda” para publicar manualmente.":""),d.results.every(function(r){return r.status!=="failed";})?"ok":"err");
+      msg(lines.join("\n")+(manual?"\nUse “Baixar mídia” e “Copiar legenda” para publicar manualmente.":""),d.results.every(function(r){return r.status!=="failed"&&r.status!=="uncertain";})?"ok":"err");
       return loadStatus();
     }).catch(function(e){
       if(!current(a))return;
       msg(errMsg(e.code||e.message,e.message),"err");
+      if(!schedule){msg("Resultado não confirmado. Confira a fila e a rede antes de repetir. A mesma operação mantém a proteção contra duplicidade.","err");return loadStatus();}
       if(schedule && (e.code==="AGENDAMENTO_DUPLICADO"||e.code==="LOTE_NAO_CONFIRMADO"||e.code==="LOTE_INDISPONIVEL"||!e.code)) return loadStatus();
     }).then(function(){if(current(a))setPublishBusy(false);});
   }
@@ -416,7 +432,7 @@
         var cancel = h("button", { type: "button", text: "Cancelar", onclick: function () { cancelScheduled(q, cancel); } });
         action.appendChild(cancel);
       }
-      tb.appendChild(h("tr", {}, [h("td", { text: q.platform }), h("td", { text: q.status === "pending" && q.claimed_at ? "Em processamento" : L[q.status] || q.status }),
+      tb.appendChild(h("tr", {}, [h("td", { text: q.platform }), h("td", { text: q.status === "pending" && q.claimed_at ? (q.error_message || Date.now()-Date.parse(q.claimed_at)>15*60000 ? "Conferir na rede ⚠️ (sem reenvio)" : "Em processamento") : L[q.status] || q.status }),
         h("td", { text: q.scheduled_for ? new Date(q.scheduled_for).toLocaleString("pt-BR") : "" }), h("td", { text: (q.caption || "").slice(0, 60) + (q.error_message ? " · " + q.error_message : "") }), action]));
     });
     box.appendChild(h("table", { class: "sp-q" }, [h("thead", {}, [h("tr", {}, ["Rede", "Status", "Quando", "Detalhes", "Ações"].map(function (t) { return h("th", { text: t }); }))]), tb]));

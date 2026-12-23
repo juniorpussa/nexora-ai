@@ -1,6 +1,7 @@
 // NEXORA — Creative Studio. Open to authenticated clients with credit billing (admins exempt); diagnostics stay admin-only.
 // No edits to legacy studio, video or checkout routes.
 import { MODEL as CI_MODEL, specification as ciSpec, creativeDetails, providerPayload, retextPayload, textsOf, copyIssue, productInfo, sanitizeCopy, COPY_LIMITS, COPY_ESTIMATE_USD } from "../../creative-intelligence.mjs";
+import { isConfiguredAdmin } from "../_lib/admin-auth.js";
 const FAL_BASE="https://fal.run";
 // Prior provider history stays readable; the only generation endpoint is CI_MODEL.
 const CREATIVE_HISTORY_MODELS=Object.freeze({"blackforestlabs/flux-3/edit-image":"blackforestlabs/flux-3","fal-ai/nano-banana-2/edit":"fal-ai/nano-banana-2",[CI_MODEL]:"openai/gpt-image-2"});
@@ -341,16 +342,8 @@ async function creativeCopy(env,uid,body){
   return json({ok:true,charged:COPY_ESTIMATE_USD,chargedKind:"estimated_public_table",copy,model});
 }
 
-// Server-side identity and role checks use the same authenticated profiles as the subscribed studio.
-// No service role key, token, or admin list is ever returned to the client.
-async function isAdmin(env,user){
-  if(!env.SUPABASE_SERVICE_ROLE_KEY)return false;
-  const r=await fetch(env.SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(user.id)+"&select=is_admin",
-    {headers:sbH(env),signal:AbortSignal.timeout(8000)}).catch(()=>null);
-  if(!r?.ok)return false;
-  const rows=await r.json().catch(()=>[]);
-  return Array.isArray(rows)&&rows.length===1&&rows[0].is_admin===true;
-}
+// Same server-only ID allowlist as the account/credit API.
+async function isAdmin(env,user){return isConfiguredAdmin(env,user);}
 async function status(env,user,admin){
   let code="";
   if(env.CREATIVE_STUDIO_ENABLED!=="1")code="STUDIO_DISABLED";

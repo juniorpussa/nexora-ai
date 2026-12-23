@@ -16,6 +16,7 @@
   detectarProtecaoFisicaProduto,
 } from "./prompts-database.js";
 import { strictV5Budget, strictV5Reserve, strictV5Snapshot } from "../_lib/v5-budget-guard.js";
+import { isConfiguredAdmin } from "../_lib/admin-auth.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
 const NEXORA_HOOK_CTA_ENFORCED_V3 =
@@ -5329,7 +5330,7 @@ function homologPrices(env) {
 }
 function homologAllowed(env, user) {
   const list = String(env?.HOMOLOG_ADMIN_EMAILS || "").toLowerCase().split(/[,;\s]+/).filter(Boolean);
-  return list.length > 0 && list.includes(String(user?.email || "").toLowerCase());
+  return isConfiguredAdmin(env,user) && list.length > 0 && list.includes(String(user?.email || "").toLowerCase());
 }
 function homologStepCost(step, engine, P) {
   if (step === "t1_hand") return engine === "nbp" ? P.nbp_edit : P.flux2_edit;
@@ -6103,12 +6104,8 @@ function v5UsdDecide(rows, cfg, run8) {
   for (const r of rows || []) { const p = v5UsdParse(r.step); if (!p) continue; pool += p.cost; if (p.run === run8) perRun += p.cost; }
   return { pool, perRun, over: Boolean((cfg.pool && pool > cfg.pool + 1e-9) || (cfg.run && perRun > cfg.run + 1e-9)) };
 }
-// v9.1: ADMINISTRADOR (mesma lista de me.js: ADMIN_EMAIL, ADMIN_EMAILS e o e-mail comercial padrão) NÃO sofre o teto de pool/produção (V5_USD_BUDGET/V5_USD_PER_RUN) — sem alterar variáveis no Cloudflare nem redeploy.
-// O livro de reservas continua sendo gravado (contabilidade/auditoria) e a proteção contra cobrança duplicada (token de sessão, regenToken, clientRun, guarda de duplo clique) permanece. Usuários comuns continuam sujeitos ao teto.
-function v5IsAdmin(env, user) {
-  const e = String(user?.email || "").trim().toLowerCase(); if (!e) return false;
-  return [env?.ADMIN_EMAIL, ...String(env?.ADMIN_EMAILS || "").split(/[,;\s]+/), "comercial@jcaatacadista.com"].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean).includes(e);
-}
+// Legacy admin budget exemption is restricted to explicitly configured authenticated IDs.
+function v5IsAdmin(env,user){return isConfiguredAdmin(env,user);}
 async function v5UsdReserve(env, user, tk, base, body) {
   if (String(env?.V5_BUDGET_GUARD_STRICT || "") === "1") return strictV5Reserve(env, user, tk, base, body, (key) => v5JobPut(env, user.id, "usdpool", key, { state: "failed" }));
   if (v5IsAdmin(env, user)) {

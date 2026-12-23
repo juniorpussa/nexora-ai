@@ -888,8 +888,10 @@
     const version = sessionVersion, token = state.session.access_token;
     const profile = await refreshProfileFromServer();
     if (!profile || !currentSession(version, token) || !state.isAdmin) return;
+    const escapeOption=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
     const opts = state.adminUsers
-      .map((u) => `<option value="${u.id}">${u.email} — ${u.credits ?? 0} créditos (${u.plan_name || "Plano"})</option>`)
+      .filter(u=>/^[0-9a-f-]{36}$/i.test(u.id))
+      .map((u) => `<option value="${escapeOption(u.id)}">${escapeOption(u.email)} — ${escapeOption(u.credits ?? 0)} créditos (${escapeOption(u.plan_name || "Plano")})</option>`)
       .join("");
 
     openModal(`
@@ -907,36 +909,38 @@
       </button>
     `);
 
-    document.getElementById("nxExecAdminSave").onclick = async () => {
-      if (!currentSession(version, token) || !state.isAdmin) return;
-      const fb = document.getElementById("nxExecAdminFb");
-      const targetUserId = document.getElementById("nxExecAdminUser")?.value;
-      const amount = parseInt(document.getElementById("nxExecAdminAmt")?.value || "0", 10);
-      const planName = (document.getElementById("nxExecAdminPlan")?.value || "").trim();
-
-      if (!targetUserId || !amount) {
-        fb.innerHTML = `<div class="nx-alert-err">Selecione o cliente e informe a quantidade.</div>`;
-        return;
+    const btn=document.getElementById("nxExecAdminSave");
+    btn.onclick = async () => {
+      if (btn.disabled || !currentSession(version, token) || !state.isAdmin) return;
+      const fb=document.getElementById("nxExecAdminFb");
+      const targetUserId=document.getElementById("nxExecAdminUser")?.value;
+      const amount=Number(document.getElementById("nxExecAdminAmt")?.value||0);
+      const planName=(document.getElementById("nxExecAdminPlan")?.value||"").trim();
+      const description="Liberação pelo Painel Administrativo";
+      if (!targetUserId||!Number.isInteger(amount)||!amount||Math.abs(amount)>100000||planName.length>80) {
+        fb.textContent="Selecione o cliente e informe uma quantidade inteira válida.";return;
       }
-
-      fb.innerHTML = `<div class="nx-alert-ok">Atualizando saldo...</div>`;
-      const res = await fetch("/api/me", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${state.session.access_token}`,
-        },
-        body: JSON.stringify({ targetUserId, amount, planName, description: "Liberação pelo Painel Administrativo" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!currentSession(version, token)) return;
-      if (!res.ok) {
-        fb.innerHTML = `<div class="nx-alert-err">${data.error || "Erro ao salvar."}</div>`;
-        return;
-      }
-      await refreshProfileFromServer();
-      if (!currentSession(version, token) || !state.isAdmin) return;
-      fb.innerHTML = `<div class="nx-alert-ok">Atualizado com sucesso! Novo saldo: ${data.newBalance} créditos.</div>`;
+      btn.disabled=true;
+      fb.textContent="Atualizando saldo...";
+      try {
+        const payload={targetUserId,amount,planName,description};
+        const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([state.session.user.id,payload]))));
+        const key="nxAdminPending:"+Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("");
+        const operationId=sessionStorage.getItem(key)||crypto.randomUUID();
+        sessionStorage.setItem(key,operationId);
+        if(!currentSession(version,token)||!state.isAdmin)return;
+        const res=await fetch("/api/me",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},
+          body:JSON.stringify({...payload,operationId})});
+        const data=await res.json().catch(()=>null);
+        if(!currentSession(version,token))return;
+        if(!res.ok||data?.ok!==true||data.operationId!==operationId||!Number.isInteger(data.newBalance))throw Error("Não confirmado");
+        sessionStorage.removeItem(key);
+        await refreshProfileFromServer();
+        if(!currentSession(version,token)||!state.isAdmin)return;
+        fb.textContent=`Ajuste confirmado! Saldo registrado na operação: ${data.newBalance} créditos.`;
+      } catch (_) {
+        if(currentSession(version,token))fb.textContent="Ajuste não confirmado. Repita com os mesmos dados para evitar duplicidade.";
+      } finally {btn.disabled=false;}
     };
   }
 
