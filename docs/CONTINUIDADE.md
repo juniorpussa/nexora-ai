@@ -600,3 +600,20 @@ de recorte/legendas sobre mídia existente. Só então piloto real autorizado
 de 10s com aproveitamento do motor/fornecedor que já temos; medir qualidade,
 tempo, custos reais/pós/voz paga/infra/retries antes do checkout. Main e
 vozes pagas originais inalteradas.
+
+### 23/12/2026 — Alternativas de motores de vídeo: decisão do proprietário
+
+Proprietário aprovou manter os motores da pesquisa KAIROGEN como plano de
+contingência, somente se o pipeline atual falhar ou não atingir qualidade,
+estabilidade e custo-meta. Ordem sugerida: Veo 3.1 Lite 1080p sem áudio via
+fal.ai; MiniMax H3-Lite 768p com upscale validado; Kling 3 Pro; Seedance
+2.0 Fast; Wan 3.0 (últimos três apenas se preço/qualidade justificarem).
+Wan 2.6 i2v Flash registrado apenas como referência de custo devido à
+retirada prevista em 01/03/2027; não depender dele em produção.
+Preservar preços, fontes e limitações da seção anterior; conferir vigência
+antes de eventual teste. Não contratar KAIROGEN, não ativar fallback pago
+automático, não repetir aprovações, não alterar vozes pagas atuais. Piloto
+pago somente com autorização e orçamento explícitos. Medir fidelidade,
+movimento, tempo, custo integral do vídeo de 10s e confiabilidade.
+Próxima ação EXATA permanece o teste do motor gratuito FLUX após conclusão
+do preparo Windows, seguido da validação de integração PNG e legendas.
