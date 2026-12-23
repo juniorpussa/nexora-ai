@@ -912,3 +912,31 @@ Auditoria completa documentada em [auditoria-integrada-2026-12-23.md](auditoria-
 Código e testes no candidato, base 41f2b6a, PR #2. Relatório integral: [bloqueadores-criticos-2026-12-23.md](bloqueadores-criticos-2026-12-23.md). Claim irreversível, publicação imediata com ID idempotente, incerteza sem reenvio; cron sem segredo na URL. Ajuste admin RPC atômico sem REST, autorização exclusiva ADMIN_USER_IDS, aplicada também ao Creative Studio e guardas admin de geração, versões de assets atualizadas sem redesenhar. Testes mock novos 13/13, regressão privada 1/1, Creative Studio 2/2, UI imediata 2/2, 14 outros casos passaram na primeira rodada. SQL teste escrito, execução bloqueada pela ausência de PGlite/psql; migração, grants, admin IDs e deploy real não confirmados. Main e produção preservadas; nenhuma chamada paga, cobrança, publicação, alteração de voz ou preços. Próximo EXATO: verificar deploy candidato e ambiente staging isolado, configurar IDs, validar SQL/roles e cron sem publicar; FLUX quando SHA concluir → 8766 → Imagens 9:16 produto original, PNG BiRefNet e legenda local com voz paga original; depois comercial 10s, custo completo e checkout. Último download confirmado 2338/16437 MiB, não repetir. Ver relatório anterior das sete frentes e todas as pendências, não reiniciar.
 
 **Confirmação posterior do deploy (23/12/2026):** código P0 commit `db0e7f0bacc70a6f0b8c8c808ca561534c04c310`, Cloudflare reportou Deploy successful no PR #2 draft, preview imutável https://84b932ff.nexora-ai-czd.pages.dev/; navegador recarregado na prévia de branch mostrou `nexora-saas.js?v=41` e `social-publisher.js?v=42`, landing carregada, sessão cloud sem autenticação. Main continua `7905b838ba37d2eff32a08099111482a00ae2d19`. Este registro é documental, não muda código. Sem acesso ao Supabase autenticado, plugin não conectado, SQL não aplicado; não há evidência de staging isolado ou ADMIN_USER_IDS configurado. Mantém-se próxima ação EXATA acima. Não pedir nova instalação FLUX ou repetir narração.
+
+### 23/12/2026 — Ajuste pontual da proporção do preview Superprodução
+Solicitação expressa do proprietário: iPhone completo, timeline existente e botão
+Gerar Vídeo 9:16 Agora simultaneamente visíveis no notebook/desktop, sem rolar
+internamente o painel inicial. Causa: moldura de 300px fixa + max-height e
+overflow-y do card. Alteração somente em index.html (53 linhas CSS adicionadas),
+escopo Superprodução. Moldura limitada a 270px, bezel reduzido mantendo tela
+9:16; em desktop >=1081px e altura >=590px, card inicial flexível e palco
+com container-type:size, calcula a largura pelo espaço vertical real (cqh);
+header, timeline e CTA preservados. Em alturas menores a página rola normalmente;
+resultado com controles de download adicionais mantém fluxo/rolagem próprios.
+Não alterar página de apresentação, outros módulos, timeline decorativa,
+eventos dos botões, vídeo exportado, vozes, créditos ou pipeline.
+Validação: estrutura DOM e geometria matemática em 63 combinações de dimensões
+e espaço ocupado passaram; não equivalem a screenshot/teste visual real.
+Chromium local indisponível (binário ausente), sessão autenticada do notebook
+não acessível. Proprietário deve conferir a prévia visual por atualização.
+Commit de código `0a68812cc2df3f573c8aeb7b1a687ff0d6d51514`, Cloudflare
+Deploy successful, preview imutável https://8d139419.nexora-ai-czd.pages.dev/.
+PR #2 draft, main `7905b838ba37d2eff32a08099111482a00ae2d19` intocada.
+Decisão do proprietário: somente UMA conta administrativa, identidade confirmada
+privadamente (não registrar e-mail/UUID aqui), configurar ADMIN_USER_IDS com
+o UUID único após confirmar staging isolado. Conta secundária sem privilégio;
+configuração e migração não efetuadas. Manter foco original e próximo ponto
+EXATO: conferir visual do preview, continuar FLUX (último estado conhecido
+2338/16437 MiB; não reiniciar), após SHA homologar imagens, PNG, legendas com
+voz paga original; validar P0 no staging e medir custo real 10s antes do checkout.
+Nenhuma chamada de fornecedor, cobrança, geração, publicação ou mudança de main.
