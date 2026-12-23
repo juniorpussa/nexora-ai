@@ -335,3 +335,28 @@ específica antes de uma única síntese paga. Não alterar vozes nem pedir MP3.
 Só depois executar sincronização local e exportação; não gerar novos clipes.
 Não confundir preparação local com implantação SaaS. Nenhuma alteração de
 código, produção ou checkout neste checkpoint.
+
+### 23/12/2026 11:50 BRT — Motor reiniciado e catálogo de vozes aberto
+
+11:40: UI local 127.0.0.1:8765 abriu depois do reinício. 11:50: prévia
+autenticada exibiu catálogo original 60 vozes, Roger selecionado, 10 s,
+ritmo 1,14x, player vazio, saldo 20. Não existe narração carregada nessa sessão.
+SoundLab de 10 s previamente transcrito não contém fala reconhecida; não usar
+trilha como narração. Falta uma síntese da voz original para testar legendas.
+Auditoria de código: ACTION_CREDIT_COSTS.submit_tts=1 por solicitação;
+functions/_middleware.js mantém submit_tts fora da allowlist pilot-v5;
+V5 USD guard não protege TTS. Fallback existente pode fazer várias tentativas;
+não liberar indiscriminadamente ou confundir 1 crédito com custo em dólares.
+Preço de lista consultado em 23/12/2026 para fal-ai/elevenlabs/tts/multilingual-v2:
+US$ 0,10 por 1.000 caracteres, https://fal.ai/models/fal-ai/elevenlabs/tts/multilingual-v2.
+Estimativa de ~200 caracteres: US$ 0,02; teto proposto US$ 0,03 para uma única
+síntese, ainda NÃO autorizado nem tecnicamente garantido. Pode diferir da fatura.
+Nenhuma chamada paga executada; o catálogo e fallback globais permanecem intactos.
+
+Próxima ação EXATA: obter autorização específica do proprietário para uma
+única síntese com teto de US$ 0,03. Antes de executar, corrigir a liberação
+restrita do teste TTS com fail-closed, reserva/limite de custo e idempotência,
+sem mudar catálogo, modelo/voz ou fallback global. Manter o restante bloqueado,
+sem alterar main. Testar transporte simulado, sem gasto; só habilitar a síntese
+real após confirmação de limite e autorização. Em seguida usar a própria saída
+da voz no vídeo importado, sincronizar Faster-Whisper local e exportar.
