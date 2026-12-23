@@ -124,3 +124,41 @@ Próxima ação única: recuperar do notebook um MP3 da voz atual aprovada ou MP
 já exportado com locução, preferindo narração isolada. Se não existir, a necessidade
 de uma única síntese atual com teto explícito será tratada separadamente, sem
 autorizar custo automaticamente. Manter preview separado e saldo real preservado.
+
+### 23/12/2026 — decisão definitiva do proprietário: narração paga intacta
+Esta decisão SUBSTITUI a próxima ação de procurar/recuperar MP3 indicada acima.
+Não solicitar ao proprietário que procure, baixe ou copie arquivos de voz.
+Manter os provedores, catálogo, IDs, seleção, velocidade e fallback atuais da
+narração comercial, exatamente como estavam. A narração continua paga, incluindo
+as vozes atuais de ElevenLabs/MiniMax; não substituir por Kokoro/Qwen, não abrir
+teste de voz nem repetir homologações. A autorização de manter o provedor não
+é autorização automática para iniciar geração tarifada no ambiente de testes.
+
+Correção no candidato: a saída original de generateVoiceWithTripleFallback
+é reutilizada como Blob pelo botão "Usar esta mesma voz no vídeo importado".
+Nenhuma nova síntese é exigida para aproveitar o resultado. A sincronização
+Faster-Whisper usa o mesmo motor CPU local do recorte, uma rota exclusiva
+/transcribe, token, origem/Host estritos e validação de SHA-256 e duração;
+entrada manual áudio/JSON fica apenas opcional. A transcrição usa a revisão
+small já homologada, offline, sem provider externo. O pacote local contém
+preparação opcional das dependências; não houve novo download ou síntese.
+A geração de narração e o fluxo principal V5 não tiveram troca de provedor nem
+liberação do gate pago. Nenhuma modificação em main ou na cobrança.
+
+Evidência desta etapa: Node verificou as 43 seções de script inline,
+a transferência do Blob original, ausência de síntese/transcrição paga na
+ponte e o contrato da legenda. Python compilou o servidor/CLI; ZIP verificado.
+Não confundir com homologação de execução autenticada: o workspace anteriormente
+preparado com pesos locais deixou de estar disponível nesta sessão. O novo
+endpoint não foi validado com inferência real aqui e o instalador Windows não
+foi executado. A integração permanece piloto local no candidato, não SaaS
+comercial. Não gastar nem pedir novo teste de voz para compensar essa limitação.
+
+Próxima ação EXATA: auditar o que já está implantado e ligar os recursos
+gratuitos homologados ao fluxo real de 10 s do Studio, incluindo recorte,
+fidelidade, roteiro, montagem/render e trilha/efeitos. Validar apenas as
+integrações faltantes; manter a voz paga original. Depois, com autorização
+específica para uma eventual síntese paga e custo máximo, homologar um único
+comercial de 10 s, medir custos completos e então definir checkout. Sem novo
+laboratório, sem redesign, sem geração de demonstrações, sem comandos para o
+proprietário quando executável diretamente.

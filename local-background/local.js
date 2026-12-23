@@ -50,3 +50,38 @@ send.addEventListener("click",()=>{
   state.textContent="PNG enviado para o Studio. Retorne à janela da NEXORA para aplicar e revisar.";
   send.disabled=true;
 });
+
+// Same loopback motor, same token and origin boundary; no external API.
+const captionNonce=/^#nx-caption=([0-9a-f]{32})$/.exec(location.hash)?.[1];
+if(captionNonce&&window.opener){
+  $("captionPanel").hidden=false;
+  document.querySelector("h1").textContent="Legendas sincronizadas";
+  document.querySelector("main > p").textContent="Faster-Whisper CPU local. A voz original permanece intacta.";
+  for(const el of document.querySelectorAll("main > section"))if(el.id!=="captionPanel")el.hidden=true;
+  const status=$("captionState"),start=$("captionRun"),send=$("captionSend");
+  let voice=null,language="pt",doc=null,inProgress=false;
+  window.addEventListener("message",event=>{
+    if(event.origin!==STUDIO||event.source!==window.opener||event.data?.nonce!==captionNonce||event.data.type!=="nx-caption-input"||voice||inProgress)return;
+    const f=event.data.blob,lang=event.data.language;
+    if(!(f instanceof Blob)||!f.size||f.size>20*1024*1024||!["pt","en","es"].includes(lang))return;
+    voice=f;language=lang;start.disabled=false;status.textContent="Narração original recebida. Clique em Sincronizar localmente.";
+  });
+  window.opener.postMessage({type:"nx-caption-ready",nonce:captionNonce},STUDIO);
+  start.addEventListener("click",async()=>{
+    if(!voice||inProgress)return;
+    inProgress=true;start.disabled=true;send.hidden=true;doc=null;status.textContent="Sincronizando no computador...";
+    try{
+      const response=await fetch("/transcribe",{method:"POST",headers:{"Content-Type":voice.type.split(";")[0]||"application/octet-stream","X-Nexora-Language":language,"X-Nexora-Token":document.querySelector('meta[name="nexora-token"]').content},body:voice});
+      if(!response.ok)throw Error(await response.text());
+      doc=await response.json();
+      if(doc.version!==1||!Array.isArray(doc.chunks)||!doc.chunks.length)throw Error("Legenda inválida.");
+      send.hidden=false;send.disabled=false;status.textContent=doc.chunks.length+" palavras sincronizadas. Nenhuma cobrança de API.";
+    }catch(e){status.textContent=e.message;}
+    finally{inProgress=false;start.disabled=false;}
+  });
+  send.addEventListener("click",()=>{
+    if(!doc||inProgress)return;
+    window.opener.postMessage({type:"nx-caption-result",nonce:captionNonce,doc},STUDIO);
+    send.disabled=true;status.textContent="Legendas enviadas ao Studio.";
+  });
+}

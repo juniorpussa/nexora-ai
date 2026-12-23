@@ -2046,11 +2046,14 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
             </div>
 
             <div class="req-box">
-              <label for="labLocalVoiceFile">Narração atual já salva (MP3/WAV)</label>
+              <small>A voz paga atual da NEXORA permanece no módulo Narração PT-BR. Use o botão de envio da narração gerada ao vídeo importado; não é necessário baixar e reenviar o MP3.</small>
+              <div id="labVoiceReady" role="status">Nenhuma narração do Studio selecionada.</div>
+              <button type="button" class="btn-rand" id="btnLabOpenVoice">Abrir catálogo de vozes atuais</button>
+              <label for="labLocalVoiceFile">Ou reutilizar uma narração já salva (opcional)</label>
               <input type="file" id="labLocalVoiceFile" accept="audio/*" />
-              <label for="labLocalCaptionFile">Legendas sincronizadas localmente (Faster-Whisper JSON)</label>
-              <input type="file" id="labLocalCaptionFile" accept=".json,application/json" />
-              <small>Reutiliza a voz original sem sintetizar novamente. Legendas exigem o JSON correspondente ao áudio; nenhuma chamada de API.</small>
+              <button type="button" class="btn-rand" id="btnLabSyncLocal">Sincronizar legendas no motor local</button>
+              <small id="labSyncLocalStatus" role="status">Legendas sem cobrança de API, pelo motor Faster-Whisper do notebook.</small>
+              <details><summary>Importar legendas previamente sincronizadas (opcional)</summary><label for="labLocalCaptionFile">JSON da mesma narração</label><input type="file" id="labLocalCaptionFile" accept=".json,application/json" /></details>
             </div>
             <details class="adv-panel" id="cloneCardLab">
               <summary>🧬 Opcional: Clonar Voz Própria (MiniMax) — você já tem 60 vozes prontas acima</summary>
@@ -8862,11 +8865,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             <div class="dl-grid">
               <button type="button" id="btnDlVoice" class="dl-btn main">⬇️ Baixar Narração (.MP3)</button>
               <button type="button" id="btnUseVoiceInVideo" class="dl-btn remix">🎬 Usar esta Narração no meu Vídeo (${sec}s)</button>
+              <button type="button" id="btnUseVoiceInImportedVideo" class="dl-btn remix">Usar esta mesma voz no vídeo importado</button>
             </div>
           </div>
         `;
         document.getElementById("voicePreviewPlayer")?.play().catch(() => {});
         document.getElementById("btnDlVoice")?.addEventListener("click", () => downloadBlob(audioBlob, `nexora-narracao-${studioGender}-${sec}s.mp3`));
+        document.getElementById("btnUseVoiceInImportedVideo")?.addEventListener("click", () => {
+          labStudioVoice = {file:audioBlob, text, engine:res.engine, label:genderLabel};
+          labLocalCaptionDoc = null;
+          document.getElementById("labLocalVoiceFile").value = "";
+          document.getElementById("labLocalCaptionFile").value = "";
+          labVoiceScript.value = text;
+          document.getElementById("labVoiceReady").textContent = "Narração atual recebida do Studio: " + genderLabel + " • " + res.engine;
+          document.getElementById("labSyncLocalStatus").textContent = "Sincronize esta voz no motor local, sem nova síntese.";
+          updateLabCharUI();
+          setMode("videolab");
+        });
         document.getElementById("btnUseVoiceInVideo")?.addEventListener("click", () => {
           savedVoiceBuf = audioArrayBuf;
           savedVoiceUrl = res.audioUrl || "";
@@ -10719,6 +10734,41 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       });
     }
 
+    let labStudioVoice = null, labLocalCaptionDoc = null;
+    const labVoiceFileInput = document.getElementById("labLocalVoiceFile");
+    const labCaptionFileInput = document.getElementById("labLocalCaptionFile");
+    const labSyncStatus = document.getElementById("labSyncLocalStatus");
+    function getLabVoiceSource() {
+      if (labVoiceFileInput.files[0]) return labVoiceFileInput.files[0];
+      if (labStudioVoice && labVoiceScript.value.trim() === labStudioVoice.text.trim()) return labStudioVoice.file;
+      return null;
+    }
+    document.getElementById("btnLabOpenVoice")?.addEventListener("click", () => {
+      // Reuse the existing V5 paid narration module (no provider call here).
+      if (labVoiceScript.value.trim()) studioVoiceScript.value = labVoiceScript.value.trim();
+      setMode("voice");
+    });
+    labVoiceFileInput.addEventListener("change", () => {
+      labStudioVoice=null;labLocalCaptionDoc=null;labCaptionFileInput.value="";
+      document.getElementById("labVoiceReady").textContent=labVoiceFileInput.files[0]?"Narração selecionada.":"Nenhuma narração selecionada.";
+      labSyncStatus.textContent="Sincronize as legendas para esta narração.";
+    });
+    labVoiceScript.addEventListener("input", () => {labLocalCaptionDoc=null;});
+    document.getElementById("btnLabSyncLocal")?.addEventListener("click",async () => {
+      const source=getLabVoiceSource();
+      if(!source){labSyncStatus.textContent="Use a narração gerada pelo catálogo atual da NEXORA primeiro.";return;}
+      const btn=document.getElementById("btnLabSyncLocal");
+      btn.disabled=true;labLocalCaptionDoc=null;
+      labSyncStatus.textContent="Aguardando o motor Faster-Whisper local...";
+      try {
+        const language = (document.documentElement.lang || "pt").toLowerCase().split("-")[0];
+        const doc=await window.NX_LOCAL_CAPTION.request(source,["en","es"].includes(language)?language:"pt");
+        if(source!==getLabVoiceSource())throw Error("A narração mudou. Sincronize novamente.");
+        labLocalCaptionDoc=doc;labCaptionFileInput.value="";
+        labSyncStatus.textContent=doc.chunks.length+" palavras sincronizadas. Nenhuma API de legenda.";
+      } catch(e){labSyncStatus.textContent=e.message;}
+      finally{btn.disabled=false;}
+    });
     btnRunVideoLab.addEventListener("click", async () => {
       if (!importedLabFile || !importedLabArrayBuf) {
         stage.innerHTML = `<div class="err-msg">Primeiro importe um vídeo .MP4/.WEBM que você já gerou no campo acima.</div>`;
@@ -10730,7 +10780,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return;
       }
 
-      const voiceLabel = "Narração original importada";
+      const voiceLabel = labStudioVoice ? labStudioVoice.label : "Narração original importada";
       const subStyle = labSubtitleStyle.value;
       const subPos = labSubtitlePos.value;
       const subSize = labSubtitleSize.value;
@@ -10759,8 +10809,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         stTxt = "Validando áudio e legendas locais...";
         const local = await window.NX_LOCAL_CAPTION.load(
-          document.getElementById("labLocalVoiceFile").files[0],
-          document.getElementById("labLocalCaptionFile").files[0],
+          getLabVoiceSource(),
+          labCaptionFileInput.files[0] || labLocalCaptionDoc,
           audioCtx, subStyle !== "none"
         );
         if (activeRunController.signal.aborted) throw Error("ABORTED_RUN");
@@ -10797,7 +10847,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           videoArrayBuf: importedLabArrayBuf,
           voiceArrayBuf,
           voiceUrl: "",
-          voiceEngine: "Áudio existente + sincronização local",
+          voiceEngine: labStudioVoice ? labStudioVoice.engine + " + sincronização local" : "Áudio existente + sincronização local",
           voiceLabel,
           scriptText,
           whisperChunks,

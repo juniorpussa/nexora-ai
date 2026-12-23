@@ -13,7 +13,10 @@ prevalece sobre instruções históricas de retomada.
   referenciado. Atualize sempre antes de encerrar ou migrar conversa.
 - Prioridade: integrar recursos gratuitos já auditados, homologar um comercial
   real de 10 s de qualidade excelente, calcular custo completo, somente depois
-  precificar/checkout. Conservar as vozes atuais; Kokoro/Qwen foram reprovados.
+  precificar/checkout. Narração permanece PAGA: conservar integralmente os
+  provedores, catálogo, vozes e fallback atuais. Não trocar, testar substitutos
+  nem solicitar MP3 ao proprietário; reutilizar a saída original do Studio.
+  Kokoro/Qwen foram reprovados. Legendas locais não substituem a narração.
 - Nenhuma API paga, cobrança, novo orçamento ou publicação real sem autorização
   específica. Não misture projetos. Main e produção permanecem intactas.
 - Diferencie código, deploy, piloto, teste real autenticado e aprovação comercial.

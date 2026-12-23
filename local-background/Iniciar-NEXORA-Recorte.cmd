@@ -13,7 +13,11 @@ if errorlevel 1 (
 )
 ".venv\Scripts\python.exe" baixar_modelo.py
 if errorlevel 1 goto erro
-".venv\Scripts\python.exe" motor.py --open
+if exist ".venv-caption\Scripts\python.exe" (
+  ".venv\Scripts\python.exe" motor.py --open --caption-python ".venv-caption\Scripts\python.exe"
+) else (
+  ".venv\Scripts\python.exe" motor.py --open
+)
 if errorlevel 1 goto erro
 exit /b 0
 :erro

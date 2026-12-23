@@ -23,3 +23,13 @@ A foto selecionada é enviada por postMessage apenas para http://127.0.0.1:8765
 e o retorno apenas para o alias oficial de homologação. Não há CORS amplo nem
 transferência do token do servidor. Clique em Remover fundo, revise e use
 Enviar PNG ao Studio. O recorte não comprova ausência de mão nem aprovação Hero.
+
+Legendas: o catálogo pago de narração e o áudio produzido por ele permanecem
+inalterados. No Studio, use a saída da narração diretamente no vídeo importado;
+não se exige baixar MP3 ou JSON. A sincronização usa somente Faster-Whisper
+small CPU offline com a revisão homologada, em processo separado.
+Preparar-Legendas.cmd é a preparação opcional de dependências/pesos para o
+mesmo motor (Python 3.12, FFmpeg no PATH, internet na primeira instalação).
+O arquivo não sintetiza áudio e não troca as vozes. A preparação Windows e
+o fluxo autenticado ainda precisam de validação no notebook; este é um
+piloto local, não um motor SaaS instalado em produção.

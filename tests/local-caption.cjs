@@ -20,3 +20,14 @@ const clean=src.slice(src.indexOf('window.NX_AUTO_CLEAN_TRIGGER = function'),src
 assert.match(clean,/__nxHeroCleanOk = false/);
 assert.doesNotMatch(clean,/generateSingleHeroPng\(|callApi\(/);
 console.log("Contrato local: 10 validações + 5 guardas de integração aprovados. Sem chamadas externas.");
+// New integration: the original provider result is transferred without re-synthesizing.
+const transfer=src.slice(src.indexOf('document.getElementById("btnUseVoiceInImportedVideo")?.addEventListener'),src.indexOf('document.getElementById("btnUseVoiceInVideo")?.addEventListener'));
+assert.match(transfer,/labStudioVoice = \{file:audioBlob, text, engine:res.engine/);
+assert.doesNotMatch(transfer,/generateVoiceWithTripleFallback|callApi\(|fetchMediaBlob/);
+const sync=src.slice(src.indexOf('document.getElementById("btnLabSyncLocal")?.addEventListener'),src.indexOf('btnRunVideoLab.addEventListener("click"'));
+assert.match(sync,/NX_LOCAL_CAPTION.request\(source/);
+assert.doesNotMatch(sync,/callApi\(|generateVoiceWithTripleFallback/);
+const bridge=fs.readFileSync(require("node:path").join(__dirname,"../nexora-local-caption.js"),"utf8");
+assert.match(bridge,/event.origin!==LOCAL\|\|event.source!==popup\|\|event.data\?\.nonce!==nonce/);
+assert.match(bridge,/popup.postMessage\(\{type:"nx-caption-input",nonce,blob:voice,language\},LOCAL\)/);
+console.log("Ponte da voz original: transferência do Blob e sincronização local isoladas do provedor de síntese.");

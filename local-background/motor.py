@@ -6,6 +6,10 @@ import json
 import os
 from pathlib import Path
 import secrets
+import subprocess
+import sys
+import tempfile
+import shutil
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -18,6 +22,8 @@ HERE = Path(__file__).resolve().parent
 MODEL = HERE / "models" / "birefnet-general-lite.onnx"
 SHA256 = "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333"
 MAX_BYTES = 5 * 1024 * 1024
+MAX_AUDIO_BYTES = 20 * 1024 * 1024
+AUDIO_MEDIA = {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/mp4", "audio/webm", "audio/ogg", "audio/flac", "application/octet-stream"}
 MAX_PIXELS = 12_000_000
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 MEDIA = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}
@@ -112,26 +118,48 @@ class LocalHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.host_ok() or self.headers.get_all("Origin") != [self.server.origin] or not secrets.compare_digest(self.headers.get("X-Nexora-Token", ""), self.server.token):
             return self.reply(403, b"Forbidden")
-        if self.path != "/remove-background":
+        if self.path not in {"/remove-background", "/transcribe"}:
             return self.reply(404, b"Not found")
+        caption = self.path == "/transcribe"
         lengths = self.headers.get_all("Content-Length")
         if self.headers.get("Transfer-Encoding") or not lengths or len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0]) > 8:
             return self.reply(400, b"Invalid length")
         amount = int(lengths[0])
-        if not 0 < amount <= MAX_BYTES:
-            return self.reply(413, b"Limite de 5 MB.")
+        if not 0 < amount <= (MAX_AUDIO_BYTES if caption else MAX_BYTES):
+            return self.reply(413, b"Limite de tamanho.")
         media = self.headers.get("Content-Type")
-        if media not in MEDIA:
-            return self.reply(415, b"Use JPG, PNG ou WebP.")
+        if media not in (AUDIO_MEDIA if caption else MEDIA):
+            return self.reply(415, b"Formato nao suportado.")
+        if caption:
+            lang = self.headers.get("X-Nexora-Language", "pt")
+            if lang not in {"pt", "en", "es"}:
+                return self.reply(400, b"Idioma invalido.")
+            if not (self.server.caption_model / "model.bin").is_file() or not shutil.which("ffmpeg"):
+                return self.reply(503, "Faster-Whisper/FFmpeg locais ainda nao preparados. Nenhuma API paga foi utilizada.".encode())
+
         try:
             raw = self.rfile.read(amount)
             if len(raw) != amount:
                 return self.reply(400, b"Truncated file")
             started = time.monotonic()
+            if caption:
+                with tempfile.TemporaryDirectory(prefix="nx-caption-") as tmp:
+                    audio = Path(tmp)/"voice.bin"
+                    output = Path(tmp)/"caption.json"
+                    audio.write_bytes(raw)
+                    proc = subprocess.run([str(self.server.caption_python), str(HERE/"caption_local.py"), str(audio), "--model", str(self.server.caption_model), "--output", str(output), "--language", lang], capture_output=True, timeout=120)
+                    if proc.returncode != 0 or not output.is_file():
+                        return self.reply(422, "A transcricao nao foi concluida. Confira a fala e o modelo local; nenhuma legenda estimada foi criada.".encode())
+                    data = output.read_bytes()
+                    if len(data)>1024*1024:
+                        return self.reply(422, b"Legendas acima do limite.")
+                    return self.reply(200, data, "application/json", {"X-Nexora-Elapsed-Ms": str(round((time.monotonic()-started)*1000))})
             out = self.server.engine.cut(raw, media)
             return self.reply(200, out, "image/png", {"X-Nexora-Elapsed-Ms": str(round((time.monotonic()-started)*1000))})
         except BadImage as err:
             return self.reply(422, str(err).encode())
+        except subprocess.TimeoutExpired:
+            return self.reply(504, b"Tempo excedido no motor local.")
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return
         except Exception:
@@ -144,6 +172,8 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--threads", type=int, default=min(6, os.cpu_count() or 1))
     parser.add_argument("--open", action="store_true")
+    parser.add_argument("--caption-model", type=Path, default=HERE/"models"/"faster-whisper-small")
+    parser.add_argument("--caption-python", type=Path, default=Path(sys.executable))
     args = parser.parse_args()
     if not 1 <= args.threads <= 16:
         parser.error("threads: 1 a 16")
@@ -151,6 +181,8 @@ def main():
         server.host = f"127.0.0.1:{server.server_port}"
         server.origin = f"http://{server.host}"
         server.token = secrets.token_hex(32)
+        server.caption_model = args.caption_model.resolve()
+        server.caption_python = args.caption_python.absolute()
         print("Carregando BiRefNet (CPU)...", flush=True)
         server.engine = Engine(args.model, args.threads)
         print(f"Pronto: {server.origin}", flush=True)

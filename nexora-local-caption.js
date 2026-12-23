@@ -29,14 +29,39 @@
       throw Error("Narração inválida (máximo 60 s).");
     let chunks = null;
     if (requireCaptions) {
-      if (!captionFile || !captionFile.size || captionFile.size > 1024 * 1024)
-        throw Error("Importe as legendas JSON geradas pelo Faster-Whisper local.");
+      if (!captionFile || (captionFile instanceof Blob && (!captionFile.size || captionFile.size > 1024 * 1024)))
+        throw Error("Sincronize as legendas no motor Faster-Whisper local.");
       const hash = Array.from(new Uint8Array(await root.crypto.subtle.digest("SHA-256", bytes)), x => x.toString(16).padStart(2,"0")).join("");
-      chunks = validate(JSON.parse(await captionFile.text()), hash, decoded.duration);
+      chunks = validate(captionFile instanceof Blob ? JSON.parse(await captionFile.text()) : captionFile, hash, decoded.duration);
     }
     return {bytes, chunks, duration: decoded.duration};
   }
-  const api = {validate, load};
+  function request(voice,language="pt") {
+    const LOCAL="http://127.0.0.1:8765";
+    if (!(voice instanceof Blob) || !voice.size || voice.size > audioLimit || !["pt","en","es"].includes(language))
+      return Promise.reject(Error("Narração inválida."));
+    const nonce=Array.from(root.crypto.getRandomValues(new Uint8Array(16)), x=>x.toString(16).padStart(2,"0")).join("");
+    const popup=root.open(LOCAL+"/#nx-caption="+nonce,"_blank","popup,width=840,height=720");
+    if(!popup)return Promise.reject(Error("O navegador bloqueou a janela do motor local."));
+    return new Promise((resolve,reject)=>{
+      let sent=false,timer,interval,settled=false;
+      function finish(err,doc){if(settled)return;settled=true;root.removeEventListener("message",receive);root.clearTimeout(timer);root.clearInterval(interval);if(err){try{popup.close()}catch{}reject(err)}else resolve(doc)}
+      function receive(event){
+        if(event.origin!==LOCAL||event.source!==popup||event.data?.nonce!==nonce||settled)return;
+        const msg=event.data;
+        if(msg.type==="nx-caption-ready"&&!sent){sent=true;root.clearTimeout(timer);
+          timer=root.setTimeout(()=>finish(Error("Tempo de sincronização excedido.")),180000);
+          popup.postMessage({type:"nx-caption-input",nonce,blob:voice,language},LOCAL);
+        }else if(msg.type==="nx-caption-result"&&sent&&msg.doc?.version===1&&Array.isArray(msg.doc.chunks)&&msg.doc.chunks.length>0&&msg.doc.chunks.length<=1000){
+          finish(null,msg.doc);
+        }
+      }
+      root.addEventListener("message",receive);
+      interval=root.setInterval(()=>{try{if(popup.closed)finish(Error("Janela local fechada."))}catch{}},500);
+      timer=root.setTimeout(()=>finish(Error("Motor local indisponível. Nenhuma API paga acionada.")),10000);
+    });
+  }
+  const api = {validate, load, request};
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.NX_LOCAL_CAPTION = api;
 })(typeof window !== "undefined" ? window : globalThis);
