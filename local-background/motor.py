@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import numpy as np
 import onnxruntime as ort
 from PIL import Image, ImageChops, ImageOps, UnidentifiedImageError
+import fidelity_bridge
 
 HERE = Path(__file__).resolve().parent
 MODEL = HERE / "models" / "birefnet-general-lite.onnx"
@@ -118,17 +119,18 @@ class LocalHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.host_ok() or self.headers.get_all("Origin") != [self.server.origin] or not secrets.compare_digest(self.headers.get("X-Nexora-Token", ""), self.server.token):
             return self.reply(403, b"Forbidden")
-        if self.path not in {"/remove-background", "/transcribe"}:
+        if self.path not in {"/remove-background", "/transcribe", "/fidelity"}:
             return self.reply(404, b"Not found")
         caption = self.path == "/transcribe"
+        fidelity = self.path == "/fidelity"
         lengths = self.headers.get_all("Content-Length")
         if self.headers.get("Transfer-Encoding") or not lengths or len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0]) > 8:
             return self.reply(400, b"Invalid length")
         amount = int(lengths[0])
-        if not 0 < amount <= (MAX_AUDIO_BYTES if caption else MAX_BYTES):
+        if not 0 < amount <= (fidelity_bridge.MAX_BODY if fidelity else (MAX_AUDIO_BYTES if caption else MAX_BYTES)):
             return self.reply(413, b"Limite de tamanho.")
         media = self.headers.get("Content-Type")
-        if media not in (AUDIO_MEDIA if caption else MEDIA):
+        if media not in ({"application/json"} if fidelity else (AUDIO_MEDIA if caption else MEDIA)):
             return self.reply(415, b"Formato nao suportado.")
         if caption:
             lang = self.headers.get("X-Nexora-Language", "pt")
@@ -142,6 +144,15 @@ class LocalHandler(BaseHTTPRequestHandler):
             if len(raw) != amount:
                 return self.reply(400, b"Truncated file")
             started = time.monotonic()
+            if fidelity:
+                try:
+                    report=fidelity_bridge.run(raw, self.server.fidelity_folder, self.server.fidelity_python)
+                    data=json.dumps(report,ensure_ascii=False,allow_nan=False).encode("utf-8")
+                    return self.reply(200,data,"application/json",{"X-Nexora-Elapsed-Ms":str(round((time.monotonic()-started)*1000))})
+                except fidelity_bridge.InvalidRequest as err:
+                    return self.reply(400,str(err).encode("utf-8"))
+                except fidelity_bridge.Unavailable as err:
+                    return self.reply(503,str(err).encode("utf-8"))
             if caption:
                 with tempfile.TemporaryDirectory(prefix="nx-caption-") as tmp:
                     audio = Path(tmp)/"voice.bin"
@@ -174,6 +185,7 @@ def main():
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--caption-model", type=Path, default=HERE/"models"/"faster-whisper-small")
     parser.add_argument("--caption-python", type=Path, default=Path(sys.executable))
+    parser.add_argument("--fidelity-python", type=Path, default=HERE/".venv-fidelity"/"Scripts"/"python.exe")
     args = parser.parse_args()
     if not 1 <= args.threads <= 16:
         parser.error("threads: 1 a 16")
@@ -183,6 +195,8 @@ def main():
         server.token = secrets.token_hex(32)
         server.caption_model = args.caption_model.resolve()
         server.caption_python = args.caption_python.absolute()
+        server.fidelity_folder = HERE/"fidelity"
+        server.fidelity_python = args.fidelity_python.absolute()
         print("Carregando BiRefNet (CPU)...", flush=True)
         server.engine = Engine(args.model, args.threads)
         print(f"Pronto: {server.origin}", flush=True)

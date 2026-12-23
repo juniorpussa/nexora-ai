@@ -124,13 +124,17 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--reference",type=Path); ap.add_argument("--candidate",type=Path)
     ap.add_argument("--comparable",action="store_true",help="Confirme antes: mesmo ângulo, com recorte de produto nos dois arquivos")
-    ap.add_argument("--brand"); ap.add_argument("--grams",type=float)
+    ap.add_argument("--brand"); ap.add_argument("--grams",type=float); ap.add_argument("--output",type=Path)
     args=ap.parse_args()
     if args.reference and args.candidate:
         ocr=create_ocr()
         a,b=analyze(ocr,args.reference),analyze(ocr,args.candidate)
         result=compare(a,b,comparable=args.comparable,brand=args.brand,grams=args.grams)
-        print(json.dumps(result,ensure_ascii=False,indent=2));return
+        encoded=json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False)
+        if args.output:
+            with args.output.open("x",encoding="utf-8") as f: f.write(encoded)
+        else: print(encoded)
+        return
     ap.error("informe referência e candidato juntos")
 
 if __name__=="__main__": main()

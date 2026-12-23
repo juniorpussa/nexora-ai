@@ -212,3 +212,55 @@ usando recursos existentes (não pedir MP3 ou alterar voz). Para o teste
 decisivo, só usar uma síntese das nossas vozes atuais com teto explicitamente
 autorizado se necessária; para novos clipes, declarar o bloqueador de compute
 e custo antes de qualquer chamada paga. Não promover main.
+
+### 23/12/2026 — Triagem de fidelidade incorporada ao Studio candidato
+HEAD anterior ebb70d02e1706c467257d3806c09afa1bd4384b8: PR #2 draft,
+Cloudflare Pages success. Main permanece 7905b838ba37d2eff32a08099111482a00ae2d19.
+
+- OCR RapidOCR PP-OCRv5 e comparador OpenCV homologados anteriormente:
+  incorporados ao mesmo motor loopback e pacote Windows, sem novo laboratório.
+  Comparação opcional de referência carregada (foto otimizada, não raw) e
+  resultado de recorte/nitidez/Hero, com marca/peso informados e geometria/cor
+  apenas quando o usuário confirma máscaras e ângulo comparável. O navegador
+  vincula a resposta aos hashes das duas imagens, popup/origem/nonce exatos;
+  nenhum token exposto ao Studio. O endpoint valida Host, Origin, token,
+  tamanho, MIME, imagem decodificável, dimensões, pesos fixados e timeout;
+  arquivos temporários são removidos. Alertas prevalecem sobre revisão.
+- A referência pode ser restaurada. Uma comparação iniciada e pendente,
+  reprovada, inconclusiva sem revisão, falha ou invalidada bloqueia as entradas
+  principais de Hero/Superprodução. Alerta não pode ser liberado por simples
+  aprovação visual. Trocar a imagem ou critérios invalida resultado; modificar
+  imagem derivada após alerta exige nova triagem. Resultado sem alerta/revisão
+  aceita não certifica o Hero, não libera a limpeza e não garante ausência
+  de mãos. Não é gate de segurança SaaS e não substitui análise humana.
+- Motor opcional Windows Preparar-Fidelidade.cmd empacotado, com dependências
+  fixadas e hashes dos modelos. Instalador/pesos não executados neste passo.
+  Nenhuma chamada comercial nem alteração de provedor, catálogo, voz, fallback,
+  política de pagamentos ou design geral do Studio. Não foi criada demonstração.
+- Evidência nova: tests/local-fidelity-integration.cjs OK (vínculo/hash,
+  precedência, estado inválido/pendente, revisão, restauração, preflight);
+  tests/local-fidelity-route.py OK (12 requisições HTTP no handler real,
+  incluindo autenticação/origem, limites, entradas inválidas, pesos ausentes/
+  corrompidos, resposta vinculada às imagens e limpeza de temporários; OCR
+  substituído por fixture de protocolo, não inferência real). 21 scripts
+  inline, JS e Python alterados passaram sintaxe. ZIP validado e sem pesos.
+  Nenhum teste anterior homologado foi repetido. Não houve gasto novo.
+- BLOQUEADOR: Windows/conta autenticada precisam de validação do fluxo real
+  com motor instalado. O site comercial ainda não tem worker de inferência
+  SaaS nem gerador gratuito homologado de clipes inéditos com ação/movimento.
+  Não simular uma sequência estática como vídeo cinematográfico. O pipeline
+  gratuito candidato (recorte/melhoria/triagem, trilha local, quem já foi
+  homologado em whoosh/render/legendas) ainda não comprova a cadeia integral.
+  Não há aferição real do custo final nem motivo para alterar checkout.
+
+Próxima ação EXATA: verificar check-run do commit deste checkpoint. Parar de
+expandir ferramentas: testar no Studio candidato autenticado com uma
+referência e material de vídeo JÁ existente e narração paga original, usando
+o mesmo motor local, validar saída 1080x1920/30fps/10s e qualidade.
+As contas da produção e do candidato não são intercambiáveis. Não repetir
+testes unitários aprovados, não pedir comandos/MP3 nem gerar novas demos.
+Para clipes novos ou síntese necessária, informar o custo/teto e obter
+autorização específica antes de chamada paga; sem worker e geração de
+movimento validados, não afirmar lançamento comercial. Calcular custo de
+uma produção real completa incluindo voz, computação/armazenamento e tráfego
+antes de precificar. Main continua intacta.

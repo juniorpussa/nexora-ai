@@ -33,3 +33,13 @@ mesmo motor (Python 3.12, FFmpeg no PATH, internet na primeira instalação).
 O arquivo não sintetiza áudio e não troca as vozes. A preparação Windows e
 o fluxo autenticado ainda precisam de validação no notebook; este é um
 piloto local, não um motor SaaS instalado em produção.
+
+Fidelidade: opcionalmente execute Preparar-Fidelidade.cmd uma vez para instalar
+o OCR RapidOCR/OpenCV e conferir os pesos homologados. Reutiliza o mesmo motor
+e a mesma janela, sem enviar imagens a serviços externos. O Studio conserva
+a referência carregada e permite comparar com o resultado do recorte/nitidez.
+Geometria, silhueta e cor só são avaliadas quando ambas as imagens estão
+recortadas e têm ângulo comparável. Marca e peso são critérios auxiliares.
+Alertas impedem seguir com a imagem examinada; resultados inconclusivos exigem
+revisão explícita. Triagem não certifica a ausência de mãos ou a qualidade Hero.
+Instalação Windows e o uso autenticado do fluxo completo ainda estão pendentes.

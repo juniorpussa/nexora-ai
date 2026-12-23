@@ -1496,6 +1496,19 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
               <button type="button" class="btn-quick-bg" id="btnQuickRemoveBg" disabled>✂️ Recortar localmente (PNG)</button>
               <button type="button" class="btn-quick-bg" id="btnLocalEnhance" disabled>Melhorar nitidez localmente</button>
               <a class="btn-quick-bg" href="/pilot-background.html" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:center;text-decoration:none">Recorte local (motor gratuito)</a>
+              <style>#nxFidelityPanel[hidden],#btnFidelityReview[hidden]{display:none!important}</style>
+              <details id="nxFidelityPanel" hidden>
+                <summary>Verificar fidelidade do produto</summary>
+                <label for="nxFidelityBrand">Marca esperada (opcional)</label>
+                <input id="nxFidelityBrand" type="text" maxlength="80" autocomplete="off">
+                <label for="nxFidelityGrams">Peso esperado em gramas (opcional)</label>
+                <input id="nxFidelityGrams" type="number" min="0.001" max="1000000" step="any">
+                <label><input type="checkbox" id="nxFidelityComparable"> Mesmo ângulo, ambas com máscara de recorte</label>
+                <button type="button" id="btnFidelityCheck" class="btn-quick-bg">Comparar localmente</button>
+                <button type="button" id="btnFidelityRestore" class="btn-quick-bg">Restaurar referência</button>
+                <button type="button" id="btnFidelityReview" class="btn-quick-bg" hidden>Confirmar revisão visual</button>
+                <p id="nxFidelityStatus" role="status" aria-live="polite"></p>
+              </details>
               <button type="button" class="btn-quick-bg" id="btnGen3Angles" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981,#059669);color:#04130d;font-weight:800;border:none;">✨ Gerar Imagem Hero PNG</button>
             </div>
 
@@ -2239,6 +2252,7 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
 
   <canvas id="renderCanvas" width="1080" height="1920" style="display:none;"></canvas>
 
+  <script src="./nexora-local-fidelity.js?v=1"></script>
   <script>
     const DNA_POOLS = {
       castVariants: [
@@ -4394,7 +4408,80 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
 
     let uploadedDataUrl = "";
     let uploadedIsTransparent = false;
-    window.setUploadedProduct = setUploadedProduct; function setUploadedProduct(dataUrl, base64, mime, isTransparent = false, hasWhiteBg = false) {
+    const fidelityTracker = window.NX_LOCAL_FIDELITY?.createTracker();
+    const fidelityPanel = document.getElementById("nxFidelityPanel");
+    const fidelityStatus = document.getElementById("nxFidelityStatus");
+    const fidelityCheck = document.getElementById("btnFidelityCheck");
+    const fidelityRestore = document.getElementById("btnFidelityRestore");
+    const fidelityReview = document.getElementById("btnFidelityReview");
+    const fidelityInputs = ["nxFidelityBrand", "nxFidelityGrams", "nxFidelityComparable"].map(id => document.getElementById(id));
+    let fidelityError = "";
+    function refreshFidelity() {
+      if (!fidelityTracker || !fidelityPanel) return;
+      const pair = fidelityTracker.pair(), current = fidelityTracker.current();
+      const {report, pending, attempted, reviewed} = current;
+      fidelityPanel.hidden = !pair;
+      fidelityCheck.disabled = !pair || pending;
+      fidelityRestore.disabled = !pair || pending;
+      fidelityInputs.forEach(el => el.disabled = pending);
+      fidelityReview.hidden = !report || report.verdict === "alert" || pending || reviewed;
+      // Existing Hero/hand gate is independent; triage never marks the Hero as approved.
+      if (pending) fidelityStatus.textContent = "Compare as duas fotos na janela do motor local.";
+      else if (fidelityError) fidelityStatus.textContent = fidelityError;
+      else if (report) {
+        fidelityStatus.textContent = (report.verdict === "alert" ? "Bloqueado: " + report.alerts.join("; ") :
+          report.verdict === "review" ? "Revisão necessária." : "Nenhum alerta nos critérios examinados.") +
+          (report.review.length ? " " + report.review.join("; ") : "") +
+          (reviewed ? " Revisão visual confirmada; aprovação Hero ainda independente." : " Confira rótulo, bordas, unidades e mãos.");
+      } else fidelityStatus.textContent = attempted ? "Comparação não concluída; faça nova triagem ou restaure a referência." :
+        "Compare o resultado com a referência carregada, sem API paga. A verificação não certifica o Hero.";
+    }
+    function fidelityPreflight() {
+      if (!fidelityTracker?.blocked()) return true;
+      fidelityPanel.hidden = false;
+      fidelityPanel.open = true;
+      stage.textContent = "Fidelidade pendente ou alerta detectado. Revise ou restaure a referência antes da geração.";
+      return false;
+    }
+    fidelityInputs.forEach(el => el?.addEventListener("change", () => {
+      fidelityTracker?.invalidate(); fidelityError = ""; refreshFidelity();
+      if (!activeRunController && !window.__nxHeroGenPromise) setAllButtonsDisabled(false);
+    }));
+    fidelityCheck?.addEventListener("click", async () => {
+      if (!fidelityTracker || activeRunController || window.__nxHeroGenPromise) return;
+      const pair = fidelityTracker.pair();
+      if (!pair) return;
+      const ticket = fidelityTracker.begin();
+      fidelityError = ""; refreshFidelity(); setAllButtonsDisabled(false);
+      try {
+        const report = await window.NX_LOCAL_FIDELITY.request(pair, {
+          brand: fidelityInputs[0].value, grams: fidelityInputs[1].value, comparable: fidelityInputs[2].checked
+        });
+        if (!fidelityTracker.finish(ticket, report)) return;
+      } catch (e) {
+        if (fidelityTracker.finish(ticket, null)) fidelityError = e.message || "Triagem local não concluída.";
+      } finally {
+        refreshFidelity();
+        if (!activeRunController && !window.__nxHeroGenPromise) setAllButtonsDisabled(false);
+      }
+    });
+    fidelityReview?.addEventListener("click", () => {
+      if (window.confirm("Confirma que revisou visualmente o rótulo, bordas, unidade do produto e ausência de mãos? Isto não aprova o Hero.")) {
+        fidelityTracker?.confirm(); refreshFidelity();
+        if (!activeRunController && !window.__nxHeroGenPromise) setAllButtonsDisabled(false);
+      }
+    });
+    fidelityRestore?.addEventListener("click", async () => {
+      const pair = fidelityTracker?.pair();
+      if (!pair || activeRunController || window.__nxHeroGenPromise) return;
+      const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/i.exec(pair.reference);
+      if (!m) return;
+      const [alpha, white] = await Promise.all([detectActualAlpha(pair.reference), detectWhiteCatalogBg(pair.reference)]);
+      if (uploadedDataUrl !== pair.candidate || fidelityTracker.pair()?.reference !== pair.reference) return;
+      setUploadedProduct(pair.reference, m[2], m[1], alpha, white);
+      if (!activeRunController && !window.__nxHeroGenPromise) setAllButtonsDisabled(false);
+    });
+    window.setUploadedProduct = setUploadedProduct; function setUploadedProduct(dataUrl, base64, mime, isTransparent = false, hasWhiteBg = false, derived = false) {
       thumbPreview.src = dataUrl;
       thumbPreview.style.display = "block";
       thumbPreview.classList.toggle("checker-bg", isTransparent);
@@ -4402,6 +4489,13 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       uploadedBase64 = base64;
       uploadedMime = mime;
       uploadedIsTransparent = Boolean(isTransparent);
+      if (fidelityTracker && fidelityTracker.current().candidate !== dataUrl) {
+        fidelityError = "";
+        if (!derived && dataUrl !== fidelityTracker.current().reference)
+          fidelityInputs.forEach(el => { if (el.type === "checkbox") el.checked = false; else el.value = ""; });
+      }
+      fidelityTracker?.set(dataUrl, derived);
+      refreshFidelity();
       // Uma foto importada permanece pendente de aprovação do ativo, sem gerar por API.
       try { if (typeof window.NX_AUTO_CLEAN_TRIGGER === "function") window.NX_AUTO_CLEAN_TRIGGER(dataUrl); } catch {}
       btnQuickRemoveBg.disabled = false;
@@ -4439,6 +4533,9 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     }
 
     function resetWorkspaceForNewProductUpload() {
+      fidelityTracker?.set("");
+      fidelityInputs.forEach(el => { if(el.type === "checkbox") el.checked = false; else el.value = ""; });
+      fidelityError = ""; refreshFidelity();
       try { if (window.NX_HARD_RESET_PRODUCT) window.NX_HARD_RESET_PRODUCT(); } catch {}
       // 1) Cria novo registro na biblioteca permanente sem sobrescrever produtos anteriores
       if (typeof window.__NEXORA_VAULT_START_NEW_ID__ === "function") {
@@ -4530,7 +4627,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         });
         if (uploadedDataUrl !== source) return;
         // Preserva a referência original em productImg.files; nova imagem exige revisão do produto.
-        setUploadedProduct(dataUrl, dataUrl.split(",")[1], "image/png", uploadedIsTransparent);
+        setUploadedProduct(dataUrl, dataUrl.split(",")[1], "image/png", uploadedIsTransparent, false, true);
         if (status) status.textContent = "Nitidez local aplicada. Confira a fidelidade antes de continuar. Nenhuma chamada de IA.";
       } catch (e) {
         if (status) status.textContent = e.message || "Falha no tratamento local.";
@@ -8538,6 +8635,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
 
     window.NX_ARE_DUAL_ANGLES_READY = function () {
+      if (fidelityTracker?.blocked()) return false;
       if (window.__nxHeroGenPromise) return false;
       if (window.NX_NEEDS_FRONT_PHOTO) return false; // v185: só havia foto de verso/tabela nutricional — aguarda a foto frontal
       const kit = Array.isArray(window.nexora3Angles) ? window.nexora3Angles.filter((a) => a && (a.dataUrl || a.url)) : [];
@@ -8550,7 +8648,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       btnOnlyImg.disabled = disabled;
       const waitingDualAngles = Boolean(uploadedBase64) && !window.NX_ARE_DUAL_ANGLES_READY();
       btnBuild.disabled = disabled || waitingDualAngles;
-      btnBuild.title = !waitingDualAngles ? "" : window.__nxHandCleanState === "failed"
+      btnBuild.title = fidelityTracker?.blocked() ? "Fidelidade pendente ou alerta detectado" : !waitingDualAngles ? "" : window.__nxHandCleanState === "failed"
         ? "🚫 Higienização reprovada (mão/dedos ou rótulo comprometido) — envie outra foto frontal ou tente novamente"
         : window.__nxHandCleanState === "running"
           ? "Higienizando embalagem e removendo mãos... aguarde"
@@ -8855,7 +8953,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         document.getElementById("btnDlPng")?.addEventListener("click", () => downloadBlob(pngBlob, "nexora-sem-fundo.png"));
         document.getElementById("btnApplyPng")?.addEventListener("click", () => {
           if (original !== uploadedDataUrl) { stage.textContent="O produto foi alterado; o recorte anterior não foi aplicado.";return; }
-          setUploadedProduct(pngDataUrl,pngDataUrl.split(",")[1]||"","image/png",true);
+          setUploadedProduct(pngDataUrl,pngDataUrl.split(",")[1]||"","image/png",true,false,true);
           // Alpha is verified, not a commercial Hero/hand approval.
           window.NX_ML_MARK?.(pngDataUrl,mlContext,"image","Recorte local",mlContext?.context.name||"PNG sem fundo");
           if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("PNG local sem fundo");
@@ -9323,6 +9421,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     btnBuild.addEventListener("click", async () => {
+      if (!fidelityPreflight()) return;
       if (!mainCaptionPreflight()) return; // antes do Hero e de qualquer chamada paga
       if (window.__nxHeroGenPromise) {
         stage.innerHTML = `<div class="err-msg">⏳ Aguarde o Hero PNG limpo de 1 única unidade terminar antes de gerar o vídeo.</div>`;
@@ -11383,6 +11482,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function generateSingleHeroPng(opts = {}) {
+      if (!fidelityPreflight()) return null;
       if (window.__NX_DISABLE_AUTO_6ANGLES__) return null;
       const nxPrevFlight = window.__nxHeroGenPromise, nxPrevFlightSig = window.__nxHeroGenSig;
       if (opts && opts.forceFresh) window.__nxHeroGenPromise = null;
@@ -11735,7 +11835,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const b64_1 = transparent916DataUrl.split(",")[1] || "";
 
           // 6) Carrega 1 Única Imagem Hero Frontal PNG no #thumbPreview e no estado oficial do vídeo
-          setUploadedProduct(transparent916DataUrl, b64_1, "image/png", true, false);
+          setUploadedProduct(transparent916DataUrl, b64_1, "image/png", true, false, true);
           const heroEntry = {
             key: "frontal",
             angle: "frontal",
