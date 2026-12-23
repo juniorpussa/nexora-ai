@@ -1500,9 +1500,9 @@
   // V5.6: espera via Web Worker (index.html: NX_WSLEEP) — sem throttling quando a aba fica em segundo plano
   function sleep(ms) { return typeof window.NX_WSLEEP === "function" ? window.NX_WSLEEP(ms) : new Promise(function (r) { setTimeout(r, ms); }); }
   function aborted(signal) { if (signal && signal.aborted) throw new Error("ABORTED_RUN"); }
-  function fatal(e) { return e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED" || e.code === "USD_BUDGET" || e.code === "V5_USD_BUDGET" || e.code === "NX_RELEASE_LOCKED" || e.code === "NX_PILOT_STEP_BLOCKED" || e.code === "NX_PILOT_FORBIDDEN" || /(^|→ )ABORTED_RUN$/.test(String(e.message || ""))); } /* v5.11: o erro de cancelamento recebe o prefixo do passo (tagErr) — continua fatal e NÃO apaga o registro do job pendente */
+  function fatal(e) { return e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED" || e.code === "USD_BUDGET" || e.code === "V5_USD_BUDGET" || e.code === "NX_RELEASE_LOCKED" || e.code === "NX_PILOT_STEP_BLOCKED" || e.code === "NX_PILOT_FORBIDDEN" || e.code === "NX_POLL_FORBIDDEN" || e.code === "NX_JOB_REVIEW_REQUIRED" || /(^|→ )ABORTED_RUN$/.test(String(e.message || ""))); } /* v5.11: o erro de cancelamento recebe o prefixo do passo (tagErr) — continua fatal e NÃO apaga o registro do job pendente */
 
-  // poll próprio: repassa `charged` para o servidor estornar os créditos se o job falhar na fila
+  // Poll somente leitura; uma falha que precisa de conciliação é fatal e preserva o job.
   async function poll(r, signal, onState, tag) {
     if (r.imageUrl || r.videoUrl) return r;
     // V5.6: sessão de até 600s; job já IN_PROGRESS na fal.ai NUNCA é abortado (já está pago e rodando) — só jobs ainda na fila respondem ao cancelamento
@@ -1510,7 +1510,7 @@
     while (Date.now() - t0 < 600000) {
       if (!inProg) aborted(signal);
       try {
-        var res = await api({ task: "poll", statusUrl: r.statusUrl, responseUrl: r.responseUrl, charged: r.charged || 0 }, inProg ? undefined : signal);
+        var res = await api({ task: "poll", statusUrl: r.statusUrl, responseUrl: r.responseUrl }, inProg ? undefined : signal);
         errs = 0;
         var st = String(res.status || "").toUpperCase();
         inProg = st === "IN_PROGRESS"; if (inProg && !tProg) tProg = Date.now();

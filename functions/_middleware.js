@@ -32,6 +32,14 @@ export async function releaseGate(context,transport=fetch){
   }
   // Piloto de passos isolados. Outros motores, ações de visão, narração, checkout e publicação ficam fechados.
   if(mode!=="pilot-v5"||!exactHost(url,env.NEXORA_PILOT_HOST)||!strictV5Budget(env))return deny();
+  // Sandbox Stripe isolado, desligado por padrão. A rota de webhook autentica pela assinatura Stripe.
+  // A chave live nunca é aceita nesse caminho, mesmo se houver flag de teste.
+  const stripeSandbox=String(env.NEXORA_STRIPE_SANDBOX||"0")==="1" && /^(sk|rk)_test_/.test(String(env.STRIPE_SECRET_KEY||"").trim());
+  if(stripeSandbox && request.method==="POST" && path==="/api/webhook")return next();
+  if(stripeSandbox && request.method==="POST" && path==="/api/checkout"){
+    if(!await pilotOwner(request,env,transport))return deny("NX_PILOT_FORBIDDEN",403);
+    return next();
+  }
   if(path!=="/api/me"&&(path!=="/api/generate"||!pilotTasks.has(action)))return deny();
   if(!await pilotOwner(request,env,transport))return deny("NX_PILOT_FORBIDDEN",403);
   if(path==="/api/me"&&request.method!=="GET")return deny();

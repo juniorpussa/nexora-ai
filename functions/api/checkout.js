@@ -84,6 +84,12 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "Chave da Stripe (STRIPE_SECRET_KEY) não configurada no servidor." }, 500);
     }
 
+    // Fail closed: não criar sessão antes da homologação da recarga atômica.
+    const host=new URL(request.url).host;
+    const test=/^(sk|rk)_test_/.test(stripeKey), live=/^(sk|rk)_live_/.test(stripeKey);
+    const sandbox=test && env.NEXORA_RELEASE_MODE==="pilot-v5" && host===env.NEXORA_PILOT_HOST && env.NEXORA_STRIPE_SANDBOX==="1";
+    const approved=live && env.NEXORA_RELEASE_MODE==="live" && host===env.NEXORA_RELEASE_HOST && env.NEXORA_STRIPE_CHECKOUT_APPROVED==="1";
+    if(!sandbox && !approved) return jsonResponse({error:"Checkout indisponível até a homologação.",code:"NX_CHECKOUT_LOCKED"},423);
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
       return jsonResponse({ error: "Configuração do Supabase incompleta no servidor." }, 500);
     }
@@ -102,6 +108,12 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "Plano selecionado inválido." }, 400);
     }
 
+    const serviceKey=String(env.SUPABASE_SERVICE_ROLE_KEY||"").trim();
+    if(!serviceKey)return jsonResponse({error:"Recarga ainda não homologada.",code:"NX_CHECKOUT_NOT_READY"},503);
+    const serviceHeaders={apikey:serviceKey,"Content-Type":"application/json"};
+    if(serviceKey.startsWith("eyJ"))serviceHeaders.Authorization="Bearer "+serviceKey;
+    const preflight=await fetch(String(env.SUPABASE_URL).replace(/\/+$/,"")+"/rest/v1/rpc/nx_stripe_checkout_ready",{method:"POST",headers:serviceHeaders,body:"{}"});
+    if(!preflight.ok || await preflight.json()!==true)return jsonResponse({error:"Recarga ainda não homologada.",code:"NX_CHECKOUT_NOT_READY"},503);
     const origin = new URL(request.url).origin;
     const referenceId = `${user.id}|${plan.id}`;
 
@@ -142,7 +154,7 @@ export async function onRequestPost(context) {
       const detail =
         stripeData?.error?.message ||
         `HTTP ${stripeRes.status}: ${JSON.stringify(stripeData).slice(0, 150)}`;
-      return jsonResponse({ error: `Stripe: ${detail}` }, 502);
+      return jsonResponse({ error: "Não foi possível abrir o checkout Stripe." }, 502);
     }
 
     return jsonResponse({
@@ -159,6 +171,6 @@ export async function onRequestPost(context) {
       },
     });
   } catch (err) {
-    return jsonResponse({ error: "Erro ao criar checkout Stripe: " + (err?.message || "erro interno") }, 500);
+    return jsonResponse({ error: "Erro ao criar checkout Stripe." }, 500);
   }
 }
