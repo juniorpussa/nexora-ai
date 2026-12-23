@@ -33,3 +33,8 @@
 - Lab de vídeo existente: recebe gravação original de voz + JSON do Faster-Whisper offline, verificando SHA-256 e duração, sem gerar outra voz ou chamar transcrição comercial. Falha se áudio não decodificar ou se legendas solicitadas não estiverem presentes. Outros fluxos V5 permanecem bloqueados por gate pago; não afirmar que a geração de V5 já é gratuita. A exportação browser ainda precisa de homologação real de duração, FPS, qualidade, marca-d'água e biblioteca.
 - CLI interno `tools/caption-local.py`: executado com pesos já homologados; não exportou legenda falsa para o SoundLab original 1080x1920/30 FPS/10,000 s sem fala reconhecida. A suíte contratual valida o formato e a ausência de chamadas pagas no caminho de importação. Para transcrever a locução aprovada isolada, usar `python tools/caption-local.py voz.mp3 --model DIRETORIO_MODELO_LOCAL --output voz.json --language pt` (FFmpeg e Faster-Whisper instalados, pesos locais).
 - Não foi encontrado áudio isolado das vozes atuais neste workspace; não substituir por controles reprovados. Nenhuma chamada externa de IA efetuada. A geração de clipes inéditos com movimento real, gratuitos, ainda não foi comprovada: ambiente CPU sem GPU NVIDIA. Custo de computação/salvamento/transferência e direitos de trilha devem ser computados mesmo quando o custo por chamada do motor for zero. Não há custo unitário comercial validado nem preço aprovado.
+
+## Checkpoint obrigatório da retomada
+O registro operacional atualizado está em [CONTINUIDADE.md](CONTINUIDADE.md).
+A ordem de precificação/checkout anterior está superada. A próxima etapa começa
+pela prévia real e integração gratuita, com os bloqueadores separados de protótipos.

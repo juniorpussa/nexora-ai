@@ -1,0 +1,90 @@
+# NEXORA.AI — checkpoint operacional, 23/12/2026
+
+## LEIA PRIMEIRO — retomar deste ponto, não recomeçar
+
+Ordem expressa de José: verificar/implantar todos os recursos sem cobrança por
+API já auditados; teste decisivo de comercial completo 10s; qualidade/vendas,
+custo real inclusive infraestrutura, margem e só então checkout nacional e
+internacional. Não repetir amostras, não abrir pesquisa/laboratório, não enviar
+comandos para copiar quando agente puder agir. Preservar vozes atuais e layout.
+Nenhum gasto sem autorização específica. Não promover main.
+
+Repositório: juniorpussa/nexora-ai; PR #2 draft;
+candidata `nexora-release-candidate-20261222`, prévia
+https://nexora-release-candidate-202.nexora-ai-czd.pages.dev/.
+Main verificada 7905b838ba37d2eff32a08099111482a00ae2d19, preservada.
+Checkpoint anterior b2e1fcef25b47099b11d45212891d5472de8c653, Cloudflare success.
+Este checkpoint acompanha a revisão seguinte: conferir HEAD/check-runs no GitHub.
+Produção https://nexora-ai-czd.pages.dev/ não recebeu os novos recursos candidatos.
+
+Histórico vinculante: Comando Mestre NEXORA-AI-Comando-Mestre-Lancamento-2026-12-23(1).txt
+na Library, libfile_bba179186f0c8191b7aff51c592381f0. Checkpoint histórico
+docs/launch-audit-2026-12-23.md, docs/homologacao-checkpoint-2026-12-22.md e
+docs/local-{image,background}-homologacao-2026-12-23.md. Manter os materiais
+anteriores, sem criar novas demonstrações.
+
+## Evidências e estado real do fluxo gratuito
+
+| Recurso | Evidência | Estado |
+|---|---|---|
+| Importação da foto | index.html helper autoAnalyzeUploadedProduct, NX_AUTO_CLEAN_TRIGGER: não chamam IA automaticamente | Código/deploy candidato b2e1fce; navegador recarregado mostrou controles novos, teste autenticado pendente |
+| Roteiro persuasivo | nexora-ugc.js, hidden-aida-engine.js, buildAidaScript; geração local existente | Implementado, uso real no comercial ainda a homologar; entradas específicas factuais |
+| Nitidez conservadora | nexora-local-image.js, btnLocalEnhance direto no Studio, motor 1x/2x aprovado anteriormente | Código/deploy b2e1fce, DOM publicado confirmou botão, falta clique real autenticado |
+| Fundo BiRefNet | local-background motor CPU, novo nexora-local-cut.js, botão normal de recorte não chama mais removeBgWithTripleFallback | Novo transporte de ida/volta para motor instalado no notebook (origens fixas, janela e nonce, token local não é transferido); PNG revisado e aplicado como referência, não auto Hero; teste navegador/notebook completo pendente. Não é SaaS sem instalação |
+| Legendas Faster-Whisper | tools/caption-local.py offline, nexora-local-caption.js, entrada áudio/JSON vinculados por SHA-256 | Importação/edição local no Studio publicada b2e1fce. Transcrição automática ainda NÃO implementada no site; V5 conserva código comercial transcribeWordsWithWhisper; gate candidato bloqueia a API paga. Próximo: motor local único sem comandos + locução atual real |
+| Fidelidade OCR/OpenCV | tools/fidelity/fidelity.py preservado da auditoria; pesos fixados no script, controles anteriores de cor/forma/rótulo | Triagem experimental local, NÃO ligada ao servidor/Studio. Não prometer OCR universal |
+| Efeitos, mixagem, FFmpeg | tools/montar-modular.cjs, tools/montar-ugc.cjs, V5 audio/stems, SoundLab-02 arquivo aprovado na Library libfile_bc7919928bc48191869ccc7df72e894f | Whoosh aprovado, montagem browser e CLI disponíveis em código; FFmpeg do SoundLab não é runtime Cloudflare, falta integração de pós real completa e licença de áudio terceiro |
+| Cache, orçamento, qualidade | nexora-router.js, nexora-smart-cache.js, nexora-quality.js, middleware, gate | Implementado em parte; reuso e isolamento real a testar; não prometer gratuidade de infraestrutura |
+| Composição por máscara/cenário | abordagem auditada, produto original e efeito local, não simular pessoas estáticas | Ainda não fluxo universal SaaS. Não gerar nova imagem de demonstração |
+| Geração de clipes inéditos realistas | nenhum motor aberto de movimento foi homologado em produção | BLOQUEADOR. Executor CPU, não há GPU NVIDIA comprovada; não inventar gratuidade ou qualidade |
+| Narração | catálogo atual preservado; Kokoro/Qwen reprovados | Usar gravação original; só voz paga se autorizada futuramente, não encontrada locução isolada aprovada neste workspace |
+| Real-ESRGAN híbrido e modelos candidatos | ensaio anterior; clássico aprovado, híbrido seletivo experimental | Não substituir detalhe/letra; não aprovado como padrão, não implantar às cegas |
+
+## Mudanças e testes realizados nesta retomada
+
+- Prévia real aberta no navegador, recarregada, DOM comprovou botão nitidez,
+  inputs de áudio/JSON, botão aplicar voz/legendas locais, scripts correspondentes
+  e atalho do recorte. Sessão estava deslogada; NÃO fizemos teste autenticado nem
+  acionamos geração. Main preservada; não confundir presença DOM com funcionamento.
+- Recorte: substituir ação paga do botão normal pelo fluxo de janela loopback
+  com origem exata e nonce. Detectar alfa de verdade. Manter original; nenhum Hero
+  liberado automaticamente. Pacote Windows regenerado com ponte. Sem CORS aberto,
+  sem exposição do token local, sem chamadas pagas, sem publicação.
+- Teste novo do contrato de integração: 6 verificações de integridade e 13 guardas;
+  gate testado utilizando **os PNGs de recorte já aprovados** de três fotos, sem
+  inferir novamente: 269897, 1184423 e 265337 pixels opacos comparados, 0 alterações
+  com diferença superior a 2 níveis RGB; não é teste de browser/Windows nem
+  aprovação de geometria/rótulo/ausência de mão. Foram usados bytes RGBA decodificados.
+- Verificação anterior: 523 regressões aprovadas, 0 falhas, 1 pulado.
+  14 gates release, 15 verificações integração de caption. Não repetir isolados.
+- SoundLab existente: FFprobe 1080x1920, 30fps, 10.000s, sem fala reconhecida pelo
+  Faster-Whisper. Não sintetizar voz gratuita rejeitada nem fabricar legenda.
+- SQL Stripe: migration aplicada em staging, teste rollback aprovado sem
+  duplicidade e saldo original preservado. Pausar checkout/preços, não repetir.
+- Nenhuma chamada tarifada de IA; nenhum ativo demonstrativo novo.
+
+## RETOMAR EXATAMENTE AQUI (P0)
+
+1. Conferir check-run Cloudflare do HEAD atual e abrir a prévia. Autenticar conta
+   de homologação via fluxo seguro se necessário, nunca pedir senha no chat.
+2. Validar integração real do botão de recorte com o motor local previamente
+   homologado (já existe pacote Windows, não é runtime SaaS), usando arquivo
+   original/PNG existentes, sem refazer recorte apenas para demonstrar qualidade.
+   Testar seleção/aplicação e biblioteca; resolver qualquer erro antes de marcar
+   integração concluída. O teste de comunicação ainda não foi confirmado em navegador.
+3. Integrar transcrição local ao fluxo principal sem upload manual de JSON/comandos
+   e sem fallback Whisper comercial; usuário não deve ser obrigado a instalar
+   Python em uso SaaS. Consolidar fidelidade e pós-produção no executor já existente
+   ou decidir arquitetura comprovada sem abrir pesquisa. Falta arquivo de locução
+   aprovada (reutilizar áudio da Biblioteca se acessível; pedir um MP3 só se necessário).
+4. Validar um comercial real 10s com vídeos existentes e voz original primeiro
+   para pós-produção; sem declarar geração de novos clipes gratuitos antes de
+   comprovar movimento/qualidade e executar motor de vídeo viável. FFprobe resolução,
+   30fps, duração, áudio, CTA, sem quadros repetidos/freeze, produto fiel, nota humana.
+5. Medir custo operacional integral incluindo computação/armazenamento/tráfego,
+   licenças, voz (se autorização), retries; somente então margem e checkout.
+   Não configurar cobrança agora.
+
+A cada avanço atualizar este arquivo. Em nova conversa ler este checkpoint e
+o HEAD em vez de pedir ao José para recontar a história. Não há promessa de
+atividade em segundo plano e nenhuma disponibilidade SaaS confirmada só por deploy.

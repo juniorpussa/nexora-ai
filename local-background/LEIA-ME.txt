@@ -17,3 +17,9 @@ Esta é uma homologação para notebook, não a integração SaaS definitiva.
 Componentes: BiRefNet (MIT, https://github.com/ZhengPeng7/BiRefNet),
 distribuição do modelo rembg (https://github.com/danielgatis/rembg),
 ONNX Runtime, Pillow e NumPy. Os pesos e bibliotecas não fazem parte do ZIP.
+
+Integração da prévia: com o motor aberto, clique em Recortar localmente no Studio.
+A foto selecionada é enviada por postMessage apenas para http://127.0.0.1:8765
+e o retorno apenas para o alias oficial de homologação. Não há CORS amplo nem
+transferência do token do servidor. Clique em Remover fundo, revise e use
+Enviar PNG ao Studio. O recorte não comprova ausência de mão nem aprovação Hero.

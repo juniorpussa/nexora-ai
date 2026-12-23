@@ -1493,7 +1493,7 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
                   <div class="nx-dual-lbl">Ângulo 2: Lateral / Detalhe 3D<span>Referência 3D do vídeo</span></div>
                 </div>
               </div>
-              <button type="button" class="btn-quick-bg" id="btnQuickRemoveBg" disabled>✂️ Remover Fundo (PNG)</button>
+              <button type="button" class="btn-quick-bg" id="btnQuickRemoveBg" disabled>✂️ Recortar localmente (PNG)</button>
               <button type="button" class="btn-quick-bg" id="btnLocalEnhance" disabled>Melhorar nitidez localmente</button>
               <a class="btn-quick-bg" href="/pilot-background.html" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:center;text-decoration:none">Recorte local (motor gratuito)</a>
               <button type="button" class="btn-quick-bg" id="btnGen3Angles" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981,#059669);color:#04130d;font-weight:800;border:none;">✨ Gerar Imagem Hero PNG</button>
@@ -2172,7 +2172,7 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
         <button type="button" class="btn-generate hidden" id="btnRunVideoLab">Aplicar voz salva e legendas locais</button>
         <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Cinema (Nano Banana)</button>
         <button type="button" class="btn-generate hidden" id="btnGenVoice">🎙️ Gerar Narração PT-BR (10s • Voz Masculina)</button>
-        <button type="button" class="btn-generate hidden" id="btnRunRemoveBg">✂️ Remover Fundo e Gerar PNG Transparente</button>
+        <button type="button" class="btn-generate hidden" id="btnRunRemoveBg">✂️ Recortar localmente e gerar PNG transparente</button>
       </div>
 
       <!-- RIGHT STICKY PREVIEW STAGE -->
@@ -4254,6 +4254,21 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       });
     }
 
+    async function detectActualAlpha(dataUrl) {
+      if (!/^data:image\/(png|webp);base64,/i.test(dataUrl)) return false;
+      let bmp;
+      try {
+        bmp=await createImageBitmap(await (await fetch(dataUrl)).blob());
+        if (bmp.width*bmp.height>12000000) return false;
+        const c=document.createElement("canvas");c.width=bmp.width;c.height=bmp.height;
+        const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(bmp,0,0);
+        const data=g.getImageData(0,0,c.width,c.height).data;
+        let transparent=false, visible=false;
+        for(let i=3;i<data.length;i+=4){if(data[i]<250)transparent=true;if(data[i]>0)visible=true;if(transparent&&visible)break;}
+        c.width=c.height=1;return transparent&&visible;
+      }catch{return false;}finally{bmp?.close();}
+    }
+
     function detectWhiteCatalogBg(dataUrl) {
       return new Promise((resolve) => {
         const img = new Image();
@@ -4341,11 +4356,11 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         btnQuickRemoveBg.style.borderColor = "#22c55e";
         btnQuickRemoveBg.style.color = "#86efac";
       } else if (hasWhiteBg) {
-        btnQuickRemoveBg.textContent = "⚠️ Fundo Branco — Remover Fundo (PNG)";
+        btnQuickRemoveBg.textContent = "⚠️ Fundo branco — recortar localmente (PNG)";
         btnQuickRemoveBg.style.borderColor = "#f59e0b";
         btnQuickRemoveBg.style.color = "#fde047";
       } else {
-        btnQuickRemoveBg.textContent = "✂️ Remover Fundo (PNG)";
+        btnQuickRemoveBg.textContent = "✂️ Recortar localmente (PNG)";
         btnQuickRemoveBg.style.borderColor = "#2563eb";
         btnQuickRemoveBg.style.color = "#7dd3fc";
       }
@@ -4435,7 +4450,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       }
       const opt = await optimizeUpload(f);
       const isWhiteBg = await detectWhiteCatalogBg(opt.dataUrl);
-      setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, f.type === "image/png" && !isWhiteBg, isWhiteBg);
+      setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, await detectActualAlpha(opt.dataUrl), isWhiteBg);
       if (!skipReset) autoAnalyzeUploadedProduct(opt.dataUrl, true);
     });
 
@@ -8776,54 +8791,36 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function executeRemoveBackground() {
+      if (!uploadedDataUrl) { stage.textContent = "Envie a foto do produto primeiro."; return; }
+      const original = uploadedDataUrl;
       const mlContext=window.NX_ML_CONTEXT?.();
-      if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
-      activeRunController = new AbortController();
+      const ctrl = new AbortController();
+      activeRunController = ctrl;
       setAllButtonsDisabled(true);
-      let uiClock = null, stTxt = "iniciando recorte...";
-      const t0 = performance.now();
       try {
-        stage.innerHTML = `<div class="status-msg"><strong>Removendo fundo da imagem...</strong><br/>Gerando PNG transparente em alta definição</div><div class="status-log" id="bgLog">iniciando... (0s)</div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:50%"></div></div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>`;
-        document.getElementById("btnCancelNow")?.addEventListener("click", () => activeRunController?.abort());
-        uiClock = setInterval(() => { const el = document.getElementById("bgLog"); if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`; }, 1000);
-
-        const res = await removeBgWithTripleFallback(uploadedBase64, uploadedMime, (s) => { stTxt = s; }, activeRunController.signal);
-        clearInterval(uiClock); uiClock = null;
-
-        if (!res || !res.imageUrl) throw new Error(res?.error || "Não foi possível remover o fundo.");
-        const pngBlob = await fetchMediaBlob(res.imageUrl);
-        const pngDataUrl = await blobToDataUrl(pngBlob);
-        const pngBase64 = pngDataUrl.split(",")[1] || "";
-        window.NX_ML_MARK?.(pngDataUrl,mlContext,"image","Remover Fundo",mlContext?.context.name||"PNG sem fundo");
-
-        stage.innerHTML = `
-          <img class="preview-png checker-bg" src="${pngDataUrl}" alt="PNG Sem Fundo" />
-          <div class="dl-box">
-            <div class="dl-title">✂️ Fundo Removido com Sucesso • PNG Transparente (${res.engine})</div>
-            <div class="dl-grid">
-              <button type="button" id="btnDlPng" class="dl-btn main">⬇️ Baixar PNG Transparente</button>
-              <button type="button" id="btnApplyPng" class="dl-btn remix">✅ Usar esta imagem sem fundo nos Vídeos e Imagens</button>
-            </div>
-          </div>
-        `;
-        document.getElementById("btnDlPng")?.addEventListener("click", () => downloadBlob(pngBlob, `nexora-sem-fundo-${Date.now()}.png`));
+        stage.innerHTML = '<div class="status-msg"><strong>Recorte BiRefNet local</strong><br/>Confira a janela do motor no notebook e envie o PNG para este Studio.</div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button><a href="/pilot-background.html" target="_blank" rel="noopener noreferrer">Configurar motor local</a></div>';
+        document.getElementById("btnCancelNow")?.addEventListener("click", () => ctrl.abort());
+        const result = await window.NX_LOCAL_CUT.request(original, ctrl.signal);
+        if (ctrl.signal.aborted || original !== uploadedDataUrl) throw Error("ABORTED_RUN");
+        const pngBlob = result.blob, pngDataUrl = await blobToDataUrl(pngBlob);
+        if (ctrl.signal.aborted || original !== uploadedDataUrl) throw Error("ABORTED_RUN");
+        stage.innerHTML = '<img class="preview-png checker-bg" alt="PNG recortado"><div class="dl-box"><div class="dl-title">Recorte local concluído. Confira bordas, vazados e fidelidade.</div><div class="dl-grid"><button type="button" id="btnDlPng" class="dl-btn main">Baixar PNG</button><button type="button" id="btnApplyPng" class="dl-btn remix">Usar recorte como referência</button></div></div>';
+        stage.querySelector(".preview-png").src=pngDataUrl;
+        document.getElementById("btnDlPng")?.addEventListener("click", () => downloadBlob(pngBlob, "nexora-sem-fundo.png"));
         document.getElementById("btnApplyPng")?.addEventListener("click", () => {
-          setUploadedProduct(pngDataUrl, pngBase64, "image/png", true);
+          if (original !== uploadedDataUrl) { stage.textContent="O produto foi alterado; o recorte anterior não foi aplicado.";return; }
+          setUploadedProduct(pngDataUrl,pngDataUrl.split(",")[1]||"","image/png",true);
+          // Alpha is verified, not a commercial Hero/hand approval.
+          window.NX_ML_MARK?.(pngDataUrl,mlContext,"image","Recorte local",mlContext?.context.name||"PNG sem fundo");
+          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("PNG local sem fundo");
           if (activeMode === "removebg") setMode("video");
-          const btn = document.getElementById("btnApplyPng");
-          if (btn) btn.textContent = "✓ Aplicado e salvo permanentemente (0 cr p/ reutilizar)!";
-          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") {
-            window.__NEXORA_VAULT_AUTOSAVE__("PNG sem fundo");
-          }
-          if (res.imageUrl && (!productDetailHint?.value.trim() || !macroTarget?.value.trim())) {
-            autoAnalyzeUploadedProduct(res.imageUrl, false);
-          }
+          const button=document.getElementById("btnApplyPng");
+          if(button){button.textContent="Referência aplicada";button.disabled=true;}
         });
-      } catch (err) {
-        stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Recorte cancelado." : err.message}</div>`;
+      } catch(err){
+        stage.textContent=err.message==="ABORTED_RUN"?"Recorte cancelado. Foto original preservada.":err.message;
       } finally {
-        if (uiClock) clearInterval(uiClock);
-        activeRunController = null;
+        if(activeRunController===ctrl)activeRunController=null;
         setAllButtonsDisabled(false);
       }
     }
@@ -19340,6 +19337,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-local-image.js?v=1"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
+  <script src="./nexora-local-cut.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-action-audit.js?v=1"></script>
   <script src="./nexora-smart-cache.js?v=1"></script>
