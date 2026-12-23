@@ -112,3 +112,15 @@ não compartilha a sessão do notebook. Próxima ação do proprietário: abrir 
 Biblioteca e mostrar o acervo, sem gerar novos ativos. Se houver áudio aprovado,
 usar no teste integrado local; não promover main nem reconectar staging ao banco
 de produção. O deploy candidato continua separado.
+
+### Resultado da consulta à biblioteca da conta de produção
+O proprietário abriu Minha Biblioteca, filtro Todos, e confirmou 1 item salvo:
+um PNG sem fundo, sem link de origem. Nenhum vídeo de narração aprovado foi
+encontrado nesse acervo, e não existe filtro de áudio nessa tela. Isso não
+comprova perda dos outros arquivos: verificar persistência e escopo da conta antes
+de emitir diagnóstico. Não refazer recorte nem consultar biblioteca repetidamente.
+O material SoundLab existente já foi recuperado e não contém fala reconhecível.
+Próxima ação única: recuperar do notebook um MP3 da voz atual aprovada ou MP4
+já exportado com locução, preferindo narração isolada. Se não existir, a necessidade
+de uma única síntese atual com teto explícito será tratada separadamente, sem
+autorizar custo automaticamente. Manter preview separado e saldo real preservado.
