@@ -716,3 +716,36 @@ Próxima ação EXATA: aguardar verificação SHA-256 e motor de imagens pronto
 em 127.0.0.1:8766, iniciar teste Imagens 9:16 com original existente, depois
 recorte PNG integrado e legendas. Não alterar vozes pagas, não repetir
 aprovações, não liberar checkout ou inferência paga. Nenhuma nova geração.
+
+### 23/12/2026 — Infraestrutura SaaS e custos de processamento (consulta solicitada)
+
+Sem compra/contratação nem nova geração: download FLUX no notebook é para
+homologação, não servidor público. Cloudflare Pages, Supabase, controle de
+créditos e checkout existentes devem ser preservados. Worker GPU/CPU sob
+ demanda com fila autenticada, limites de recursos/custo, idempotência,
+isolamento e armazenamento privado é opção, não implementação concluída.
+RunPod serverless (preços oficiais consultados 23/12/2026): classe L4/A5000/
+3090 24GB US$0,75/h; RTX 4090 24GB US$1,34/h; A40/A6000 48GB US$1,22/h;
+L40/L40S 48GB US$1,89/h. Volume de rede <1TB US$0,07/GB/mês; exemplo
+50GB US$3,50/mês. Cobrança inclui inicialização, execução e espera até
+scale-to-zero. 30s faturados a US$0,75/h = US$0,00625; 1000 imagens nesse
+cenário = US$6,25 + volume US$3,50 se contratado. Tempos não medidos;
+VRAM 24GB é hipótese de piloto, não garantia; custo completo inclui outros
+recursos, storage, retries, voz, vídeo, infraestrutura e tráfego.
+Fontes: https://www.runpod.io/pricing ; https://docs.runpod.io/serverless/pricing .
+Achado de custo: fornecedor fal.ai já integrado divulga fal-ai/flux/schnell
+US$0,003 por MP arredondado para cima, texto-para-imagem. Mesmo modelo-base,
+sem equivalência comprovada de saída FP8 local: 576x1024 (1 MP faturado)
+US$0,003; 1080x1920 (3 MP faturados) US$0,009, 1000 imagens US$3 ou US$9,
+respectivamente, sem extras. https://fal.ai/models/fal-ai/flux/schnell .
+Modelo-base FLUX.1 Schnell Apache-2.0 permite uso comercial segundo cartão
+oficial: https://huggingface.co/black-forest-labs/FLUX.1-schnell ; verificar
+licenças dos artefatos derivados e de produção. Não confundir cenário
+texto-para-imagem com edição fiel da foto ou geração de vídeo real.
+Recomendação sujeita à decisão do proprietário: não contratar GPU fixa;
+medir qualidade local e comparar custo total por imagem aprovada de FLUX
+hospedado versus API existente, somente após autorização de gasto se houver
+chamada paga; preservar alternativas gratuitas para recorte/OCR/legendas/pós.
+Nenhuma mudança de narração, motor ativo, checkout, main ou deployment.
+Próxima ação permanece aguardar FLUX verificado e teste real local, depois
+PNG e legendas; custo real do comercial de 10s antes de precificação.
