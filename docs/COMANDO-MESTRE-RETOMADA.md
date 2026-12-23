@@ -10,3 +10,5 @@ Este arquivo é o ponto de entrada versionado, não substitui o histórico integ
 5. Registrar cada avanço, com resultados reais versus pendentes, arquivos e evidências. Antes de migrar, atualizar este ponto de entrada e o checkpoint integral, com referências precisas para recuperar cada parte do projeto; conferir o estado e declarar lacunas. Não depender da memória automática, nem exigir reconstrução do histórico pelo proprietário.
 
 Meta: concluir até 31/12/2026 e estreia comercial em 01/01/2027, sujeita à auditoria final. O estado mais recente é sempre o último checkpoint de CONTINUIDADE.md, e não um resumo congelado aqui.
+
+**Última auditoria integrada:** [sete frentes de lançamento — 23/12/2026](auditoria-integrada-2026-12-23.md). Planilha de custo e bloqueadores no relatório. Seguir a próxima ação EXATA mais recente.
