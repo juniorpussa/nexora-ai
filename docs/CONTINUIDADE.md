@@ -264,3 +264,55 @@ autorização específica antes de chamada paga; sem worker e geração de
 movimento validados, não afirmar lançamento comercial. Calcular custo de
 uma produção real completa incluindo voz, computação/armazenamento e tráfego
 antes de precificar. Main continua intacta.
+
+### 23/12/2026 — Retomada autenticada no notebook; regra absoluta de transferência
+
+Código implantado e confirmado: 750cfe85f788e6d51e85b272dedfedbc50d99599,
+PR #2 candidato, check-run Cloudflare Pages success. Main permanece
+7905b838ba37d2eff32a08099111482a00ae2d19. Prévia:
+https://nexora-release-candidate-202.nexora-ai-czd.pages.dev/.
+
+Evidências reais compartilhadas pelo proprietário (horário Brasília):
+- 09:45, acesso autenticado na prévia; saldo 20 créditos. Conta de produção
+  distinta (não confundir créditos nem ambiente).
+- 09:54, importação de NEXORA-SoundLab-Homologacao-02.mp4: UI confirmou
+  10 segundos, 1080x1920; saldo ainda 20. Material previamente homologado,
+  não gerar outro vídeo demonstrativo. Não foi verificado o FPS desse arquivo
+  nesta sessão nem executada exportação final pelo fluxo atualizado.
+- 10:01, inicialização exigia Python 3.12 x64, ausente; instalado 3.12.10 x64
+  no notebook para homologação. Dependências do recorte instaladas. 10:20,
+  pesos BiRefNet (214 MiB) verificados, modelo carregado em CPU, serviço
+  iniciado em http://127.0.0.1:8765/ e página local abriu. Não reinstalar.
+- 11:05, Preparar-Fidelidade.cmd concluiu, dependências OpenCV/RapidOCR e
+  ambos os modelos OCR verificados. Preparação validada; não declarar nova
+  inferência ou aprovação do produto sem teste real.
+- 11:13, Preparar-Legendas.cmd instalou Faster-Whisper 1.2.1 e dependências;
+  modelo local (~486 MB) em download. Aviso de HF_TOKEN não é falha por si só.
+  Conclusão ainda não observada. O motor anteriormente aberto usa o ambiente
+  antigo; reiniciar somente após a mensagem de conclusão para selecionar o
+  ambiente de legendas. Preservar a aba do Studio e o vídeo importado.
+
+**Próxima ação EXATA:** aguardar "Legendas locais preparadas"; encerrar a janela
+anterior do motor local e abrir novamente Iniciar-NEXORA-Recorte.cmd, sem baixar
+BiRefNet de novo. No Studio candidato, manter o vídeo existente, usar a voz paga
+original pelo módulo Narração PT-BR. Se não houver narração disponível, obter
+antes autorização específica e teto de custo de uma única síntese vigente;
+nenhuma troca de voz ou solicitação de MP3. Validar sincronização local e
+exportação de 10 s, qualidade, ausência de nova cobrança de edição e saldo.
+A instalação local não é o worker SaaS. Não publicar em main nem configurar
+checkout antes de medir o custo real completo.
+
+Desafio do proprietário registrado: conclusão até 31/12/2026 e estreia
+comercial em 01/01/2027 como meta condicionada à qualidade, segurança e
+funcionamento. 23–24: integração; 25–26: resolver movimento/worker SaaS;
+27: custo integral (meta <= US$0,60/10 s); 28: checkout internacional;
+29: segurança, biblioteca, idiomas e publicação; 30: homologação PC/mobile;
+31: auditoria go/no-go. Não prometer sucesso ou liderança sem evidências.
+
+REGRA ABSOLUTA de continuidade: seguir AGENTS.md, seção transferência integral.
+Manter toda documentação cumulativa anterior e referenciar todos os artefatos
+existentes. Ao trocar de conversa, produzir o Comando Mestre atualizado,
+verificar o checkpoint e carregar os documentos e artefatos relevantes. Não
+inventar que a memória automática transferiu todos os detalhes. Nenhuma perda
+silenciosa, nenhum reinício, nenhum teste aprovado repetido. Este checkpoint
+não altera o site, o pipeline, vozes, código de pagamento ou produção.
