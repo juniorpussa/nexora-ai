@@ -502,3 +502,34 @@ nova pesquisa/instalações aleatórias. Depois testar integração PNG e legend
 com vídeo narrado existente; voz paga original inalterada. Custo integral de
 10 s e checkout depois. Worker SaaS e clipes com movimento ainda pendentes.
 Não promover main.
+
+
+### 23/12/2026 — Avaliação pontual KAIROGEN (solicitada durante o download FLUX)
+
+KAIROGEN é um agregador comercial de modelos externos com conector MCP,
+não um motor gratuito. Oferta pública: 20 créditos iniciais após validar
+celular; plano Pro mensal R$149/930 créditos; Precision R$249/1720.
+Exemplos oficiais de 5 s: MiniMax H3 Lite 12 cr, Kling V3 Pro 32 cr e
+Seedance 2.6 com áudio 80 cr. Estimativa aritmética de dois clipes de 5 s no
+Pro, sem retries: R$3,85 / R$10,25 / R$25,63 respectivamente; não é cotação
+exata de 10 s e nem comprovação de qualidade/FHD. Narração paga original,
+infra, processamento e outras etapas ficam fora desses valores.
+Os termos públicos restringem cessão/acesso por terceiros; licença comercial
+da mídia não estabelece permissão para revenda multiusuário/white-label.
+Antes de considerar fornecedor SaaS, exigir autorização B2B formal,
+preços por uso, limites, disponibilidade, política de falhas e tratamento
+de dados. Não há evidência de vantagem de qualidade nem do cumprimento
+da meta de custo de USD 0,60 por comercial completo. Decisão recomendada:
+somente referência/fallback futuro condicionado; não assinar, não implantar,
+não criar conta, não gerar mídia nem abrir nova frente no lançamento.
+Fontes consultadas: https://kairogen.ai/ai-info ,
+https://kairogen.ai/mcp-imagem-e-video ,
+https://kairogen.ai/ferramentas/calculadora-custo-video-ia ,
+https://app.kairogen.ai/legal/terms (seção 5).
+Nenhuma alteração funcional na NEXORA, vozes ou checkout.
+
+Próxima ação EXATA permanece: aguardar conclusão do preparador Windows FLUX,
+confirmar motor e deploy candidato, reutilizar PNG existente e testar
+Imagens 9:16 uma vez. Depois validar integração PNG e legendas locais com
+mídia narrada existente. Preservar as 60 vozes pagas originais, testes
+aprovados e main. Calcular custo integral de 10 s antes do checkout.
