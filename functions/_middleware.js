@@ -35,6 +35,9 @@ export async function releaseGate(context,transport=fetch){
   if(path!=="/api/me"&&(path!=="/api/generate"||!pilotTasks.has(action)))return deny();
   if(!await pilotOwner(request,env,transport))return deny("NX_PILOT_FORBIDDEN",403);
   if(path==="/api/me"&&request.method!=="GET")return deny();
+  // Homologação gratuita: autorização financeira anterior NÃO autoriza novas gerações.
+  // Reabilitar somente após autorização explícita do proprietário, em variável de servidor nova.
+  if((action==="v5_start"||action==="v5_step")&&String(env.NEXORA_PAID_PILOT_APPROVED||"0")!=="1")return deny("NX_FREE_ONLY_PILOT");
   if(action==="v5_step"){
     const allowed=String(env.NEXORA_PILOT_STEPS||"").split(",").map(x=>x.trim()).filter(Boolean);
     const step=String(body.step||"");
