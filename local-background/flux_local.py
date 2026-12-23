@@ -1,5 +1,5 @@
 """Single-user NEXORA image worker. No provider API or product-image upload."""
-import hashlib, http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, sys, tempfile, time, urllib.request, urllib.error, urllib.parse
+import hashlib, http.client, http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, sys, tempfile, time, urllib.request, urllib.error, urllib.parse
 from contextlib import contextmanager
 
 STUDIO = "https://nexora-release-candidate-202.nexora-ai-czd.pages.dev"
@@ -23,7 +23,9 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 def download(url, path, expected, limit):
-    """Resumable HTTPS downloads, verified before use; never execute partial data."""
+    """Resume a verified HTTPS artifact without discarding a valid prefix."""
+    if urllib.parse.urlsplit(url).scheme != "https":
+        raise RuntimeError("URL invalida.")
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_file():
         if digest(path) == expected:
@@ -31,39 +33,77 @@ def download(url, path, expected, limit):
             return
         raise RuntimeError("Arquivo final incorreto: " + str(path))
     partial = path.with_suffix(path.suffix + ".part")
-    offset = partial.stat().st_size if partial.exists() else 0
-    if offset and digest(partial) == expected:
-        partial.replace(path)
-        return
-    if offset > limit:
-        raise RuntimeError("Arquivo parcial alem do limite.")
-    req = urllib.request.Request(url, headers={"User-Agent":"NEXORA-local/1", **({"Range":f"bytes={offset}-"} if offset else {})})
-    if urllib.parse.urlsplit(url).scheme != "https":
-        raise RuntimeError("URL invalida.")
-    with urllib.request.urlopen(req, timeout=90) as response:
-        if urllib.parse.urlsplit(response.url).scheme != "https":
-            raise RuntimeError("Redirecionamento inseguro.")
-        append = offset and response.status == 206
-        if append and not response.headers.get("Content-Range","").startswith(f"bytes {offset}-"):
-            raise RuntimeError("Resposta de retomada inesperada.")
-        if not append:
-            offset = 0
-        print("Baixando", path.name, "- pode levar horas. Retomada automatica se interrompido.", flush=True)
-        last = offset
-        with partial.open("ab" if append else "wb") as out:
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk: break
-                offset += len(chunk)
-                if offset > limit: raise RuntimeError("Download acima do limite.")
-                out.write(chunk)
-                if offset-last >= 50*1024*1024:
-                    print(f"{offset//(1024*1024)} MiB", flush=True)
-                    last=offset
-    if digest(partial) != expected:
-        raise RuntimeError("SHA-256 divergente. Arquivo nao utilizado; confira a origem antes de tentar novamente.")
-    partial.replace(path)
-    print("Verificado:",path.name,flush=True)
+    total = None
+    for attempt in range(4):
+        offset = partial.stat().st_size if partial.exists() else 0
+        if offset and digest(partial) == expected:
+            partial.replace(path)
+            print("Verificado:", path.name, flush=True)
+            return
+        if offset > limit:
+            raise RuntimeError("Arquivo parcial alem do limite.")
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "NEXORA-local/2", "Accept-Encoding": "identity",
+            **({"Range": f"bytes={offset}-"} if offset else {})})
+        try:
+            with urllib.request.urlopen(req, timeout=90) as response:
+                if urllib.parse.urlsplit(response.url).scheme != "https":
+                    raise RuntimeError("Redirecionamento inseguro.")
+                if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                    raise RuntimeError("Codificacao de download inesperada.")
+                length = response.headers.get("Content-Length")
+                length = int(length) if length and length.isdecimal() else None
+                if offset:
+                    if response.status != 206:
+                        raise RuntimeError("Servidor nao aceitou a retomada. Arquivo parcial preservado; nao foi reiniciado.")
+                    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("Content-Range", ""))
+                    if not match:
+                        raise RuntimeError("Resposta de retomada inesperada.")
+                    start, end, declared = map(int, match.groups())
+                    if start != offset or not start <= end < declared or (length is not None and length != end-start+1):
+                        raise RuntimeError("Faixa de retomada invalida. Arquivo parcial preservado.")
+                    end_offset = end+1
+                else:
+                    if response.status != 200 or length is None:
+                        raise RuntimeError("Tamanho do pacote nao confirmado pelo servidor.")
+                    declared = end_offset = length
+                if not 0 < declared <= limit or (total is not None and total != declared):
+                    raise RuntimeError("Tamanho do pacote inconsistente. Arquivo parcial preservado.")
+                total = declared
+                print(f"Baixando {path.name}: {offset//(1024*1024)} / {total//(1024*1024)} MiB", flush=True)
+                last = offset
+                with partial.open("ab" if offset else "wb") as out:
+                    while offset < end_offset:
+                        chunk = response.read(min(1024*1024, end_offset-offset))
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        offset += len(chunk)
+                        if offset-last >= 50*1024*1024:
+                            print(f"{offset//(1024*1024)} / {total//(1024*1024)} MiB", flush=True)
+                            last=offset
+        except urllib.error.HTTPError as exc:
+            if exc.code == 416:
+                raise RuntimeError("Servidor recusou a faixa. Arquivo parcial preservado e nao executado.") from exc
+            if exc.code not in (408, 429, 500, 502, 503, 504):
+                raise
+        except (OSError, http.client.HTTPException):
+            # Interrupted transfers retain the prefix for the next attempt.
+            pass
+        if total is not None and partial.exists() and partial.stat().st_size == total:
+            if digest(partial) != expected:
+                # A complete but corrupt file must never be reused as a prefix.
+                quarantine = partial.with_name(partial.name + ".invalid-" + secrets.token_hex(4))
+                partial.replace(quarantine)
+                raise RuntimeError("SHA-256 divergente no pacote completo; arquivo isolado: " + str(quarantine))
+            partial.replace(path)
+            print("Verificado:", path.name, flush=True)
+            return
+        if attempt < 3:
+            print("Transferencia incompleta. Retomando sem apagar o arquivo parcial...", flush=True)
+            time.sleep(2*(attempt+1))
+    raise RuntimeError("Download ainda incompleto apos 4 tentativas. Arquivo parcial preservado; reabra este preparador para continuar.")
+
 
 def runtime_paths(portable=PORTABLE):
     return portable/"python_embeded"/"python.exe", portable/"ComfyUI"/"main.py", portable/"ComfyUI"/"models"/"checkpoints"/MODEL_NAME

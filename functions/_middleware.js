@@ -40,6 +40,13 @@ export async function releaseGate(context,transport=fetch){
     if(!await pilotOwner(request,env,transport))return deny("NX_PILOT_FORBIDDEN",403);
     return next();
   }
+  // Reuso de mídias existentes no piloto: somente leitura do proprietário autenticado.
+  // Nenhum upload, exclusão ou publicação é liberado por esta exceção.
+  if(path==="/api/media-library"){
+    if(request.method!=="GET")return deny();
+    if(!await pilotOwner(request,env,transport))return deny("NX_PILOT_FORBIDDEN",403);
+    return next(); // O handler também autentica e filtra pelo user_id.
+  }
   if(path!=="/api/me"&&(path!=="/api/generate"||!pilotTasks.has(action)))return deny();
   if(!await pilotOwner(request,env,transport))return deny("NX_PILOT_FORBIDDEN",403);
   if(path==="/api/me"&&request.method!=="GET")return deny();

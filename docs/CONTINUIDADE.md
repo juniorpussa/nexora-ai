@@ -617,3 +617,66 @@ pago somente com autorização e orçamento explícitos. Medir fidelidade,
 movimento, tempo, custo integral do vídeo de 10s e confiabilidade.
 Próxima ação EXATA permanece o teste do motor gratuito FLUX após conclusão
 do preparo Windows, seguido da validação de integração PNG e legendas.
+
+### 23/12/2026 16:35 BRT — Trabalho independente durante download FLUX
+
+Captura confirma download ainda na primeira etapa ComfyUI portable NVIDIA,
+última marca 1250 MiB; não há erro visível nem velocidade atual medida.
+Falta terminar runtime e baixar checkpoint FLUX de 17,2 GB. Não interromper,
+reinstalar ou iniciar downloads concorrentes. O teste real GPU/qualidade
+continua pendente; não prometer tempo sem medição.
+
+Bloqueador P0 independente corrigido no candidato: middleware antes recusava
+até GET /api/media-library no piloto; agora permite exclusivamente consulta
+do proprietário autorizado, no host piloto exato, com configuração estrita
+já exigida, autenticação pelo Supabase e segunda autorização existente no
+handler com filtro user_id. Nenhum upload, exclusão, publicação, TTS,
+geração paga ou checkout liberado. Isso permite recuperar mídias existentes
+para testes sem repetir gerações; não é validação de persistência real,
+não significa que armazenamento/tráfego seja gratuito ilimitado. Permissões
+de main permanecem inalteradas.
+
+Evidência: tests/pilot-library-read.mjs 5/5 testes novos aprovados com
+transporte simulado, executando middleware e handler reais: consulta com
+token válido e filtro próprio mesmo com user_id forjado na query; link
+privado assinado; bloqueio de anônimo/outra conta, host incorreto/modo
+locked/sem orçamento estrito, todas operações de escrita e falha de auth.
+Sem requisição externa, sem dado real, sem cobrança. A suíte anterior
+não foi repetida. Check status do HEAD anterior 6d8aa9c retornou vazio;
+PR #2 draft, main 7905b83; verificar deploy do novo commit antes de teste
+autenticado. Upload/download e isolamento entre contas reais continuam
+pendentes; nenhuma migração nem configuração de produção.
+
+Próxima ação EXATA: enquanto FLUX termina, confirmar deploy e consultar
+Minha Biblioteca no piloto autenticado pelo dono, sem gerar nem salvar
+ou excluir mídia. Se faltar configuração piloto/banco, registrar e não
+desbloquear demais rotas. Após preparo iniciar teste Imagens 9:16 com PNG
+existente, depois recorte integrado e legendas, conforme ordem definida.
+Narração paga e catálogo intactos, nenhum teste de voz novo; manter
+checkout suspenso. Alternativas de vídeo já registradas como contingência.
+
+### 23/12/2026 16:38 BRT — Falha de integridade no download ComfyUI
+
+Captura do notebook: 1300 MiB e "SHA-256 divergente"; a instalação parou
+antes de extrair ou baixar o checkpoint FLUX. Fonte oficial GitHub Comfy-Org
+v0.49.0 (https://github.com/Comfy-Org/ComfyUI/releases/expanded_assets/v0.49.0)
+confirma o SHA-256 original e tamanho publicado de 1,92 GB. Truncamento é
+hipótese consistente, não diagnóstico confirmado (bytes reais do .part
+não foram inspecionados). Nenhuma remoção de validação nem troca de versão.
+
+Correção em local-background/flux_local.py: download retomável mantém
+prefixo já baixado, valida Content-Range/tamanho declarado, HTTPS e SHA-256;
+até quatro tentativas em interrupção, progresso com total, mantém parcial
+se servidor rejeitar faixa, isola pacote completo com hash divergente e
+não instala arquivo inválido. Não altera modelo, grafo, narração ou site.
+Tests/local-flux-download.py (nome real em minúsculas tests/): 9/9 aprovados
+com respostas simuladas, incluindo truncamento, retomada, faixa inválida,
+servidor que ignora Range, corrupção no pacote completo, cache e 416.
+Não houve download/inferência real nem repetição dos testes homologados.
+Pacote entregue: NEXORA-Preparar-Imagens-Retomada.zip, Library
+libfile_1fb48daeb7b481919beada5fd9825789. Mesmo diretório de dados em
+%LOCALAPPDATA%/NEXORA/flux-v0.49.0. Extrair ZIP em nova pasta e abrir
+Preparar-NEXORA-Imagens.cmd; não apagar dados nem reinstalar Python.
+Próximo: confirmar retomada e hash; CUDA preflight antes do checkpoint.
+Enquanto isso, verificar deploy candidato e leitura da biblioteca, sem
+novas gerações. Não declarar integração real nem liberar checkout.
