@@ -835,3 +835,32 @@ Próximo ponto EXATO: aguardar o FLUX finalizar, testar qualidade de imagens
 9:16 do produto existente, depois recorte PNG e legendas locais. Confirmar
 deploy e testes reais autenticados, inclusive isolamento. Só então medir
 custo completo de vídeo de 10 s e configurar checkout. Main preservada.
+
+
+### 23/12/2026 — Biblioteca: sessão oficial e proveniência das mídias
+Enquanto FLUX continua em download (última evidência 2338/16437 MiB, não
+repetir instalação), revisão do candidato encontrou risco de mídia sem marca
+no DOM ser atribuída à conta seguinte, e token escolhido por busca genérica
+em localStorage. Correção no candidato: nexora-saas.js expõe somente o estado
+corrente da sessão para a biblioteca, época incrementada na mudança de
+identidade (inclusive logout/reentrada), não no refresh normal de token.
+media-library.js usa sessão oficial, limpa lista/total/avisos/contexto/fila
+na transição, rejeita respostas e jobs de outra época, ignora consulta antiga,
+não atribui mídia sem vínculo à conta atual. Marcação nos produtores FLUX 9:16
+e Importar Vídeo (inclui reaplicação de legendas) no index.html, capturada
+antes do processamento. Mantém as marcas existentes de recorte, Hero e vídeo
+original. Creative Studio possui fluxo próprio de autenticação/upload.
+Restrição deliberada: saídas antigas/recuperadas sem proveniência (inclusive
+finalização/retomada V5 sem snapshot) não entram por varredura automática
+nem botão salvar atual; download original continua. Validar fluxo de
+retomada autenticada antes de recuperar esse autosave, sem atribuir por
+presunção. A correção não esvazia todos os campos/caches privados de outros
+módulos do Studio, nem invalida links assinados já emitidos até expirar.
+Novo teste node --test tests/library-session-provenance.cjs: 9/9 passaram,
+DOM, auth e rede simulados; node --check JS válido. Não substitui teste real
+de duas contas no mesmo navegador, RLS, isolamento completo do projeto ou
+deploy. Sem chamada paga, sem geração, sem alteração de provedor/checkout/
+design/produção. PR #2 permanece draft; main preservada.
+Próximo: conferir deploy real do candidato e isolamento/biblioteca no piloto;
+quando FLUX verificado, Imagens 9:16 com produto existente, PNG, legendas;
+somente depois custo completo do comercial de 10s e checkout.

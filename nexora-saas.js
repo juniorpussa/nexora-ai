@@ -469,6 +469,7 @@
 
   // Dados privados pertencem a uma sessão específica, nunca à próxima conta.
   let sessionVersion = 0;
+  let libraryEpoch = 0; // refresh do token não troca a identidade
   let profileRequest = 0;
   let logoutInProgress = false;
   let explicitLogout = false;
@@ -488,6 +489,8 @@
     next = next?.access_token && next?.user?.id ? next : null;
     const changed = previous?.access_token !== next?.access_token || previous?.user?.id !== next?.user?.id;
     if (changed) sessionVersion++;
+    const identityChanged = (previous?.user?.id || '') !== (next?.user?.id || '');
+    if (identityChanged) libraryEpoch++;
     if (!next || previous?.user?.id !== next.user.id) {
       clearAccountProfile();
       if (previous) {
@@ -496,6 +499,7 @@
       }
     }
     state.session = next;
+    if (identityChanged) { try { window.__nxMediaLibrary?.onSessionChanged(); } catch (_) {} }
     renderTopBar();
   }
 
@@ -1013,6 +1017,7 @@
     openAdminModal,
     closeModal,
     refreshProfileFromServer,
+    librarySession: () => ({owner: state.session?.user?.id || '', token: state.session?.access_token || '', epoch: libraryEpoch}),
   };
 
   if (document.readyState === "loading") {

@@ -9057,6 +9057,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     });
 
     btnOnlyImg.addEventListener("click", async () => {
+      const mlContext=window.NX_ML_CONTEXT?.();
       const source = uploadedDataUrl;
       if (!source || !uploadedIsTransparent || !source.startsWith("data:image/png;")) {
         stage.textContent = "Use o PNG transparente já aprovado da biblioteca ou recorte localmente. O motor não modifica o produto.";
@@ -9083,6 +9084,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const title=document.createElement("p");title.textContent="PNG 1080×1920 — cenário FLUX local (576×1024 ampliado) + produto original. Revise antes de publicar.";
         const dl=document.createElement("button");dl.className="dl-btn main";dl.textContent="Baixar PNG 9:16";dl.onclick=()=>downloadBlob(png,"nexora-flux-"+dna.id.toLowerCase()+".png");
         stage.replaceChildren(img,title,dl);
+        window.NX_ML_MARK?.(url,mlContext,"image","Imagens 9:16",mlContext?.context.name||"Imagem 9:16");
         const cleanup=new MutationObserver(()=>{if(!stage.contains(img)){URL.revokeObjectURL(url);cleanup.disconnect();}});cleanup.observe(stage,{childList:true});
       } catch(err) { stage.textContent=err.message || "Falha local. Nenhuma API paga foi utilizada."; }
       finally { activeRunController=null;setAllButtonsDisabled(false); }
@@ -10822,6 +10824,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     });
 
     function renderLabResultStage(out, session) {
+      window.NX_ML_MARK?.(out.videoUrl,session?.mlContext,"video","Importar Vídeo",session?.mlContext?.context.name||"Vídeo legendado");
       const fname = `nexora-legendado-${Math.round(out.sec)}s.${out.ext}`;
       const styleNames = {
         viral_yellow: "Viral TikTok Shop (Amarelo Ouro)",
@@ -10924,6 +10927,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       finally{btn.disabled=false;}
     });
     btnRunVideoLab.addEventListener("click", async () => {
+      const mlContext=window.NX_ML_CONTEXT?.();
       if (!importedLabFile || !importedLabArrayBuf) {
         stage.innerHTML = `<div class="err-msg">Primeiro importe um vídeo .MP4/.WEBM que você já gerou no campo acima.</div>`;
         return;
@@ -10997,6 +11001,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         );
 
         lastLabSession = {
+          mlContext,
           videoFile: importedLabFile,
           videoArrayBuf: importedLabArrayBuf,
           voiceArrayBuf,
