@@ -360,3 +360,58 @@ sem mudar catálogo, modelo/voz ou fallback global. Manter o restante bloqueado,
 sem alterar main. Testar transporte simulado, sem gasto; só habilitar a síntese
 real após confirmação de limite e autorização. Em seguida usar a própria saída
 da voz no vídeo importado, sincronizar Faster-Whisper local e exportar.
+
+
+### 23/12/2026 — Ordem corrigida pelo proprietário: imagem, PNG, legendas (gratuitos)
+
+José reafirmou a sequência obrigatória: **primeiro criação de imagens sem
+cobrança por API, depois retirada de fundo PNG, depois criação/sincronização
+de legendas gratuitas.** As 60 vozes atuais, ElevenLabs/MiniMax e o catálogo,
+provedores e fallback permanecem intactos. Não realizar nova síntese agora;
+a autorização anterior de uma síntese isolada fica suspensa no fluxo atual.
+Não solicitar MP3, não testar Kokoro/Qwen ou outra voz, não alterar checkout.
+O trabalho que desviava para liberar TTS foi interrompido ANTES de qualquer
+alteração funcional, chamada paga, reserva ou geração. Nenhum gasto novo.
+
+Histórico relido: Comandos Mestres 22/12 (libfile_4cf7a70af6288191a54f9a689bb82b5a),
+23/12 (libfile_535a371510e881918647b47dba0a8a7d) e revisão 23/12
+(libfile_bba179186f0c8191b7aff51c592381f0); o checkpoint recente prevalece.
+PR #2 conferida: HEAD e23dd61d778f74fd63c87c5db35c4eade1ad08aa, draft,
+main 7905b838ba37d2eff32a08099111482a00ae2d19 preservada.
+
+Auditoria específica (leitura real do código do candidato):
+- index.html, btnOnlyImg, rótulo Nano Banana: ainda chama submit_scene
+  remoto; generate.js seleciona motor de edição padrão FLUX/rota remota
+  conforme entrada, custo de crédito e gate bloqueado. Creative Studio
+  creative-generate também é pago (GPT Image). Portanto não clicar para
+  testar gratuitamente; não confundir botão na tela com integração.
+- Melhoria clássica 1x/2x já homologada; botão interno btnLocalEnhance,
+  preservação de alfa, sem API. Não é geração de imagem inédita.
+- FLUX.1 Schnell foi candidato auditado para criação de cenários com pesos
+  abertos, NÃO homologado como motor de imagem 9:16 em produção; executor
+  atual sem GPU NVIDIA acessível. Notebook do usuário tem BiRefNet CPU,
+  OCR/OpenCV e Faster-Whisper instalados; capacidade GPU ainda não medida.
+  Composição local preservando produto foi estudada, não homologada como
+  geração visual equivalente. Não criar laboratório ou amostras novas.
+- Recorte de 3 fotos anteriormente aprovado; btnQuickRemoveBg/btnRunRemoveBg
+  chama NX_LOCAL_CUT com PNG, revisão e aplicação à referência; motor de
+  loopback aberto, falta teste real da integração no Windows/Studio e biblioteca.
+- Legendas locais preparadas e ligadas ao Studio candidato; não houve
+  sincronização real com fala nesta sessão. SoundLab-02 existente sem fala;
+  preserve o resultado de whoosh aprovado. Reaproveitar vídeo já narrado
+  existente para testar legendas, sem reabrir síntese/vozes.
+- Não há gerador de imagens/clipes gratuitos inéditos comprovado comercialmente
+  nem worker SaaS. Não prometer custo literalmente zero: compute, armazenamento,
+  tráfego e licenças entram no custo do vídeo. Manter checkout suspenso.
+
+Próxima ação EXATA: verificar o hardware GPU do notebook sem comandos
+(Gerenciador de Tarefas > Desempenho > GPU), para definir viabilidade do
+motor gratuito de criação de imagem já auditado, sem iniciar pesquisa nova
+nem acionar motor pago. Não afirmar que FLUX.1 Schnell está instalado.
+Se indisponível, declarar bloqueador e usar composição fiel local sem
+confundi-la com IA generativa; escolher solução com evidência de qualidade
+antes de implantação. Depois validar recorte pelo Studio conectado ao
+motor já instalado, e em seguida legendas locais sobre mídia existente
+com fala já gravada. Não pedir nova síntese. Só então custo integral
+do comercial de 10 s e checkout. Sem mudanças em main, design ou
+narração. Transferência integral obrigatória segundo AGENTS.md.
