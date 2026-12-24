@@ -1809,7 +1809,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
         <!-- CARD 2A: 105 IMAGE CATALOG -->
         <section class="card hidden" id="imgCatalogSection">
           <div class="step-header">
-            <div class="step-title"><span class="step-num">02</span> Escolha 1 dos 105 Cenários de Imagem 9:16</div>
+            <div class="step-title"><span class="step-num">02</span> Cenário da imagem 9:16</div>
             <span class="step-meta" id="selectedImgLabel">Selecionado: #101 Eclipse Vulcânico &amp; Faíscas Ouro</span>
           </div>
           <div style="padding:14px;border:1px solid #357f82;border-radius:12px;background:rgba(32,130,130,.08);margin-bottom:14px">
@@ -1821,6 +1821,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <button type="button" class="btn-rand" id="nxClearSavedFluxScene" disabled>Remover cenário salvo</button>
             </div>
           </div>
+          <div id="nxFluxNewCatalog">
           <p style="font-weight:700;margin-bottom:8px">Ou escolha um cenário NOVO para gerar no FLUX</p>
           <div class="filter-bar">
             <input type="text" id="imgSearch" placeholder="Buscar cenário (eclipse, água, estúdio branco, UGC, POV, garagem)..." />
@@ -1841,6 +1842,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
           </div>
           <p style="font-size:13px;color:var(--text-soft)">FLUX local cria o cenário, sem pessoas ou nova perspectiva do produto. Use o PNG transparente aprovado e revise a composição final.</p>
           <div class="preset-grid" id="imgPresetGrid"></div>
+          </div>
         </section>
 
         <!-- CARD 2B & 3: 105 VIDEO CATALOG (COLLAPSIBLE) + VOICE & CAPTIONS -->
@@ -9123,12 +9125,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const nxSavedFluxApply=document.getElementById("nxApplySavedFluxScene");
     const nxSavedFluxClear=document.getElementById("nxClearSavedFluxScene");
     const nxSavedFluxStatus=document.getElementById("nxSavedFluxStatus");
+    const nxFluxNewCatalog=document.getElementById("nxFluxNewCatalog");
     let nxSavedFluxBinding=null;
     function nxRefreshSavedFluxControls(busy=false){
       const file=nxSavedFluxInput.files?.[0];
       nxSavedFluxInput.disabled=busy;
       nxSavedFluxApply.disabled=busy || !file;
       nxSavedFluxClear.disabled=busy || !file;
+      if(nxFluxNewCatalog)nxFluxNewCatalog.hidden=Boolean(file);
+      const catalogLabel=document.getElementById("selectedImgLabel");
+      if(catalogLabel)catalogLabel.hidden=Boolean(file);
       nxSavedFluxStatus.textContent=file
         ? "Selecionado: "+file.name+" — aplique sem processar no FLUX."
         : "Escolha um cenário salvo para aplicar sem criar outro.";
@@ -19513,7 +19519,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-local-image.js?v=1"></script>
-  <script src="./nexora-local-flux.js?v=5"></script>
+  <script src="./nexora-local-flux.js?v=6"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-local-cut.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>

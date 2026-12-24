@@ -22,6 +22,7 @@ const {chromium}=require("playwright");
     onExport:()=>fixture.exports++
    });
   });
+  await page.getByText("Ajustes avançados",{exact:true}).click();
   const slider=page.getByRole("slider",{name:"Altura do apoio"});
   const initial=Number(await slider.inputValue());
   assert(initial>=56&&initial<=62);

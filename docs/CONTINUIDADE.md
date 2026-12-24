@@ -1212,3 +1212,34 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   recortar uma vez, conferir mostrador e bordas em fundos preto/branco.
   Baixar o novo PNG e reaplicar cenário salvo sem FLUX após aprovação.
   Não avançar a legendas/lançamento antes da revisão real. Navegação pendente.
+
+### 24/12 — Composição: acabamento no tamanho final e navegação simplificada
+- Proprietário instalou o recorte V7 e enviou o novo recorte e a composição
+  real com cenário salvo. Mostrador sem os dois vazamentos visíveis do V6,
+  fluxo de reaplicação sem FLUX confirmado e saldo exibido 20. A imagem
+  ainda não comprovava a meta visual 9,5/10. Preservar V7; sem novo download
+  de modelo, sem repetir inferência ou gerar outro cenário.
+- Compositor: aplica acabamento no tamanho efetivo do produto dentro dos
+  1080×1920, sem segunda reamostragem. Contraste multiescala limitado às
+  regiões opacas, proteção de detalhes pequenos/ruído/altas luzes/pretos e
+  da transparência; compensação adaptativa moderada de tons escuros,
+  usando o mesmo deslocamento inteiro nos três canais. Sem reconstrução
+  generativa. Limpeza extra de halo desativada por padrão (V7 já recorta);
+  opcional e reversível. Comparação com original permanece disponível.
+- Navegação: download final e download do cenário acima da prévia; apoio
+  e tamanho visíveis; parâmetros secundários em Ajustes avançados. Catálogo
+  de 105 opções oculto enquanto cenário salvo estiver selecionado, retorna
+  ao remover o arquivo. Sem mudança no fluxo de segurança.
+- Testes locais: acabamento com alfa exato por padrão, invariância das
+  diferenças RGB, delta limitado, ruído, furos e geometria; contratos de
+  cenários/geometria, acabamento anterior, reuso e release 14/14 passaram.
+  Regressão visual privada em canvas nativo com a referência, máscara
+  anterior tratada por V7 e cenário existente, sem nova inferência:
+  PNG 1080×1920, melhora discreta, não certifica nota 9,5 nem restaura
+  resolução ausente na fonte. Teste Chromium real não executado por
+  ausência do binário neste executor; validação no notebook pendente.
+- Próxima ação: confirmar deploy candidato; recarregar página de homologação
+  no notebook, carregar o PNG V7 já aprovado e cenário salvo, clicar
+  Aplicar cenário salvo (sem FLUX), conferir acabamento e exportar por
+  Baixar PNG 9:16 acima da prévia. Não reinstalar motores; não reprocessar
+  em FLUX. Sem mudança em produção/main, créditos, checkout ou narração.

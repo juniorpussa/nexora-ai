@@ -266,6 +266,76 @@ function refineProduct(src,w,h,options={}){
  }
  return out;
 }
+// Finish at the actual export pixel size, not at a larger intermediate size.
+// Photographic corrections are based on measured luminance. Preserve hue,
+// true preexisting detail, silhouette alpha, white highlights and deep black.
+function photoProfile(src,w,h){
+ const hist=new Uint32Array(256);let n=0;
+ for(let y=1;y<h-1;y+=2)for(let x=1;x<w-1;x+=2){
+  const i=(y*w+x)*4;
+  if(src[i+3]<250||src[i-1]<250||src[i+7]<250||src[i-w*4+3]<250||src[i+w*4+3]<250)continue;
+  hist[Math.round(.2126*src[i]+.7152*src[i+1]+.0722*src[i+2])]++;n++;
+ }
+ const quantile=q=>{let sum=0;for(let i=0;i<256;i++){sum+=hist[i];if(sum>=n*q)return i;}return 255;};
+ if(!n)return {median:128,high:230,lift:0};
+ const median=quantile(.5),high=quantile(.90);
+ // Dark material stays dark: max adaptive lift is 12 code values, and
+ // products already naturally bright do not get extra auto exposure.
+ return {median,high,lift:12*clamp((95-median)/82,0,1)*clamp((250-high)/65,0,1)};
+}
+function photoFinish(src,w,h,options={}){
+ const detail=clamp(number(options.detail,0),0,100)/100;
+ const fill=clamp(number(options.fill,0),0,30)/30;
+ const integration=clamp(number(options.integration,0),0,100)/100;
+ const fringe=clamp(number(options.fringe,0),0,100);
+ const out=fringe?refineProduct(src,w,h,{fringe}):new Uint8ClampedArray(src);
+ if(!detail&&!fill&&!integration)return out;
+ const p=photoProfile(src,w,h),scene=options.profile||{};
+ // One immutable luminance plane; small neighborhoods at final resolution.
+ const lum=new Float32Array(w*h);
+ for(let k=0;k<lum.length;k++){const i=k*4;lum[k]=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];}
+ const core=k=>src[k*4+3]>=250;
+ const horizontal=clamp(number(scene.horizontal,0),-1,1), vertical=clamp(number(scene.vertical,0),-1,1);
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+  const k=y*w+x,i=k*4,l=lum[k];
+  if(!core(k)||!core(k-1)||!core(k+1)||!core(k-w)||!core(k+w))continue;
+  const u=2*x/Math.max(1,w-1)-1,v=2*y/Math.max(1,h-1)-1;
+  // Smooth exposure envelope: protect very dark tones and original highlights.
+  const mid=(l/(l+26))*Math.max(0,1-l/238);
+  const dark=Math.max(0,1-l/178),strength=clamp((235-p.median)/130,0,1);
+  let delta=mid*(17*fill*dark*strength+integration*(p.lift+4*(horizontal*u+vertical*v)));
+  // Low-amplitude tone separation, only on original nonclipped material.
+  delta+=integration*4.5*Math.sin(Math.PI*clamp((l-38)/205,0,1));
+  if(detail){
+   const cross=(lum[k-1]+lum[k+1]+lum[k-w]+lum[k+w])/4;
+   const fine=l-(cross+l)/2;
+   let high=fine,range=Math.max(l,lum[k-1],lum[k+1],lum[k-w],lum[k+w])-Math.min(l,lum[k-1],lum[k+1],lum[k-w],lum[k+w]);
+   if(x>=3&&x<w-3&&y>=3&&y<h-3){
+    const ring=[k-3,k+3,k-3*w,k+3*w,k-2-2*w,k+2-2*w,k-2+2*w,k+2+2*w];
+    // Require valid intervening alpha too: never sharpen across a hole.
+    if(ring.every(core)&&[k-2,k+2,k-2*w,k+2*w,k-1-w,k+1-w,k-1+w,k+1+w].every(core)){
+     const midBand=l-ring.reduce((a,j)=>a+lum[j],0)/8;
+     // Two consistent scales distinguish a real contrast contour from noise.
+     high=Math.sign(fine)===Math.sign(midBand)?.62*fine+.38*midBand:.48*fine;
+     range=Math.max(range,...ring.map(j=>Math.abs(l-lum[j])));
+    }
+   }
+   const signal=Math.sign(high)*Math.max(0,Math.abs(high)-1.7);
+   const limit=Math.min(15,Math.max(0,range*.27));
+   delta+=clamp(signal*detail*1.48,-limit,limit);
+  }
+  // Limit exposure + detail together, and use one shared integer offset.
+  // This retains channel differences even on colored dials, labels and trims.
+  const min=Math.min(src[i],src[i+1],src[i+2]),max=Math.max(src[i],src[i+1],src[i+2]);
+  delta=Math.round(clamp(delta,Math.max(-15,-min),Math.min(23,255-max)));
+  for(let c=0;c<3;c++)out[i+c]=src[i+c]+delta;
+ }
+ return out;
+}
+function exportPixelLayout(dest){
+ const w=Math.max(1,Math.floor(dest.w)),h=Math.max(1,Math.floor(dest.h));
+ return {x:Math.round(dest.x+(dest.w-w)/2),y:Math.round(dest.y+dest.h-h),w,h};
+}
 async function prepare(source,bg){
  let p,b;
  try{
@@ -284,15 +354,16 @@ async function prepare(source,bg){
   const probeData=pg.getImageData(0,0,96,170).data;
   const hint=suggestSupport(probeData,96,170);probe.width=probe.height=1;
   let disposed=false,work=null,original=null,workingCtx=null,lastKey="";
-  function finished(options,profile){
-   const settings={fringe:clamp(number(options.fringe,0),0,100),detail:clamp(number(options.detail,0),0,100),fill:clamp(number(options.fill,0),0,30),integration:clamp(number(options.integration,0),0,100),profile};
-   if(!settings.fringe&&!settings.detail&&!settings.fill&&!settings.integration)return null;
-   if(!work){
+  function finished(options,profile,dest){
+   const settings={fringe:clamp(number(options.fringe,0),0,100),detail:clamp(number(options.detail,0),0,100),fill:clamp(number(options.fill,0),0,30),integration:clamp(number(options.integration,0),0,100),profile,photo:options.photo===true};
+   if(!settings.photo&&!settings.fringe&&!settings.detail&&!settings.fill&&!settings.integration)return null;
+   const scale=settings.photo?1:Math.min(1,902/rect.w,1320/rect.h);
+   const width=settings.photo?dest.w:Math.max(1,Math.round(rect.w*scale)),height=settings.photo?dest.h:Math.max(1,Math.round(rect.h*scale));
+   if(!work||work.width!==width||work.height!==height){
     // Bound finishing to the largest pixels the composition can actually use;
     // never upscale the reference. Keep one reusable work canvas and original.
-    const scale=Math.min(1,902/rect.w,1320/rect.h);
-    work=document.createElement("canvas");
-    work.width=Math.max(1,Math.round(rect.w*scale));work.height=Math.max(1,Math.round(rect.h*scale));
+    if(!work)work=document.createElement("canvas");
+    work.width=width;work.height=height;lastKey="";
     workingCtx=work.getContext("2d",{willReadFrequently:true});
     workingCtx.imageSmoothingEnabled=true;workingCtx.imageSmoothingQuality="high";
     workingCtx.drawImage(p,rect.x,rect.y,rect.w,rect.h,0,0,work.width,work.height);
@@ -300,7 +371,7 @@ async function prepare(source,bg){
    }
    const key=JSON.stringify(settings);
    if(key!==lastKey){
-    const edited=refineProduct(original.data,work.width,work.height,settings);
+    const edited=(settings.photo?photoFinish:refineProduct)(original.data,work.width,work.height,settings);
     const frame=workingCtx.createImageData(work.width,work.height);
     frame.data.set(edited);workingCtx.putImageData(frame,0,0);lastKey=key;
    }
@@ -311,7 +382,7 @@ async function prepare(source,bg){
    paint(out,options={},backgroundOnly=false){
     if(disposed)throw Error("Composição encerrada.");
     if(out.width!==WIDTH||out.height!==HEIGHT){out.width=WIDTH;out.height=HEIGHT;}
-    const g=out.getContext("2d"),dest=layout(rect.w,rect.h,options);
+    const g=out.getContext("2d"),rawDest=layout(rect.w,rect.h,options),dest=options.photo?exportPixelLayout(rawDest):rawDest;
     const profile=lightingProfile(probeData,96,170,dest,clamp(number(options.light,100),70,150));
     g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
     g.clearRect(0,0,WIDTH,HEIGHT);
@@ -329,7 +400,7 @@ async function prepare(source,bg){
      g.fillStyle=gradient;g.fillRect(-1,-1,2,2);g.restore();
     }
     paintContact(g,dest,foot,options.shadow,options.natural?patches:null,profile);
-    const refined=finished(options,profile);
+    const refined=finished(options,profile,dest);
     if(refined)g.drawImage(refined,dest.x,dest.y,dest.w,dest.h);
     else g.drawImage(p,rect.x,rect.y,rect.w,rect.h,dest.x,dest.y,dest.w,dest.h);
    },
@@ -355,13 +426,13 @@ async function edit(source,bg,stage,opts){
  const heading=create("strong","Ajustar composição 9:16");
  const status=create("small",job.hint.detected?"Apoio sugerido pelo cenário. Confira ou marque o ponto correto.":"Apoio inicial estimado. Marque o ponto correto no cenário.");
  status.setAttribute("role","status");heading.style.gridColumn=status.style.gridColumn="1/-1";
- const defaults={ground:Math.round(job.hint.ground*1000)/10,center:50,size:90,shadow:105,light:110,separation:10,fringe:85,detail:75,fill:18,integration:80};
+ const defaults={ground:Math.round(job.hint.ground*1000)/10,center:50,size:90,shadow:105,light:110,separation:10,fringe:0,detail:85,fill:24,integration:85};
  const values={...defaults},inputs={};
  let picking=false,comparing=false,closed=false,frame=0,busy=false,lastExport=null;
  const button=(text,fn)=>{const b=create("button",text);b.type="button";b.className="btn-rand";b.style.cssText="white-space:normal;text-align:center;min-height:38px";b.addEventListener("click",fn);return b;};
  function draw(){
   frame=0;if(closed)return;if(!opts.valid()){dispose();if(stage.contains(wrap))stage.textContent="Referência ou sessão alterada. Abra uma nova composição.";return;}
-  job.paint(canvas,{...values,natural:true,...(comparing?{fringe:0,detail:0,fill:0,integration:0}:{}),ground:values.ground/100,center:values.center/100},picking);
+  job.paint(canvas,{...values,natural:true,photo:true,...(comparing?{fringe:0,detail:0,fill:0,integration:0}:{}),ground:values.ground/100,center:values.center/100},picking);
   if(picking){const g=canvas.getContext("2d"),y=values.ground*HEIGHT/100,x=values.center*WIDTH/100;g.save();g.strokeStyle="#63fff0";g.lineWidth=3;g.setLineDash([12,9]);g.beginPath();g.moveTo(0,y);g.lineTo(WIDTH,y);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,y,14,0,Math.PI*2);g.stroke();g.restore();}
  }
  function queue(){if(!frame&&!closed)frame=root.requestAnimationFrame(draw);}
@@ -397,10 +468,22 @@ async function edit(source,bg,stage,opts){
   }catch(e){status.textContent=e.message;}finally{busy=false;final.disabled=false;}
  });
  final.className="dl-btn main";final.style.width="100%";final.style.gridColumn="1/-1";pick.style.gridColumn="1/-1";
- panel.append(heading,status,pick,slider("ground","Altura do apoio",43,89,.1),slider("center","Posição horizontal",8,92,1),slider("size","Tamanho (limitado ao original)",40,110,1),slider("shadow","Sombra de contato",0,150,5),slider("light","Luz do cenário",70,150,5),slider("separation","Luz de separação",0,100,5),slider("fringe","Limpeza de halo nas bordas",0,100,5),slider("detail","Nitidez de detalhes",0,100,5),slider("fill","Luz suave no produto",0,30,1),slider("integration","Integração fotográfica",0,100,5),compare,reset,saveBg,final);
- const details=create("small","PNG 1080×1920 • cenário "+job.nativeWidth+"×"+job.nativeHeight+" • produto "+job.productWidth+"×"+job.productHeight+" pixels úteis. Acabamento reversível, sem inventar detalhes. Para máxima nitidez, use foto original nítida.");
+ // Primary downloads stay above the preview, not below ten sliders.
+ const actionBar=create("div");actionBar.style.cssText="width:100%;display:grid;grid-template-columns:1fr;gap:6px";
+ final.textContent="Baixar PNG 9:16";saveBg.textContent="Baixar cenário (reutilizar)";
+ actionBar.append(final,saveBg);
+ const advanced=create("details"),summary=create("summary","Ajustes avançados"),advancedGrid=create("div");
+ advanced.style.cssText="grid-column:1/-1;border-top:1px solid rgba(117,148,220,.25);padding-top:8px";
+ summary.style.cssText="cursor:pointer;font-weight:600;padding:6px 0";
+ advancedGrid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 0";
+ advancedGrid.append(slider("ground","Altura do apoio",43,89,.1),slider("center","Posição horizontal",8,92,1),slider("shadow","Sombra de contato",0,150,5),slider("light","Luz do cenário",70,150,5),slider("separation","Luz de separação",0,100,5),slider("fringe","Limpeza de halo nas bordas",0,100,5),slider("detail","Nitidez de detalhes",0,100,5),slider("fill","Luz suave no produto",0,30,1),slider("integration","Integração fotográfica",0,100,5));
+ advanced.append(summary,advancedGrid);
+ const size=slider("size","Tamanho (limitado ao original)",40,110,1);size.style.gridColumn="1/-1";
+ reset.style.gridColumn="1/-1";
+ panel.append(heading,status,pick,size,compare,reset,advanced);
+ const details=create("small","PNG 1080×1920 • cenário "+job.nativeWidth+"×"+job.nativeHeight+" • produto "+job.productWidth+"×"+job.productHeight+" pixels úteis. Acabamento fotográfico inteligente nos pixels finais, sem inventar detalhes. Para máxima nitidez, use foto original nítida.");
  details.style.cssText="color:#afbdd0;text-align:center";
- wrap.append(canvas,panel,details);stage.replaceChildren(wrap);
+ wrap.append(actionBar,canvas,panel,details);stage.replaceChildren(wrap);
  const observer=new MutationObserver(()=>{if(!stage.contains(wrap))dispose();});observer.observe(stage,{childList:true});
  // Validate even if a product/login switch leaves the stage DOM in place.
  const interval=root.setInterval(()=>{if(!opts.valid()){dispose();if(stage.contains(wrap))stage.textContent="Referência ou sessão alterada. Abra uma nova composição.";}},750);
@@ -408,6 +491,6 @@ async function edit(source,bg,stage,opts){
  draw();
  return {dispose};
 }
-const api={request,scenePrompt,bounds,layout,support,suggestSupport,shadowGeometry,contactPatches,naturalShadows,lightingProfile,exteriorBand,refineProduct,prepare,compose,edit};
+const api={request,scenePrompt,bounds,layout,support,suggestSupport,shadowGeometry,contactPatches,naturalShadows,lightingProfile,exteriorBand,refineProduct,photoProfile,photoFinish,exportPixelLayout,prepare,compose,edit};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_LOCAL_FLUX=api;
 })(typeof window!=="undefined"?window:globalThis);

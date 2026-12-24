@@ -111,7 +111,7 @@ async function editorEvents(){
   get(e=>e.tag==="canvas").events.click({clientX:123,clientY:299});
   assert(Math.abs(Number(ground.value)-56)<.2);assert.equal(Number(center.value),41);
   const finish=get(e=>e.attrs["aria-label"]==="Nitidez de detalhes");
-  assert.equal(Number(finish.value),75);
+  assert.equal(Number(finish.value),85);
   finish.value=80;finish.events.input();size.value=70;size.events.input();for(const f of frames.splice(0))f();
   const comp=get(e=>e.textContent==="Comparar com produto sem acabamento");
   comp.events.click();assert.equal(comp.attrs["aria-pressed"],"true");
