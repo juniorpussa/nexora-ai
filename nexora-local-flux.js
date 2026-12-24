@@ -336,6 +336,85 @@ function exportPixelLayout(dest){
  const w=Math.max(1,Math.floor(dest.w)),h=Math.max(1,Math.floor(dest.h));
  return {x:Math.round(dest.x+(dest.w-w)/2),y:Math.round(dest.y+dest.h-h),w,h};
 }
+// Advisory source triage, not a quality score or model inference. Transparent
+// references use actual visible bounds; opaque photos cannot reveal useful
+// product dimensions until segmented. Inspect interior transitions only.
+function sourceQuality(data,w,h,rect=null){
+ if(!rect){
+  try{rect=bounds(data,w,h);}catch{}
+ }
+ const report={width:w,height:h,productWidth:rect?.w??null,productHeight:rect?.h??null,coverage:null,detail:"uncertain",samples:0,detailRatio:null,advice:[],recommendedDetail:85};
+ if(!rect){
+  if(Math.max(w,h)<800)report.advice.push("Foto pequena; prefira a versão original em alta resolução.");
+  report.advice.push("A área útil e a nitidez do produto serão avaliadas após o recorte.");
+  return report;
+ }
+ // Default hero target, independent of original size (no digital enlargement).
+ const desired=Math.min(738/rect.w,1080/rect.h);
+ report.coverage=Math.min(1,1/desired);
+ if(report.coverage<.75){
+  report.advice.push("Poucos pixels úteis para o destaque em Full HD. Use uma foto original maior; não amplie artificialmente.");
+  report.recommendedDetail=55;
+ }
+ const step=Math.max(1,Math.round(1/Math.min(1,desired)));
+ const stride=Math.max(1,Math.floor(Math.sqrt(rect.w*rect.h/95000)));
+ const l=i=>.2126*data[i*4]+.7152*data[i*4+1]+.0722*data[i*4+2];
+ const ratios=[];
+ for(let y=rect.y+3*step;y<rect.y+rect.h-3*step;y+=stride){
+  for(let x=rect.x+3*step;x<rect.x+rect.w-3*step;x+=stride){
+   const i=y*w+x;
+   if(data[i*4+3]<250)continue;
+   let best=0,ratio=0;
+   for(const inc of [step,step*w]){
+    let ok=true;
+    for(let q=-3;q<=3;q++)if(data[(i+q*inc)*4+3]<250){ok=false;break;}
+    if(!ok)continue;
+    const a=l(i-3*inc),b=l(i+3*inc);
+    const wide=Math.abs(b-a);
+    if(wide<22||wide<=best)continue;
+    const near=Math.abs(l(i+inc)-l(i-inc));
+    // Do not count impulses, grain, reversals or quantization at flat patches
+    // as strong edges: endpoints, near gradient and center must agree.
+    const sign=Math.sign(b-a),center=l(i);
+    if(sign*(l(i+inc)-l(i-inc))<0||center<Math.min(a,b)-6||center>Math.max(a,b)+6)continue;
+    best=wide;ratio=Math.min(1,near/wide);
+   }
+   if(best)ratios.push(ratio);
+  }
+ }
+ report.samples=ratios.length;
+ // Smooth, plain and translucent subjects should never be called blurry
+ // merely because there are too few interior edges to evaluate.
+ if(ratios.length>=Math.max(100,Math.floor(rect.w*rect.h/(stride*stride)*.004))){
+  ratios.sort((a,b)=>a-b);
+  report.detailRatio=ratios[Math.floor((ratios.length-1)*.75)];
+  if(report.detailRatio<.43){
+   report.detail="soft";
+   report.advice.push("Transições internas suaves: possível falta de foco ou compressão na origem. Prefira uma foto mais nítida.");
+   report.recommendedDetail=Math.min(report.recommendedDetail,55);
+  }else report.detail="no-strong-alert";
+ }
+ if(report.detail==="uncertain")report.advice.push("Poucas transições confiáveis; a nitidez precisa de revisão visual.");
+ if(!report.advice.length)report.advice.push("Sem alerta forte nos critérios examinados. Confira detalhes reais antes de exportar.");
+ return report;
+}
+function qualityMessage(report){
+ const dimensions=report.productWidth===null?report.width+"×"+report.height+" px (foto inteira)":report.productWidth+"×"+report.productHeight+" px úteis";
+ return dimensions+" — "+report.advice.join(" ");
+}
+async function inspectSource(source){
+ if(typeof source!=="string"||!/^data:image\/(png|jpeg|webp);base64,/i.test(source))throw Error("Envie JPG, PNG ou WebP.");
+ let bmp,c;
+ try{
+  const f=await (await fetch(source)).blob();
+  if(!f.size||f.size>MAX)throw Error("Imagem acima do limite local.");
+  bmp=await createImageBitmap(f);
+  if(!bmp.width||!bmp.height||bmp.width*bmp.height>12000000)throw Error("Foto acima de 12 megapixels.");
+  c=document.createElement("canvas");c.width=bmp.width;c.height=bmp.height;
+  const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(bmp,0,0);
+  return sourceQuality(g.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+ }finally{bmp?.close();if(c)c.width=c.height=1;}
+}
 async function prepare(source,bg){
  let p,b;
  try{
@@ -348,7 +427,7 @@ async function prepare(source,bg){
   const c=document.createElement("canvas");c.width=p.width;c.height=p.height;
   const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(p,0,0);
   const mask=ctx.getImageData(0,0,p.width,p.height).data;
-  const rect=bounds(mask,p.width,p.height),foot=support(mask,p.width,rect),patches=contactPatches(mask,p.width,rect);c.width=c.height=1;
+  const rect=bounds(mask,p.width,p.height),foot=support(mask,p.width,rect),patches=contactPatches(mask,p.width,rect),quality=sourceQuality(mask,p.width,p.height,rect);c.width=c.height=1;
   const probe=document.createElement("canvas");probe.width=96;probe.height=170;
   const pg=probe.getContext("2d",{willReadFrequently:true});pg.drawImage(b,0,0,96,170);
   const probeData=pg.getImageData(0,0,96,170).data;
@@ -378,7 +457,7 @@ async function prepare(source,bg){
    return work;
   }
   return {
-   hint, nativeWidth:b.width, nativeHeight:b.height, productWidth:rect.w, productHeight:rect.h,
+   hint, quality, nativeWidth:b.width, nativeHeight:b.height, productWidth:rect.w, productHeight:rect.h,
    paint(out,options={},backgroundOnly=false){
     if(disposed)throw Error("Composição encerrada.");
     if(out.width!==WIDTH||out.height!==HEIGHT){out.width=WIDTH;out.height=HEIGHT;}
@@ -426,7 +505,7 @@ async function edit(source,bg,stage,opts){
  const heading=create("strong","Ajustar composição 9:16");
  const status=create("small",job.hint.detected?"Apoio sugerido pelo cenário. Confira ou marque o ponto correto.":"Apoio inicial estimado. Marque o ponto correto no cenário.");
  status.setAttribute("role","status");heading.style.gridColumn=status.style.gridColumn="1/-1";
- const defaults={ground:Math.round(job.hint.ground*1000)/10,center:50,size:90,shadow:105,light:110,separation:10,fringe:0,detail:85,fill:24,integration:85};
+ const defaults={ground:Math.round(job.hint.ground*1000)/10,center:50,size:90,shadow:105,light:110,separation:10,fringe:0,detail:job.quality.recommendedDetail,fill:24,integration:85};
  const values={...defaults},inputs={};
  let picking=false,comparing=false,closed=false,frame=0,busy=false,lastExport=null;
  const button=(text,fn)=>{const b=create("button",text);b.type="button";b.className="btn-rand";b.style.cssText="white-space:normal;text-align:center;min-height:38px";b.addEventListener("click",fn);return b;};
@@ -472,6 +551,7 @@ async function edit(source,bg,stage,opts){
  const actionBar=create("div");actionBar.style.cssText="width:100%;display:grid;grid-template-columns:1fr;gap:6px";
  final.textContent="Baixar PNG 9:16";saveBg.textContent="Baixar cenário (reutilizar)";
  actionBar.append(final,saveBg);
+ const qualityNote=create("small",qualityMessage(job.quality));qualityNote.setAttribute("role","status");qualityNote.style.cssText="display:block;text-align:left;color:"+(job.quality.coverage<.75||job.quality.detail==="soft"?"#fde68a":"#afbdd0")+";width:100%;overflow-wrap:anywhere";
  const advanced=create("details"),summary=create("summary","Ajustes avançados"),advancedGrid=create("div");
  advanced.style.cssText="grid-column:1/-1;border-top:1px solid rgba(117,148,220,.25);padding-top:8px";
  summary.style.cssText="cursor:pointer;font-weight:600;padding:6px 0";
@@ -483,7 +563,7 @@ async function edit(source,bg,stage,opts){
  panel.append(heading,status,pick,size,compare,reset,advanced);
  const details=create("small","PNG 1080×1920 • cenário "+job.nativeWidth+"×"+job.nativeHeight+" • produto "+job.productWidth+"×"+job.productHeight+" pixels úteis. Acabamento fotográfico inteligente nos pixels finais, sem inventar detalhes. Para máxima nitidez, use foto original nítida.");
  details.style.cssText="color:#afbdd0;text-align:center";
- wrap.append(actionBar,canvas,panel,details);stage.replaceChildren(wrap);
+ wrap.append(actionBar,qualityNote,canvas,panel,details);stage.replaceChildren(wrap);
  const observer=new MutationObserver(()=>{if(!stage.contains(wrap))dispose();});observer.observe(stage,{childList:true});
  // Validate even if a product/login switch leaves the stage DOM in place.
  const interval=root.setInterval(()=>{if(!opts.valid()){dispose();if(stage.contains(wrap))stage.textContent="Referência ou sessão alterada. Abra uma nova composição.";}},750);
@@ -491,6 +571,6 @@ async function edit(source,bg,stage,opts){
  draw();
  return {dispose};
 }
-const api={request,scenePrompt,bounds,layout,support,suggestSupport,shadowGeometry,contactPatches,naturalShadows,lightingProfile,exteriorBand,refineProduct,photoProfile,photoFinish,exportPixelLayout,prepare,compose,edit};
+const api={request,scenePrompt,bounds,layout,support,suggestSupport,shadowGeometry,contactPatches,naturalShadows,lightingProfile,exteriorBand,refineProduct,photoProfile,photoFinish,exportPixelLayout,sourceQuality,qualityMessage,inspectSource,prepare,compose,edit};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_LOCAL_FLUX=api;
 })(typeof window!=="undefined"?window:globalThis);

@@ -1605,8 +1605,9 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               </div>
 
               <div id="nxAutoDetectStatus" style="font-size:11px;font-weight:700;color:#7dd3fc;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.22);border-radius:9px;padding:7px 10px;">
-                🤖 Detecção IA automática: ao enviar a foto, a IA identifica o produto, preenche os campos abaixo e adapta cenário, ritmo e trilha.
+                Envie a foto original. A qualidade será verificada localmente, sem custo de API.
               </div>
+              <div id="nxSourceQualityStatus" hidden role="status" style="font-size:12px;line-height:1.45;color:#afbdd0;border:1px solid rgba(117,148,220,.28);border-radius:9px;padding:8px 10px;overflow-wrap:anywhere"></div>
               <div class="nx-auto-row">
                 <div id="macroFieldWrap">
                   <label for="macroTarget">Detalhe em Macro</label>
@@ -4363,28 +4364,59 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       return `${body}\n\n${negLine}`;
     }
 
-    function optimizeUpload(file) {
+    // Keep the original bytes in the local image/cut workflow. In particular
+    // do not shrink a 1920px approved transparent PNG to the legacy 1280px
+    // video input limit. Never silently upscale an undersized original.
+    function optimizeUpload(file, preserveLocal = false) {
       return new Promise((resolve, reject) => {
+        const localTypes = ["image/png","image/jpeg","image/webp"];
+        if (preserveLocal && (!localTypes.includes(file.type) || !file.size || file.size > (file.type === "image/png" ? 12 : 5)*1024*1024)) {
+          reject(new Error("Envie JPG ou WebP até 5 MB, ou PNG transparente até 12 MB.")); return;
+        }
         const r = new FileReader();
         r.onerror = () => reject(new Error("Erro ao ler arquivo."));
         r.onload = () => {
           const dataUrl = String(r.result || "");
           const img = new Image();
-          img.onerror = () => resolve({ dataUrl, base64: dataUrl.split(",")[1] || "", mime: file.type || "image/jpeg" });
+          const original = () => ({ dataUrl, base64: dataUrl.split(",")[1] || "", mime: file.type || "image/jpeg" });
+          img.onerror = () => preserveLocal ? reject(new Error("A foto não pôde ser decodificada.")) : resolve(original());
           img.onload = () => {
             const maxDim = 1280;
             let w = img.naturalWidth, h = img.naturalHeight;
-            if (w <= maxDim && h <= maxDim && file.size < 1400000) {
-              resolve({ dataUrl, base64: dataUrl.split(",")[1] || "", mime: file.type || "image/jpeg" }); return;
+            if (preserveLocal) {
+              if (!w || !h || w*h > 12000000) {
+                reject(new Error("Foto acima do limite de 12 megapixels. Exporte uma imagem menor sem ampliar.")); return;
+              }
+              // Transparent WebP needs PNG for the local compositor. Convert
+              // without changing dimensions; keep JPEG/PNG bytes untouched.
+              if (file.type === "image/webp") {
+                const c=document.createElement("canvas");c.width=w;c.height=h;
+                try {
+                  const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0);
+                  const rgba=g.getImageData(0,0,w,h).data;
+                  let transparent=false,visible=false;
+                  for(let i=3;i<rgba.length;i+=4){
+                    if(rgba[i]<250)transparent=true;if(rgba[i]>0)visible=true;
+                    if(transparent&&visible)break;
+                  }
+                  if(transparent&&visible){
+                    const out=c.toDataURL("image/png"),base64=out.split(",")[1]||"";
+                    if(!base64 || base64.length*3/4>12*1024*1024)throw Error("PNG convertido acima de 12 MB; use um PNG transparente menor.");
+                    resolve({dataUrl:out,base64,mime:"image/png"});return;
+                  }
+                }catch(err){reject(err);return;}finally{c.width=c.height=1;}
+              }
+              resolve(original()); return;
             }
-            const ratio = Math.min(maxDim / w, maxDim / h);
-            w = Math.round(w * ratio); h = Math.round(h * ratio);
+            if (w <= maxDim && h <= maxDim && file.size < 1400000) { resolve(original()); return; }
+            const ratio = Math.min(1, maxDim / w, maxDim / h);
+            w = Math.max(1,Math.round(w * ratio)); h = Math.max(1,Math.round(h * ratio));
             const c = document.createElement("canvas");
             c.width = w; c.height = h;
             c.getContext("2d").drawImage(img, 0, 0, w, h);
             const mime = file.type === "image/png" || file.type === "image/webp" ? "image/png" : "image/jpeg";
             const out = c.toDataURL(mime, 0.92);
-            resolve({ dataUrl: out, base64: out.split(",")[1] || "", mime });
+            resolve({ dataUrl: out, base64: out.split(",")[1] || "", mime });c.width=c.height=1;
           };
           img.src = dataUrl;
         };
@@ -4474,6 +4506,24 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
 
     let uploadedDataUrl = "";
     let uploadedIsTransparent = false;
+    let sourceQualitySerial=0, productUploadSerial=0;
+    function refreshSourceQuality(dataUrl){
+      const el=document.getElementById("nxSourceQualityStatus"),ticket=++sourceQualitySerial;
+      if(!el)return;
+      el.hidden=!dataUrl;
+      if(!dataUrl){el.textContent="";return;}
+      const api=window.NX_LOCAL_FLUX;
+      if(!api?.inspectSource){el.hidden=true;return;}
+      el.style.color="#afbdd0";el.textContent="Verificando resolução e nitidez da foto localmente…";
+      api.inspectSource(dataUrl).then(report=>{
+        if(ticket!==sourceQualitySerial||uploadedDataUrl!==dataUrl)return;
+        el.style.color=report.coverage!==null&&report.coverage<.75||report.detail==="soft"?"#fde68a":"#afbdd0";
+        el.textContent="Qualidade da foto: "+api.qualityMessage(report);
+      }).catch(()=>{
+        if(ticket===sourceQualitySerial&&uploadedDataUrl===dataUrl)el.textContent="Não foi possível medir a foto localmente. Confira a qualidade visual.";
+      });
+    }
+
     const fidelityTracker = window.NX_LOCAL_FIDELITY?.createTracker();
     const fidelityPanel = document.getElementById("nxFidelityPanel");
     const fidelityStatus = document.getElementById("nxFidelityStatus");
@@ -4555,6 +4605,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       uploadedBase64 = base64;
       uploadedMime = mime;
       uploadedIsTransparent = Boolean(isTransparent);
+      ++productUploadSerial;refreshSourceQuality(dataUrl);
       if (fidelityTracker && fidelityTracker.current().candidate !== dataUrl) {
         fidelityError = "";
         if (!derived && dataUrl !== fidelityTracker.current().reference)
@@ -4663,16 +4714,28 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     productImg.addEventListener("change", async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
+      const ticket=++productUploadSerial, session=window.NexoraSaas?.librarySession?.(), modeAtUpload=activeMode;
+      const uploadValid=()=>{const now=window.NexoraSaas?.librarySession?.();return ticket===productUploadSerial&&activeMode===modeAtUpload&&now?.owner===session?.owner&&now?.epoch===session?.epoch;};
       const skipReset = Boolean(window.__NX_SKIP_NEXT_UPLOAD_RESET__);
       window.__NX_SKIP_NEXT_UPLOAD_RESET__ = false;
-      if (!skipReset) {
-        window.NX_LISTING_REF_IMAGES = [];
-        resetWorkspaceForNewProductUpload();
+      const preserveLocal=activeMode==="image"||activeMode==="removebg";
+      try {
+        const opt = await optimizeUpload(f,preserveLocal);
+        const [isWhiteBg,alpha]=await Promise.all([detectWhiteCatalogBg(opt.dataUrl),detectActualAlpha(opt.dataUrl)]);
+        if(!uploadValid())return;
+        if(preserveLocal&&!alpha&&f.size>5*1024*1024)throw Error("O recorte local aceita foto opaca de até 5 MB; exporte o original em JPG de alta qualidade.");
+        if (!skipReset) {
+          window.NX_LISTING_REF_IMAGES = [];
+          resetWorkspaceForNewProductUpload();
+        }
+        setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, alpha, isWhiteBg);
+        if (!skipReset) autoAnalyzeUploadedProduct(opt.dataUrl, true);
+      } catch(err) {
+        if(!uploadValid())return;
+        const st=document.getElementById("nxAutoDetectStatus");
+        if(st){st.style.color="#fde68a";st.textContent=err.message+" Nenhuma foto foi substituída.";}
+        e.target.value="";
       }
-      const opt = await optimizeUpload(f);
-      const isWhiteBg = await detectWhiteCatalogBg(opt.dataUrl);
-      setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, await detectActualAlpha(opt.dataUrl), isWhiteBg);
-      if (!skipReset) autoAnalyzeUploadedProduct(opt.dataUrl, true);
     });
 
     document.getElementById("btnLocalEnhance")?.addEventListener("click", async () => {
@@ -12515,6 +12578,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         uploadedBase64 = "";
         uploadedDataUrl = "";
         uploadedIsTransparent = false;
+        ++productUploadSerial;refreshSourceQuality("");
         if (productImg) productImg.value = "";
         if (thumbPreview) { thumbPreview.src = ""; thumbPreview.style.display = "none"; }
         if (btnQuickRemoveBg) {
@@ -12535,7 +12599,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const stEl = document.getElementById("nxAutoDetectStatus");
         if (stEl) {
           stEl.style.color = "#7dd3fc";
-          stEl.textContent = "🤖 Detecção IA automática: ao enviar a foto, a IA identifica o produto, preenche os campos abaixo e adapta cenário, ritmo e trilha.";
+          stEl.textContent = "Envie a foto original. A qualidade será verificada localmente, sem custo de API.";
         }
         renderVaultList();
         setVaultStatusMsg("Pronto para cadastrar novo produto", "#7dd3fc");
@@ -19519,7 +19583,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-local-image.js?v=1"></script>
-  <script src="./nexora-local-flux.js?v=6"></script>
+  <script src="./nexora-local-flux.js?v=7"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-local-cut.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>

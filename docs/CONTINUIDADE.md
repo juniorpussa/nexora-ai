@@ -1243,3 +1243,50 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   Aplicar cenário salvo (sem FLUX), conferir acabamento e exportar por
   Baixar PNG 9:16 acima da prévia. Não reinstalar motores; não reprocessar
   em FLUX. Sem mudança em produção/main, créditos, checkout ou narração.
+
+### 24/12 — Preservação da fonte original + triagem de qualidade da imagem
+- Commit anterior 3a06c47554da0f3023ae8b925c8cddda57b424f6:
+  Cloudflare confirmou deploy candidato, PR #2 draft aberto sem merge.
+  Proprietário enviou a exportação real após a atualização, avaliação
+  visual subjetiva 9,2/10, melhora discreta; meta 9,5 ainda não demonstrada.
+- Causa adicional encontrada na auditoria do código: optimizeUpload limitava
+  todas as fotos a 1280 px, mesmo PNG V7. No fluxo local Imagens 9:16 e Remover
+  Fundo, manter bytes PNG/JPG e WebP opaco originais dentro dos limites
+  (12 MP, até 5 MB para foto opaca; PNG transparente até 12 MB). WebP com
+  transparência converte a PNG nas dimensões originais. Acima dos limites,
+  informar erro explícito, não reduzir silenciosamente nem substituir produto
+  anterior. Fluxo de vídeo conserva otimização anterior, corrigindo apenas
+  ampliação acidental de arquivos pequenos. Importação assíncrona verifica
+  seleção, modo e sessão. Não reinstalar ou alterar BiRefNet V7/FLUX.
+- Medição na referência V7 de QA existente (1089×1920): área útil 1028×1626;
+  redução antiga simulada para 726×1280 deixou aproximadamente 685–686×1084,
+  perda de cerca de 55% dos pixels úteis da fonte. Preservação evita essa
+  perda antecipada, NÃO equivale a recuperar a definição inexistente ou
+  a uma melhoria proporcional da exportação 1080×1920.
+- Triagem local automática após upload e na composição: exibe pixels úteis
+  quando há alfa, alerta de enquadramento limitado por resolução e avaliação
+  conservadora de transições internas suaves, sem borda do recorte. Produtos
+  lisos sem evidência suficiente recebem revisão visual, não reprovação.
+  Em baixa resolução ou possível falta de foco, sugere nitidez 55 em vez de
+  85 para não amplificar defeitos; ajuste manual permanece acessível.
+  Sem nota fabricada, sem bloqueio pela heurística, sem IA remota. Foto opaca
+  não revela área útil até o recorte. Status de foto antes do cenário e acima
+  da prévia. Validação assíncrona não reaplica diagnóstico de foto anterior.
+- Testes sintéticos reais de código: triagem distingue transições abruptas,
+  graduais e superfícies lisas, baixa resolução e foto opaca. Preservação
+  PNG/JPEG, conversão WebP alfa, limites, vídeo legado e guardas de seleção;
+  regressões composição, alfa/RGB, reutilização, recorte, fidelidade, nitidez,
+  captions e release 14/14 aprovadas. QA privada em canvas nativo usando
+  arquivos de referência preexistentes: relógio V7 original 1028×1626,
+  relógio reduzido 686×1084, fone 613×683 (sem alerta forte) e segunda
+  referência 517×779 (alerta de resolução, ajuste 55); quatro exportações
+  1080×1920 decodificadas, SHA de entradas intactos. Sem nova inferência
+  ou mídia de demonstração, sem custo de API. Não é homologação visual
+  universal; Chromium real não disponível no executor.
+- Próximo EXATO: confirmar novo deploy do candidato e pedir ao proprietário
+  apenas recarregar Ctrl+F5, estar em Imagens 9:16, REIMPORTAR o PNG V7
+  original diretamente do arquivo baixado (não a foto anteriormente
+  reduzida do cofre), reaplicar nexora-cenario.png salvo, conferir leitura
+  de pixels úteis e exportar. Verificar com outra foto original se a meta
+  visual ainda não for alcançada. Nenhum motor precisa de reinstalação.
+  Main, produção, créditos, vozes, checkout e banco intocados.
