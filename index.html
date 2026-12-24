@@ -1830,6 +1830,8 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
             <button type="button" class="btn-rand" id="btnRandImg">🎲 Sortear</button>
           </div>
           <p style="font-size:13px;color:var(--text-soft)">FLUX local cria o cenário, sem pessoas ou nova perspectiva do produto. Use o PNG transparente aprovado e revise a composição final.</p>
+          <label for="nxSavedFluxScene" style="display:block;margin:8px 0;color:var(--text-soft)">Reutilizar cenário PNG 9:16 (sem processar no FLUX)</label>
+          <input type="file" id="nxSavedFluxScene" accept="image/png,.png" style="width:100%;margin-bottom:8px" />
           <div class="preset-grid" id="imgPresetGrid"></div>
         </section>
 
@@ -9109,38 +9111,54 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     });
 
-    btnOnlyImg.addEventListener("click", async () => {
-      const mlContext=window.NX_ML_CONTEXT?.();
+    async function runLocalFlux(savedScene=null) {
+      const mlContext=window.NX_ML_CONTEXT?.(), binding=window.NexoraSaas?.librarySession?.();
       const source = uploadedDataUrl;
       if (!source || !uploadedIsTransparent || !source.startsWith("data:image/png;")) {
         stage.textContent = "Use o PNG transparente já aprovado da biblioteca ou recorte localmente. O motor não modifica o produto.";
         return;
       }
       if (fidelityTracker?.blocked()) { stage.textContent = "Resolva a triagem de fidelidade antes de gerar."; return; }
-      if (activeRunController) return;
+      if (activeRunController || activeMode!=="image") return;
+      if(savedScene && (savedScene.type!=="image/png" || !savedScene.size || savedScene.size>12*1024*1024)){
+        stage.textContent="Escolha um cenário PNG vertical de até 12 MB.";return;
+      }
+      const valid=()=>{
+        const now=window.NexoraSaas?.librarySession?.();
+        return activeMode==="image" && uploadedDataUrl===source && !fidelityTracker?.blocked() &&
+          (!binding || (now?.owner===binding.owner && now?.epoch===binding.epoch));
+      };
       const dna = generateUniqueDNA();
-      const prompt = window.NX_LOCAL_FLUX.scenePrompt(selectedImgModel);
       activeRunController = new AbortController();
       const signal = activeRunController.signal;
-      setAllButtonsDisabled(true);
+      const savedInput=document.getElementById("nxSavedFluxScene");
+      setAllButtonsDisabled(true);savedInput.disabled=true;
       stage.replaceChildren();
-      const status = document.createElement("p"); status.className="status-msg"; status.textContent="Criação de cenário FLUX.1 Schnell no notebook. Confira a janela local.";
+      const status = document.createElement("p"); status.className="status-msg"; status.textContent=savedScene?"Abrindo cenário salvo. Nenhum processamento FLUX.":"Criação de cenário FLUX.1 Schnell no notebook. Confira a janela local.";
       const cancel = document.createElement("button");cancel.className="btn-cancel";cancel.textContent="Cancelar";cancel.onclick=()=>activeRunController?.abort();
       stage.append(status,cancel);
       try {
-        const bg = await window.NX_LOCAL_FLUX.request(prompt,signal);
-        if(signal.aborted || uploadedDataUrl!==source) throw Error("Referência alterada; resultado não aplicado.");
-        const png = await window.NX_LOCAL_FLUX.compose(source,bg);
-        if(signal.aborted || uploadedDataUrl!==source) throw Error("Referência alterada; resultado não aplicado.");
-        const url=URL.createObjectURL(png);
-        const img=document.createElement("img");img.className="preview-916";img.alt="Composição com o produto original";img.src=url;
-        const title=document.createElement("p");title.textContent="PNG 1080×1920 — cenário FLUX local (576×1024 ampliado), sombra de contato e produto original. Revise o apoio e a iluminação antes de publicar.";
-        const dl=document.createElement("button");dl.className="dl-btn main";dl.textContent="Baixar PNG 9:16";dl.onclick=()=>downloadBlob(png,"nexora-flux-"+dna.id.toLowerCase()+".png");
-        stage.replaceChildren(img,title,dl);
-        window.NX_ML_MARK?.(url,mlContext,"image","Imagens 9:16",mlContext?.context.name||"Imagem 9:16");
-        const cleanup=new MutationObserver(()=>{if(!stage.contains(img)){URL.revokeObjectURL(url);cleanup.disconnect();}});cleanup.observe(stage,{childList:true});
+        const bg = savedScene || await window.NX_LOCAL_FLUX.request(window.NX_LOCAL_FLUX.scenePrompt(selectedImgModel),signal);
+        if(signal.aborted || !valid()) throw Error("Referência ou sessão alterada; resultado não aplicado.");
+        await window.NX_LOCAL_FLUX.edit(source,bg,stage,{
+          valid:()=>!signal.aborted && valid(),
+          download:downloadBlob,
+          filename:"nexora-flux-"+dna.id.toLowerCase()+".png",
+          onExport:(png)=>{
+            // The draft canvas is not an auto-capture selector. Only an explicit
+            // final export is offered to the existing owner-bound library.
+            const url=URL.createObjectURL(png);
+            try{window.NX_ML_MARK?.(url,mlContext,"image","Imagens 9:16",mlContext?.context.name||"Imagem 9:16");}
+            finally{setTimeout(()=>URL.revokeObjectURL(url),120000);}
+          }
+        });
       } catch(err) { stage.textContent=err.message || "Falha local. Nenhuma API paga foi utilizada."; }
-      finally { activeRunController=null;setAllButtonsDisabled(false); }
+      finally { activeRunController=null;setAllButtonsDisabled(false);savedInput.disabled=false; }
+    }
+    btnOnlyImg.addEventListener("click",()=>runLocalFlux());
+    document.getElementById("nxSavedFluxScene").addEventListener("change",e=>{
+      const file=e.target.files?.[0];e.target.value="";
+      if(file)runLocalFlux(file);
     });
 
     // ===========================================================================
@@ -19452,7 +19470,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-local-image.js?v=1"></script>
-  <script src="./nexora-local-flux.js?v=2"></script>
+  <script src="./nexora-local-flux.js?v=3"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-local-cut.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>

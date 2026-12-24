@@ -50,10 +50,31 @@ function bounds(data,w,h){
  if(!opaque||!transparent||x1<x0||y1<y0)throw Error("Use um PNG transparente aprovado da biblioteca; não recriamos o produto.");
  return {x:x0,y:y0,w:x1-x0+1,h:y1-y0+1};
 }
-function layout(w,h){
- const scale=Math.min(820/w,1200/h,1); // never enlarge the product itself
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+function number(v,fallback){return typeof v==="number"&&Number.isFinite(v)?v:fallback;}
+function layout(w,h,options={}){
+ const size=clamp(number(options.size,100),40,110)/100;
+ const base=clamp(number(options.ground,GROUND_Y/HEIGHT),.43,.89)*HEIGHT;
+ const center=clamp(number(options.center,.5),.08,.92)*WIDTH;
+ const scale=Math.min(820/w*size,1200/h*size,1,(base-40)/h);
  const dw=w*scale,dh=h*scale;
- return {x:(WIDTH-dw)/2,y:GROUND_Y-dh,w:dw,h:dh};
+ return {x:clamp(center-dw/2,16,WIDTH-16-dw),y:base-dh,w:dw,h:dh};
+}
+// A conservative suggestion only: detect a wide horizontal luminance transition
+// on the actual background. A manual click/range always overrides the suggestion.
+function suggestSupport(data,w,h){
+ let best=0,row=-1;
+ for(let y=Math.ceil(h*.48);y<Math.floor(h*.76);y++){
+  let strength=0,consistent=0,count=0;
+  for(let x=Math.ceil(w*.25);x<Math.floor(w*.75);x++){
+   const lum=(yy)=>{const i=(yy*w+x)*4;return .2126*data[i]+.7152*data[i+1]+.0722*data[i+2];};
+   const diff=Math.abs((lum(y+1)+lum(y+2))/2-(lum(y-1)+lum(y-2))/2);
+   strength+=diff;consistent+=diff>=12?1:0;count++;
+  }
+  const score=strength/count*consistent/count;
+  if(consistent/count>=.55&&score>best){best=score;row=y;}
+ }
+ return row<0||best<12?{ground:GROUND_Y/HEIGHT,detected:false}:{ground:clamp((row-2)/h,.45,.76),detected:true};
 }
 // Estimate the visible footprint, not the widest point of the entire product.
 // Only read alpha; the source image and its colors remain untouched.
@@ -68,16 +89,16 @@ function support(data,w,rect){
  if(right<left)return {center:.5,width:.48};
  return {center:((left+right+1)/2-rect.x)/rect.w,width:Math.max(.15,(right-left+1)/rect.w)};
 }
-function shadowGeometry(dest,foot){
+function shadowGeometry(dest,foot,intensity=100){
  const base=dest.y+dest.h, cx=dest.x+dest.w*foot.center, footprint=dest.w*foot.width;
  return [
-  {x:cx,y:base+Math.max(3,footprint*.028),rx:Math.max(10,footprint*.76),ry:Math.max(4,footprint*.13),alpha:.38},
-  {x:cx,y:base+Math.max(1,footprint*.009),rx:Math.max(4,footprint*.54),ry:Math.max(2,footprint*.045),alpha:.60}
+  {x:cx,y:base+Math.max(3,footprint*.028),rx:Math.max(10,footprint*.76),ry:Math.max(4,footprint*.13),alpha:.38*clamp(number(intensity,100),0,150)/100},
+  {x:cx,y:base+Math.max(1,footprint*.009),rx:Math.max(4,footprint*.54),ry:Math.max(2,footprint*.045),alpha:.60*clamp(number(intensity,100),0,150)/100}
  ];
 }
-function paintContact(g,dest,foot){
+function paintContact(g,dest,foot,intensity){
  // Radial falloff in the ground plane BEFORE the untouched product is drawn.
- for(const s of shadowGeometry(dest,foot)){
+ for(const s of shadowGeometry(dest,foot,intensity)){
   g.save();g.translate(s.x,s.y);g.scale(s.rx,s.ry);
   const grad=g.createRadialGradient(0,0,0,0,0,1);
   grad.addColorStop(0,`rgba(0,0,0,${s.alpha})`);
@@ -86,22 +107,114 @@ function paintContact(g,dest,foot){
   g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore();
  }
 }
-async function compose(source,bg){
- let p,b;try{
+async function prepare(source,bg){
+ let p,b;
+ try{
+  if(!(bg instanceof Blob)||bg.type!=="image/png"||!bg.size||bg.size>MAX)throw Error("Escolha um cenário PNG vertical de até 12 MB.");
+  if(typeof source!=="string"||!source.startsWith("data:image/png;"))throw Error("Use o PNG transparente aprovado.");
   const f=await(await fetch(source)).blob();
   if(f.type!=="image/png"||f.size>MAX)throw Error("Use o PNG transparente aprovado.");
-  p=await createImageBitmap(f); b=await createImageBitmap(bg);
-  if(p.width*p.height>12000000||b.width!==576||b.height!==1024)throw Error("Dimensões inválidas.");
-  const c=document.createElement("canvas");c.width=p.width;c.height=p.height;const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(p,0,0);
+  p=await createImageBitmap(f);b=await createImageBitmap(bg);
+  if(p.width*p.height>12000000||b.width*b.height>12000000||b.width*16!==b.height*9)throw Error("O cenário precisa ter proporção 9:16 e até 12 megapixels.");
+  const c=document.createElement("canvas");c.width=p.width;c.height=p.height;
+  const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(p,0,0);
   const mask=ctx.getImageData(0,0,p.width,p.height).data;
   const rect=bounds(mask,p.width,p.height),foot=support(mask,p.width,rect);c.width=c.height=1;
-  const dest=layout(rect.w,rect.h),out=document.createElement("canvas");out.width=WIDTH;out.height=HEIGHT;
-  const g=out.getContext("2d");g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";g.drawImage(b,0,0,WIDTH,HEIGHT);
-  paintContact(g,dest,foot);
-  g.drawImage(p,rect.x,rect.y,rect.w,rect.h,dest.x,dest.y,dest.w,dest.h);
-  return await new Promise((resolve,reject)=>out.toBlob(blob=>blob?resolve(blob):reject(Error("Falha ao exportar PNG.")),"image/png"));
- }finally{p?.close();b?.close();}
+  const probe=document.createElement("canvas");probe.width=96;probe.height=170;
+  const pg=probe.getContext("2d",{willReadFrequently:true});pg.drawImage(b,0,0,96,170);
+  const hint=suggestSupport(pg.getImageData(0,0,96,170).data,96,170);probe.width=probe.height=1;
+  let disposed=false;
+  return {
+   hint, nativeWidth:b.width, nativeHeight:b.height,
+   paint(out,options={},backgroundOnly=false){
+    if(disposed)throw Error("Composição encerrada.");
+    if(out.width!==WIDTH||out.height!==HEIGHT){out.width=WIDTH;out.height=HEIGHT;}
+    const g=out.getContext("2d"),dest=layout(rect.w,rect.h,options);
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
+    g.clearRect(0,0,WIDTH,HEIGHT);
+    // Adjust the environment, never tint/recolor the reference product.
+    g.save();g.filter="brightness("+clamp(number(options.light,100),70,150)+"%)";
+    g.drawImage(b,0,0,WIDTH,HEIGHT);g.restore();
+    if(backgroundOnly)return;
+    const halo=clamp(number(options.separation,0),0,100)/100;
+    if(halo>0){
+     g.save();g.translate(dest.x+dest.w/2,dest.y+dest.h*.45);
+     g.scale(Math.max(160,dest.w*.85),Math.max(220,dest.h*.72));
+     const gradient=g.createRadialGradient(0,0,0,0,0,1);
+     gradient.addColorStop(0,"rgba(215,225,245,"+(halo*.30)+")");
+     gradient.addColorStop(1,"rgba(215,225,245,0)");
+     g.fillStyle=gradient;g.fillRect(-1,-1,2,2);g.restore();
+    }
+    paintContact(g,dest,foot,options.shadow);
+    g.drawImage(p,rect.x,rect.y,rect.w,rect.h,dest.x,dest.y,dest.w,dest.h);
+   },
+   dispose(){if(!disposed){disposed=true;p.close();b.close();}}
+  };
+ }catch(e){p?.close();b?.close();throw e;}
 }
-const api={request,scenePrompt,bounds,layout,support,shadowGeometry,compose};
+function pngOf(canvas){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error("Falha ao exportar PNG.")),"image/png"));}
+async function compose(source,bg,options){
+ const job=await prepare(source,bg);
+ try{const canvas=document.createElement("canvas");job.paint(canvas,options??{ground:job.hint.ground});return await pngOf(canvas);}
+ finally{job.dispose();}
+}
+// Reuses decoded bitmaps and a single canvas; no request, encoding or library
+// upload on a slider change. Only the explicit final export produces a PNG.
+async function edit(source,bg,stage,opts){
+ const job=await prepare(source,bg);
+ if(!opts.valid()){job.dispose();throw Error("Referência ou sessão alterada.");}
+ const create=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el;};
+ const wrap=create("div");wrap.style.cssText="width:100%;display:grid;gap:12px;justify-items:center;padding:6px;box-sizing:border-box";
+ const canvas=create("canvas");canvas.setAttribute("aria-label","Prévia da composição 9:16");canvas.style.cssText="width:auto;height:min(40vh,440px);max-width:100%;aspect-ratio:9/16;border-radius:16px;border:1px solid rgba(255,255,255,.15);display:block";
+ const panel=create("div");panel.style.cssText="width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:left;padding:10px;box-sizing:border-box;border:1px solid rgba(117,148,220,.25);border-radius:12px;background:rgba(16,25,45,.88)";
+ const heading=create("strong","Ajustar composição 9:16");
+ const status=create("small",job.hint.detected?"Apoio sugerido pelo cenário. Confira ou marque o ponto correto.":"Apoio inicial estimado. Marque o ponto correto no cenário.");
+ status.setAttribute("role","status");heading.style.gridColumn=status.style.gridColumn="1/-1";
+ const defaults={ground:Math.round(job.hint.ground*1000)/10,center:50,size:100,shadow:100,light:100,separation:25};
+ const values={...defaults},inputs={};
+ let picking=false,closed=false,frame=0,busy=false,lastExport=null;
+ const button=(text,fn)=>{const b=create("button",text);b.type="button";b.className="btn-rand";b.style.cssText="white-space:normal;text-align:center;min-height:38px";b.addEventListener("click",fn);return b;};
+ function draw(){
+  frame=0;if(closed)return;if(!opts.valid()){dispose();if(stage.contains(wrap))stage.textContent="Referência ou sessão alterada. Abra uma nova composição.";return;}
+  job.paint(canvas,{...values,ground:values.ground/100,center:values.center/100},picking);
+  if(picking){const g=canvas.getContext("2d"),y=values.ground*HEIGHT/100,x=values.center*WIDTH/100;g.save();g.strokeStyle="#63fff0";g.lineWidth=3;g.setLineDash([12,9]);g.beginPath();g.moveTo(0,y);g.lineTo(WIDTH,y);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,y,14,0,Math.PI*2);g.stroke();g.restore();}
+ }
+ function queue(){if(!frame&&!closed)frame=root.requestAnimationFrame(draw);}
+ function sync(key,val){values[key]=val;inputs[key].input.value=val;inputs[key].out.textContent=val.toFixed(key==="ground"?1:0)+"%";}
+ function slider(key,title,min,max,step){
+  const label=create("label");label.style.cssText="display:grid;grid-template-columns:1fr auto;gap:3px;color:inherit;font-size:12px";
+  const name=create("span",title),out=create("span"),input=create("input");input.type="range";input.min=min;input.max=max;input.step=step;input.setAttribute("aria-label",title);input.style.cssText="grid-column:1/-1;width:100%;accent-color:#50d9d0;min-width:0;height:22px;padding:0";
+  inputs[key]={input,out};sync(key,values[key]);input.addEventListener("input",()=>{sync(key,Number(input.value));queue();});label.append(name,out,input);return label;
+ }
+ const pick=button("Marcar apoio no cenário",()=>{if(closed||!opts.valid())return;picking=!picking;pick.textContent=picking?"Voltar à composição":"Marcar apoio no cenário";canvas.style.cursor=picking?"crosshair":"default";status.textContent=picking?"Clique na superfície exata onde o produto deve tocar.":"Revise a composição antes de baixar.";draw();});
+ canvas.addEventListener("click",e=>{if(!picking||closed||!opts.valid())return;const r=canvas.getBoundingClientRect();sync("ground",Math.round(clamp((e.clientY-r.top)/r.height,.43,.89)*1000)/10);sync("center",Math.round(clamp((e.clientX-r.left)/r.width,.08,.92)*100));picking=false;pick.textContent="Marcar apoio no cenário";canvas.style.cursor="default";status.textContent="Ponto de apoio ajustado. Nenhuma nova geração.";draw();});
+ const reset=button("Restaurar sugestão",()=>{for(const k of Object.keys(defaults))sync(k,defaults[k]);picking=false;pick.textContent="Marcar apoio no cenário";canvas.style.cursor="default";status.textContent="Sugestão restaurada.";draw();});
+ const saveBg=button("Baixar cenário (reutilizar)",()=>{if(opts.valid()&&!closed)opts.download(bg,"nexora-cenario.png");});
+ const final=button("Baixar PNG 9:16",async()=>{
+  if(closed||busy||!opts.valid())return;
+  busy=true;final.disabled=true;try{
+   picking=false;pick.textContent="Marcar apoio no cenário";canvas.style.cursor="default";
+   if(frame){root.cancelAnimationFrame(frame);frame=0;}draw();
+   if(closed)throw Error("Composição encerrada.");
+   const key=JSON.stringify(values),png=await pngOf(canvas);
+   if(closed||!opts.valid())throw Error("Referência ou sessão alterada.");
+   opts.download(png,opts.filename);
+   if(key!==lastExport){lastExport=key;opts.onExport?.(png,canvas);}
+   status.textContent="PNG final exportado em 1080×1920.";
+  }catch(e){status.textContent=e.message;}finally{busy=false;final.disabled=false;}
+ });
+ final.className="dl-btn main";final.style.width="100%";final.style.gridColumn="1/-1";pick.style.gridColumn="1/-1";
+ panel.append(heading,status,pick,slider("ground","Altura do apoio",43,89,.1),slider("center","Posição horizontal",8,92,1),slider("size","Tamanho (limitado ao original)",40,110,1),slider("shadow","Sombra de contato",0,150,5),slider("light","Luz do cenário",70,150,5),slider("separation","Luz de separação",0,100,5),reset,saveBg,final);
+ const details=create("small","PNG 1080×1920 • cenário "+job.nativeWidth+"×"+job.nativeHeight+" • produto original sem recoloração.");
+ details.style.cssText="color:#afbdd0;text-align:center";
+ wrap.append(canvas,panel,details);stage.replaceChildren(wrap);
+ const observer=new MutationObserver(()=>{if(!stage.contains(wrap))dispose();});observer.observe(stage,{childList:true});
+ // Validate even if a product/login switch leaves the stage DOM in place.
+ const interval=root.setInterval(()=>{if(!opts.valid()){dispose();if(stage.contains(wrap))stage.textContent="Referência ou sessão alterada. Abra uma nova composição.";}},750);
+ function dispose(){if(closed)return;closed=true;if(frame)root.cancelAnimationFrame(frame);root.clearInterval(interval);observer.disconnect();job.dispose();}
+ draw();
+ return {dispose};
+}
+const api={request,scenePrompt,bounds,layout,support,suggestSupport,shadowGeometry,prepare,compose,edit};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_LOCAL_FLUX=api;
 })(typeof window!=="undefined"?window:globalThis);
