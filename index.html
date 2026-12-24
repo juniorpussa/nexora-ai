@@ -1108,9 +1108,9 @@ html.nx-landing-on #nxRecBar{display:none!important}
 <link rel="preload" href="./fonts/ui/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="./fonts/ui/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" id="nxCinFonts" href="./fonts/ui/ui-fonts.css?v=36" />
-<link rel="stylesheet" href="./nexora-cinema-skin.css?v=67" />
-<link rel="stylesheet" href="./nexora-landing-premium.css?v=67" />
-<link rel="stylesheet" href="./nexora-login.css?v=4" />
+<link rel="stylesheet" href="./nexora-cinema-skin.css?v=68" />
+<link rel="stylesheet" href="./nexora-landing-premium.css?v=71" />
+<link rel="stylesheet" href="./nexora-login.css?v=5" />
 <script>/* NEXORA skin — pré-estado síncrono (evita deslocamento de layout): define as classes de landing/sessão antes da primeira pintura */(function(){var d=document.documentElement,c=d.classList,l=false;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.+-auth-token$/.test(k)&&localStorage.getItem(k)){l=true;break;}}if(localStorage.getItem("nxSideCollapsed")==="1")c.add("nx-side-collapsed");}catch(e){}c.add("nx-pre","nx-side","nx-clean");var e=false;try{e=sessionStorage.getItem("nxStudioEntered")==="1"}catch(x){}if(l)c.add("nx-logged");if(!l||!e)c.add("nx-landing-on");setTimeout(function(){c.remove("nx-pre");},5000);})();</script>
 <style id="nx-studio-iphone-style">
 #stage .nx-studio-iphone { display:contents; }
@@ -1177,6 +1177,59 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
 
 html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > .phone-frame-ghost::before {
     display:none!important;
+}
+
+/* Superprodução: manter moldura 9:16, timeline e CTA juntos na área útil.
+   Só a prévia vazia tem altura limitada à janela; resultados com downloads
+   preservam seu fluxo e controles. Em telas baixas, a página rola normalmente. */
+html:has(.mode-btn.active[data-mode="video"]) #stage :is(.nx-studio-iphone--empty,.nx-studio-iphone--result) {
+    width:min(270px,100%);
+    padding:24px 8px 16px;
+    border-radius:32px;
+}
+html:has(.mode-btn.active[data-mode="video"]) #stage :is(.nx-studio-iphone--empty,.nx-studio-iphone--result)::before {
+    top:5px;
+    height:15px;
+}
+html:has(.mode-btn.active[data-mode="video"]) .preview-col > .card:has(> #stage > .empty-hero > .nx-studio-iphone--empty) {
+    max-height:none;
+    overflow:visible;
+}
+html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-hero > .nx-studio-iphone--empty) {
+    min-height:0!important;
+    padding:12px!important;
+}
+@media (min-width:1081px) and (min-height:590px) {
+    /* 100px: topo sticky + folga abaixo; cabeçalho, timeline e CTA
+       mantêm suas alturas naturais e somente o palco ocupa o restante. */
+    html:has(.mode-btn.active[data-mode="video"]) .preview-col > .card:has(> #stage > .empty-hero > .nx-studio-iphone--empty) {
+        display:flex;
+        flex-direction:column;
+        height:min(790px,calc(100vh - 100px));
+        height:min(790px,calc(100dvh - 100px));
+    }
+    html:has(.mode-btn.active[data-mode="video"]) .preview-col > .card:has(> #stage > .empty-hero > .nx-studio-iphone--empty) > :is(.step-header,.nx-timeline,#nxQuickSummaryBox) {
+        flex:none;
+    }
+    html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-hero > .nx-studio-iphone--empty) {
+        flex:1 1 0;
+        container-type:size;
+    }
+    html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty {
+        /* Fallback por viewport; cqh mede a altura interna real do palco.
+           Moldura: 42px verticais, 18px horizontais; 4px de folga. */
+        width:min(270px,100%,max(90px,calc((100vh - 350px) * .5625)));
+        width:min(270px,100%,max(0px,calc((100cqh - 46px) * .5625 + 18px)));
+    }
+    html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--result {
+        width:min(270px,100%,max(128px,calc((100vh - 350px) * .5625)));
+        width:min(270px,100%,max(128px,calc((100dvh - 350px) * .5625)));
+    }
+}
+@media (min-width:1081px) and (max-height:589px) {
+    html:has(.mode-btn.active[data-mode="video"]) .preview-col:has(#stage > .empty-hero > .nx-studio-iphone--empty) {
+        position:static!important;
+    }
 }
 </style>
 </head>
@@ -19650,8 +19703,9 @@ window.NEXORA_FIVE_CUT_CONFIG = {
   });
 })();
 </script>
-<script src="./nexora-cinema-skin.js?v=72"></script>
+<script src="./nexora-cinema-skin.js?v=74"></script>
 <script src="./nexora-landing-premium.js?v=67"></script>
-<script src="./i18n.js?v=44"></script>
+<script src="./i18n.js?v=45"></script>
+<script src="./nexora-site-glow.js?v=2" defer></script>
 </body>
 </html>
