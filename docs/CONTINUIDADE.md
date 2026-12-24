@@ -1415,3 +1415,36 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   resolver eventual bloqueio SEM desativar travas. NÃO executar síntese
   até autorização efetiva do servidor confirmada. Sem nova instalação ou
   geração de demonstrações, checkout e main preservados. Gasto US$0,00.
+
+
+### 24/12 — Exportação local confirmada e autorização específica de voz pela prévia
+- HEAD de referência a4d70703515160ba9c1c7ee971425fe582837366; preview anterior
+  d18a5aed.nexora-ai-czd.pages.dev. PR #2 permanece draft; nenhuma ação em main.
+- No notebook, a exportação gratuita de base foi concluída: Full HD H.264/AAC,
+  300 quadros, 10,005 s medidos no Studio, áudio original, zero créditos de IA,
+  saldo visual 20. Não é o comercial final narrado. Não repetir a exportação.
+- A verificação gratuita da voz mostrou autorização financeira fechada. O
+  proprietário autorizou acesso apenas às configurações de prévia; login
+  administrativo no navegador do executor indisponível, Wrangler não
+  autenticado no notebook. Proprietário acessou diretamente o Dashboard Pages,
+  Configurações > Versão prévia > Variáveis e segredos.
+- Guarda estrita e orçamentos existentes preservados. Cotação anterior vencida,
+  exclusiva de mockup, substituída conforme instrução por cotação exclusiva de
+  TTS de US$ 0,03, temporária. Proprietário informou que cadastrou os três
+  campos restritivos e salvou no preview. Valores individuais e credenciais
+  não registrados no repositório. Isso é relato de configuração, não confirmação
+  direta do servidor.
+- Sanitização offline do roteiro aprovado confirmou 123 bytes; teste de unidade
+  TTS passou com RPC simulada, sem chamadas externas. Reserva atômica obrigatória
+  e única no código, mas RPC de homologação real ainda a ser conferida.
+- Esta atualização SOMENTE documental na branch candidata permite carregar as
+  variáveis salvas na nova implantação de prévia. Nenhum código funcional,
+  voz, orçamento global, layout, produção ou chamada paga alterado.
+- Próxima ação EXATA: aguardar sucesso da implantação Cloudflare do commit;
+  no alias de teste habitual, entrar em Narração PT-BR, selecionar Roger,
+  10 s e 1,14x, colar roteiro aprovado se necessário e clicar somente em
+  Verificar liberação da narração (sem cobrança). Conferir resultado e saldo.
+  Não iniciar síntese até confirmar guarda financeira e tarifa; uma única
+  tentativa futura autorizada, sem fallback, teto estimado US$ 0,03 e 1 crédito.
+  Não renovar grant automaticamente se recusado ou consumido. Gasto desta etapa
+  US$ 0,00.
