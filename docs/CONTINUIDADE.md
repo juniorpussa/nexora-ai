@@ -1033,3 +1033,46 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
 - Código `nexora-local-flux.js` v3 e `index.html`, testes `tests/local-flux.cjs` (105 prompts, geometria limitada, sugestão de apoio, renderizador e eventos simulados, exportação e troca de sessão), `tests/local-cut-integration.cjs` (6+13 guardas) e `tests/release-gate.cjs` (14/14) aprovados. Teste de navegador real `tests/local-flux-editor.cjs` preparado, mas Chromium executável ausente deste ambiente; NÃO considerar UI real homologada até teste notebook. Heurística não garante suporte/relighting fisicamente correto. Não alterar main, banco, pagamentos, narração ou instaladores.
 - Latência: mecanismo atual relança ComfyUI a cada pedido, inclui inicialização, carregamento do modelo, inferência 4 passos e CPU VAE. Saída temporária apagada após geração. Reuso e ajustes em memória eliminam geração repetida; tempo da primeira geração não foi reduzido tecnicamente. Não manter modelo residente sem medir VRAM/RAM e convivência com BiRefNet/Faster-Whisper. Próximo benchmark com log local antes de alterar Python.
 - Próxima ação EXATA: confirmar publicação V3; guardar PNG recortado, atualizar candidato Ctrl+F5; importar cenário PNG salvo se houver, caso contrário gerar UMA vez #81. Clicar Marcar apoio no cenário e tocar na parte de cima do pedestal, ajustar tamanho, sombra e luz de separação; conferir PNG final e baixar também cenário para não gerar novamente. Após validação visual, preservar os resultados, medir latência/recursos e seguir homologação de legenda com voz atual sem gasto não autorizado. Main segue inalterada, lançamento comercial NO-GO.
+
+### 24/12/2026 — Reteste real V3 e acabamento V4
+
+- V3 commit 5954b6f54fe9bb0dceb3c7446b8247c0c08dba85, Cloudflare success; preview
+  imutável https://3529f6b5.nexora-ai-czd.pages.dev/ e alias candidato confirmados.
+  Proprietário autenticado: às 09:20 painel real com apoio sugerido 61,8%, centro
+  50%, tamanho/sombra 100%, imagem sobre o pedestal; às 09:26 luz 120% e
+  separação 40%, saldo visível 20. Às 09:28 enviou os dois arquivos: composição
+  1080×1920 e cenário 576×1024 apresentados pelo chat como WebP; não confirmar
+  contêiner PNG original com esses anexos. Exportação funcionou na prática;
+  não houve nova geração para ajustar luz. Fundo separado guardado pelo dono;
+  reutilização efetiva após recarregar ainda a testar. Nota visual 8,7/10 em
+  tamanho integral (halo claro nas bordas, nitidez limitada, sombras densas).
+  Usuário explicitamente NÃO aprovou avançar antes de buscar pelo menos 9,5/10.
+- V4: acabamento reversível no mesmo editor, pelo navegador, sem modelo/API:
+  redução conservadora de resíduos neutros claros SOMENTE em alfa parcial
+  conectado a interior opaco, preserva pixels opacos de contorno; realce de
+  microcontraste de luminância SOMENTE no interior opaco, delta limitado a
+  10 níveis; luz neutra moderada de sombra interior, sem alterar geometria,
+  inventar texturas ou reconstruir o produto. Delta de canal comum limitado
+  para evitar clipping. Original imutável, efeito zero restaura pixels
+  originais; controles limpeza de halo, nitidez de detalhes, luz suave do
+  produto e comparação antes/depois do acabamento com o mesmo cenário.
+  Padrões 65%, 55%, 12%; luz ambiente 120%, separação 40%. Processamento
+  limitado a no máximo 902×1320 na camada de acabamento sem ampliar produto;
+  canvas em memória, cache por ajuste, sem nova inferência, sem envio antes
+  da exportação explícita. Não afirmar que recupera detalhe inexistente ou
+  que funciona igualmente em vidro/transparência; revisar manualmente.
+- Testes: tests/local-flux-finish.cjs (máscara sintética: halo parcial, borda
+  cromática/detalhe isolado, furos, geometria opaca, limites de nitidez/luz,
+  preservação de diferenças RGB, reversibilidade e fonte intacta) passou.
+  tests/local-flux.cjs com eventos do comparador e controles passou; 105
+  prompts/geometrias/sem nova inferência; 6+13 guardas de recorte e 14 gates
+  passaram. Browser Chromium local ainda indisponível; não afirmar 9,5/10
+  ou homologação real V4 sem a nova exportação do proprietário. Nenhum novo
+  ativo gerado, custo/API, mudança de voz, produção/main, banco ou pagamento.
+- Próxima ação EXATA: confirmar deploy candidato V4, Ctrl+F5, usar PNG do
+  relógio e o cenário que o proprietário já salvou via Reutilizar cenário
+  PNG 9:16; testar comparação e exportar uma vez, sem reiniciar o FLUX.
+  Avaliar imagem integral com critérios de borda, nitidez, apoio, iluminação
+  e fidelidade. Se a fonte estiver desfocada, pedir imagem original mais nítida
+  em vez de inventar textura; só avançar para legenda após aprovação do dono.
+  Main 820ede16fc3772381fa8339029b5474833299145 preservada; lançamento NO-GO.

@@ -92,7 +92,7 @@ async function editorEvents(){
     append(...children){this.children.push(...children)},replaceChildren(...children){this.children=children;},
     contains(target){return this===target||this.children.some(c=>c.contains?.(target))},
     getBoundingClientRect(){return {left:0,top:0,width:300,height:533}},
-    getContext(){return {...ctx,getImageData:()=>({data:this.width===96?plane:mask})}},
+    getContext(){return {...ctx,getImageData:()=>({data:this.width===96?plane:new Uint8ClampedArray(mask.slice(0,this.width*this.height*4))}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}},
     toBlob(cb,type){assert.equal(this.width,1080);assert.equal(this.height,1920);encodes++;cb(source)}
   };return node;
  }
@@ -110,7 +110,12 @@ async function editorEvents(){
   get(e=>e.textContent==="Marcar apoio no cenário").events.click();
   get(e=>e.tag==="canvas").events.click({clientX:123,clientY:299});
   assert(Math.abs(Number(ground.value)-56)<.2);assert.equal(Number(center.value),41);
-  size.value=70;size.events.input();for(const f of frames.splice(0))f();
+  const finish=get(e=>e.attrs["aria-label"]==="Nitidez de detalhes");
+  assert.equal(Number(finish.value),55);
+  finish.value=80;finish.events.input();size.value=70;size.events.input();for(const f of frames.splice(0))f();
+  const comp=get(e=>e.textContent==="Comparar com produto sem acabamento");
+  comp.events.click();assert.equal(comp.attrs["aria-pressed"],"true");
+  comp.events.click();assert.equal(comp.attrs["aria-pressed"],"false");
   assert.equal(creates,2);assert.equal(network,1);assert.equal(encodes,0);assert.equal(exported.length,0);
   get(e=>e.textContent==="Baixar cenário (reutilizar)").events.click();
   await get(e=>e.textContent==="Baixar PNG 9:16").events.click();
