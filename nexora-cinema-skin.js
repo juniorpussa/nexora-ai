@@ -651,9 +651,16 @@
     fetch("./showcase/manifest.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (list) {
       if (!Array.isArray(list) || !list.length) return;
       var layers = box.querySelectorAll(".nx-cmp-layer"), note = L.querySelector(".nx-fold-note"), chips = doc.createElement("div"); chips.className = "nx-chips";
-      function show(i) { var it = list[i]; layers[0].innerHTML = '<img loading="lazy" decoding="async" alt="" src="' + encodeURI(it.before) + '">'; layers[1].innerHTML = '<img loading="lazy" decoding="async" alt="" src="' + encodeURI(it.after) + '">'; Array.prototype.forEach.call(chips.children, function (c, k) { c.classList.toggle("on", k === i); }); }
+      function show(i) {
+        var it = list[i];
+        ["before", "after"].forEach(function (key, k) {
+          var img = doc.createElement("img"); img.loading = "lazy"; img.decoding = "async"; img.alt = String(it[key + "Alt"] || ""); img.src = encodeURI(it[key]); layers[k].replaceChildren(img);
+        });
+        if (note) { note.hidden = !it.illustrative; if (it.illustrative) note.textContent = "Exemplo ilustrativo gerado por IA."; }
+        Array.prototype.forEach.call(chips.children, function (c, k) { c.classList.toggle("on", k === i); });
+      }
       list.forEach(function (it, i) { var c = doc.createElement("button"); c.type = "button"; c.className = "nx-chip"; c.textContent = String(it.niche || "Nicho " + (i + 1)); c.setAttribute("data-nx-i18n", "off"); c.addEventListener("click", function () { show(i); }); chips.appendChild(c); });
-      box.parentNode.insertBefore(chips, box); show(0); if (note) note.hidden = true;
+      if (list.length > 1) box.parentNode.insertBefore(chips, box); show(0);
     }).catch(function () {});
   }
   // ---- Atalhos de teclado (Alt+1…8 abrem as ferramentas), link de pular ao conteúdo e dicas contextuais ----
