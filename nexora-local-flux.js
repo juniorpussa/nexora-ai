@@ -96,9 +96,73 @@ function shadowGeometry(dest,foot,intensity=100){
   {x:cx,y:base+Math.max(1,footprint*.009),rx:Math.max(4,footprint*.54),ry:Math.max(2,footprint*.045),alpha:.60*clamp(number(intensity,100),0,150)/100}
  ];
 }
-function paintContact(g,dest,foot,intensity){
+// Identify only the exterior silhouette, not the edges of internal openings.
+// Distances are bounded to a small band, and no alpha values are changed here.
+function exteriorBand(src,w,h,radius=5){
+ const n=w*h,dist=new Uint8Array(n),queue=new Int32Array(n);dist.fill(255);
+ let head=0,tail=0;
+ function seed(i){if(dist[i]!==255||src[i*4+3]>24)return;dist[i]=0;queue[tail++]=i;}
+ for(let x=0;x<w;x++){seed(x);seed((h-1)*w+x);}
+ for(let y=1;y<h-1;y++){seed(y*w);seed(y*w+w-1);}
+ function neighbors(i,fn){const x=i%w;if(x>0)fn(i-1);if(x+1<w)fn(i+1);if(i>=w)fn(i-w);if(i+w<n)fn(i+w);}
+ // Flood only truly background-connected transparent pixels.
+ while(head<tail)neighbors(queue[head++],seed);
+ // Propagate through the exterior edge band, without entering transparent holes.
+ for(let i=0;i<n;i++)if(dist[i]===0)neighbors(i,j=>{
+   if(dist[j]===255&&src[j*4+3]>24){dist[j]=1;queue[tail++]=j;}
+ });
+ while(head<tail){const i=queue[head++],d=dist[i];if(d>=radius)continue;
+  neighbors(i,j=>{if(dist[j]===255&&src[j*4+3]>24){dist[j]=d+1;queue[tail++]=j;}});
+ }
+ return dist;
+}
+// Robust, low-resolution scene luminance sampling. Broad direction only:
+// no guessed specular patterns, environment-map reflection, or new details.
+function lightingProfile(data,w,h,dest,brightness=100){
+ const sample=(x,y)=>{
+  const xx=clamp(Math.round(x*w/WIDTH),0,w-1),yy=clamp(Math.round(y*h/HEIGHT),0,h-1);
+  const i=(yy*w+xx)*4;
+  return clamp((.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])*brightness/100,0,255);
+ };
+ const median=points=>{const a=points.map(p=>sample(...p)).sort((a,b)=>a-b);return a[Math.floor(a.length/2)];};
+ const left=[],right=[],top=[],bottom=[];
+ for(const t of [.2,.35,.5,.65,.8]){
+  left.push([dest.x-dest.w*.10,dest.y+dest.h*t]);right.push([dest.x+dest.w*1.10,dest.y+dest.h*t]);
+  top.push([dest.x+dest.w*t,dest.y-dest.h*.055]);bottom.push([dest.x+dest.w*t,dest.y+dest.h*.97]);
+ }
+ const l=median(left),r=median(right),t=median(top),b=median(bottom);
+ return {horizontal:Math.round(clamp((r-l)/100,-1,1)*20)/20,vertical:Math.round(clamp((b-t)/100,-1,1)*20)/20,ambient:Math.round((l+r+t)/12)*4};
+}
+// Contact patches from opaque pixels within a narrow band at the true base.
+// Separate feet/straps remain distinct rather than one floating oval.
+function contactPatches(data,w,rect){
+ const bottom=rect.y+rect.h-1,band=Math.max(2,Math.ceil(rect.h*.024)),counts=new Uint16Array(rect.w);
+ for(let y=bottom;y>=Math.max(rect.y,bottom-band+1);y--)for(let x=0;x<rect.w;x++)
+   if(data[(y*w+rect.x+x)*4+3]>=180)counts[x]++;
+ const spans=[];let first=-1,last=-1;
+ const gap=Math.max(2,Math.ceil(rect.w*.015));
+ for(let x=0;x<rect.w;x++)if(counts[x]){
+  if(first<0)first=x;else if(x-last>gap){spans.push([first,last]);first=x;}
+  last=x;
+ }
+ if(first>=0)spans.push([first,last]);
+ return spans.filter(([a,b])=>b-a+1>=Math.max(2,rect.w*.012)).sort((a,b)=>(b[1]-b[0])-(a[1]-a[0])).slice(0,4).map(([a,b])=>({center:(a+b+1)/2/rect.w,width:(b-a+1)/rect.w}));
+}
+function naturalShadows(dest,foot,patches,profile,intensity=100){
+ const strength=clamp(number(intensity,100),0,150)/100, base=dest.y+dest.h;
+ const cx=dest.x+dest.w*foot.center, footprint=dest.w*foot.width;
+ const shift=-(profile?.horizontal||0)*footprint*.18;
+ const shapes=[{x:cx+shift,y:base+Math.max(2,footprint*.035),rx:Math.max(10,footprint*.78),ry:Math.max(5,footprint*.115),alpha:Math.min(.52,.34*strength)}];
+ for(const patch of patches.length?patches:[foot]){
+   const width=dest.w*patch.width;
+   shapes.push({x:dest.x+dest.w*patch.center,y:base+Math.max(.5,width*.008),rx:Math.max(3,width*.57),ry:Math.max(2,width*.035),alpha:Math.min(.88,.72*strength)});
+   shapes.push({x:dest.x+dest.w*patch.center+shift*.25,y:base+Math.max(1,width*.018),rx:Math.max(5,width*.73),ry:Math.max(3,width*.065),alpha:Math.min(.45,.27*strength)});
+ }
+ return shapes;
+}
+function paintContact(g,dest,foot,intensity,patches,profile){
  // Radial falloff in the ground plane BEFORE the untouched product is drawn.
- for(const s of shadowGeometry(dest,foot,intensity)){
+ for(const s of patches?naturalShadows(dest,foot,patches,profile,intensity):shadowGeometry(dest,foot,intensity)){
   g.save();g.translate(s.x,s.y);g.scale(s.rx,s.ry);
   const grad=g.createRadialGradient(0,0,0,0,0,1);
   grad.addColorStop(0,`rgba(0,0,0,${s.alpha})`);
@@ -109,14 +173,18 @@ function paintContact(g,dest,foot,intensity){
 }
 // Conservative photographic finishing. All edits are derived from the approved
 // cutout, not an invented texture, new outline, or generated replacement.
-// Only partially transparent bright fringe pixels may be decontaminated;
-// opaque fine edges, holes and clear material are protected.
+// Neutral matte contamination may be reduced on the exterior alpha ramp
+// and adjacent near-opaque rim. The opaque alpha geometry stays unchanged.
 function refineProduct(src,w,h,options={}){
  const fringe=clamp(number(options.fringe,0),0,100)/100;
  const detail=clamp(number(options.detail,0),0,100)/100;
  const fill=clamp(number(options.fill,0),0,30)/30;
+ const integration=clamp(number(options.integration,0),0,100)/100;
+ const profile=options.profile||{horizontal:0,vertical:0,ambient:100};
  const out=new Uint8ClampedArray(src);
- if(!fringe&&!detail&&!fill)return out;
+ if(!fringe&&!detail&&!fill&&!integration)return out;
+ const band=integration&&fringe?exteriorBand(src,w,h):null;
+ const radius=Math.max(2,Math.min(5,Math.round(Math.min(w,h)/180)));
  const lum=i=>.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
   const i=(y*w+x)*4,a=src[i+3];
@@ -144,15 +212,54 @@ function refineProduct(src,w,h,options={}){
     out[i+3]=Math.round(a*(1-.24*fringe*(1-a/255)));
    }
   }
-  // Interior-only luma sharpening, no convolution over the background or
-  // alpha holes. Limit contrast gain and prevent channel clipping/hue shifts.
+  // The old matte treatment ignored almost-opaque neutral rim residue.
+  // Require a mapped exterior, a nearby alpha ramp and consistent dark
+  // interior samples. Leave genuine bright/colored/isolated edges alone.
+  const depth=band?.[i/4]??255;
+  if(band&&a>=245&&depth>=1&&depth<=radius&&l>=45&&l<=200){
+   let ramp=false,total=0,min=Infinity,max=-Infinity,count=0;
+   for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
+    const xx=x+dx,yy=y+dy;if(xx<1||xx>=w-1||yy<1||yy>=h-1)continue;
+    const j=(yy*w+xx)*4,d=band[j/4],ja=src[j+3];
+    if(d<=depth&&ja>=25&&ja<235)ramp=true;
+    if(d<depth+2||ja<250)continue;
+    const diffs=[src[i]-src[j],src[i+1]-src[j+1],src[i+2]-src[j+2]];
+    const low=Math.min(...diffs),high=Math.max(...diffs);
+    if(low<12||high-low>18||lum(j)>135)continue;
+    if(![j-4,j+4,j-w*4,j+w*4].every(k=>src[k+3]>=250))continue;
+    total+=low;min=Math.min(min,low);max=Math.max(max,low);count++;
+   }
+   if(ramp&&count>=3&&max-min<=34){
+    const correction=Math.min(24,total/count*.46)*integration*fringe*(1-(depth-1)/(radius+1));
+    delta-=correction;
+   }
+  }
+  // Multiscale real-detail enhancement and a bounded, broad scene-aware
+  // luminance adjustment. The RGB delta is shared: no hue or label changes.
   if(a>=250&&near.every(j=>src[j+3]>=250)){
    if(detail){
     const average=(4*l+near.reduce((sum,j)=>sum+lum(j),0))/8;
-    const high=l-average;
-    if(Math.abs(high)>1.4)delta+=clamp(high*.72*detail,-10,10);
+    let high=l-average;
+    if(integration&&x>=2&&x<w-2&&y>=2&&y<h-2){
+     const ring=[i-8,i+8,i-w*8,i+w*8,i-4-w*4,i+4-w*4,i-4+w*4,i+4+w*4];
+     if(ring.every(j=>src[j+3]>=250))high=high*.78+(l-ring.reduce((sum,j)=>sum+lum(j),0)/8)*.22;
+    }
+    const limit=10+6*integration;
+    if(Math.abs(high)>1.4)delta+=clamp(high*(.72+.55*integration)*detail,-limit,limit);
    }
    if(fill)delta+=14*fill*Math.max(0,1-l/185)*(l/(l+18));
+   if(integration){
+    const u=x/Math.max(1,w-1)*2-1,v=y/Math.max(1,h-1)*2-1;
+    const direction=clamp(number(profile.horizontal,0),-1,1)*u+clamp(number(profile.vertical,0),-1,1)*v;
+    const ambient=clamp(number(profile.ambient,100),0,255);
+    // Retain blacks and highlights; moderate broad relighting, not recoloring.
+    const envelope=(l/(l+19))*Math.max(0,1-l/240);
+    delta+=integration*envelope*(7+6*direction+clamp((ambient-100)/28,-3,3));
+    // A restrained photographic tone curve, not a uniform exposure wash:
+    // anchor dark material and separate the genuine bright metal detail.
+    const tone=l<45?-4*(l/45):10*Math.sin(Math.PI*clamp((l-45)/210,0,1));
+    delta+=integration*tone;
+   }
   }
   delta=clamp(delta,-Math.min(src[i],src[i+1],src[i+2]),255-Math.max(src[i],src[i+1],src[i+2]));
   if(delta){for(let k=0;k<3;k++)out[i+k]=src[i+k]+delta;}
@@ -171,14 +278,15 @@ async function prepare(source,bg){
   const c=document.createElement("canvas");c.width=p.width;c.height=p.height;
   const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(p,0,0);
   const mask=ctx.getImageData(0,0,p.width,p.height).data;
-  const rect=bounds(mask,p.width,p.height),foot=support(mask,p.width,rect);c.width=c.height=1;
+  const rect=bounds(mask,p.width,p.height),foot=support(mask,p.width,rect),patches=contactPatches(mask,p.width,rect);c.width=c.height=1;
   const probe=document.createElement("canvas");probe.width=96;probe.height=170;
   const pg=probe.getContext("2d",{willReadFrequently:true});pg.drawImage(b,0,0,96,170);
-  const hint=suggestSupport(pg.getImageData(0,0,96,170).data,96,170);probe.width=probe.height=1;
+  const probeData=pg.getImageData(0,0,96,170).data;
+  const hint=suggestSupport(probeData,96,170);probe.width=probe.height=1;
   let disposed=false,work=null,original=null,workingCtx=null,lastKey="";
-  function finished(options){
-   const settings={fringe:clamp(number(options.fringe,0),0,100),detail:clamp(number(options.detail,0),0,100),fill:clamp(number(options.fill,0),0,30)};
-   if(!settings.fringe&&!settings.detail&&!settings.fill)return null;
+  function finished(options,profile){
+   const settings={fringe:clamp(number(options.fringe,0),0,100),detail:clamp(number(options.detail,0),0,100),fill:clamp(number(options.fill,0),0,30),integration:clamp(number(options.integration,0),0,100),profile};
+   if(!settings.fringe&&!settings.detail&&!settings.fill&&!settings.integration)return null;
    if(!work){
     // Bound finishing to the largest pixels the composition can actually use;
     // never upscale the reference. Keep one reusable work canvas and original.
@@ -199,11 +307,12 @@ async function prepare(source,bg){
    return work;
   }
   return {
-   hint, nativeWidth:b.width, nativeHeight:b.height,
+   hint, nativeWidth:b.width, nativeHeight:b.height, productWidth:rect.w, productHeight:rect.h,
    paint(out,options={},backgroundOnly=false){
     if(disposed)throw Error("Composição encerrada.");
     if(out.width!==WIDTH||out.height!==HEIGHT){out.width=WIDTH;out.height=HEIGHT;}
     const g=out.getContext("2d"),dest=layout(rect.w,rect.h,options);
+    const profile=lightingProfile(probeData,96,170,dest,clamp(number(options.light,100),70,150));
     g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
     g.clearRect(0,0,WIDTH,HEIGHT);
     // Adjust the environment, never tint/recolor the reference product.
@@ -213,14 +322,14 @@ async function prepare(source,bg){
     const halo=clamp(number(options.separation,0),0,100)/100;
     if(halo>0){
      g.save();g.translate(dest.x+dest.w/2,dest.y+dest.h*.45);
-     g.scale(Math.max(160,dest.w*.85),Math.max(220,dest.h*.72));
+     g.scale(Math.max(160,dest.w*1.12),Math.max(220,dest.h*.86));
      const gradient=g.createRadialGradient(0,0,0,0,0,1);
-     gradient.addColorStop(0,"rgba(215,225,245,"+(halo*.30)+")");
+     gradient.addColorStop(0,"rgba(215,225,245,"+(halo*.12)+")");
      gradient.addColorStop(1,"rgba(215,225,245,0)");
      g.fillStyle=gradient;g.fillRect(-1,-1,2,2);g.restore();
     }
-    paintContact(g,dest,foot,options.shadow);
-    const refined=finished(options);
+    paintContact(g,dest,foot,options.shadow,options.natural?patches:null,profile);
+    const refined=finished(options,profile);
     if(refined)g.drawImage(refined,dest.x,dest.y,dest.w,dest.h);
     else g.drawImage(p,rect.x,rect.y,rect.w,rect.h,dest.x,dest.y,dest.w,dest.h);
    },
@@ -246,13 +355,13 @@ async function edit(source,bg,stage,opts){
  const heading=create("strong","Ajustar composição 9:16");
  const status=create("small",job.hint.detected?"Apoio sugerido pelo cenário. Confira ou marque o ponto correto.":"Apoio inicial estimado. Marque o ponto correto no cenário.");
  status.setAttribute("role","status");heading.style.gridColumn=status.style.gridColumn="1/-1";
- const defaults={ground:Math.round(job.hint.ground*1000)/10,center:50,size:100,shadow:100,light:120,separation:40,fringe:65,detail:55,fill:12};
+ const defaults={ground:Math.round(job.hint.ground*1000)/10,center:50,size:90,shadow:105,light:110,separation:10,fringe:85,detail:75,fill:18,integration:80};
  const values={...defaults},inputs={};
  let picking=false,comparing=false,closed=false,frame=0,busy=false,lastExport=null;
  const button=(text,fn)=>{const b=create("button",text);b.type="button";b.className="btn-rand";b.style.cssText="white-space:normal;text-align:center;min-height:38px";b.addEventListener("click",fn);return b;};
  function draw(){
   frame=0;if(closed)return;if(!opts.valid()){dispose();if(stage.contains(wrap))stage.textContent="Referência ou sessão alterada. Abra uma nova composição.";return;}
-  job.paint(canvas,{...values,...(comparing?{fringe:0,detail:0,fill:0}:{}),ground:values.ground/100,center:values.center/100},picking);
+  job.paint(canvas,{...values,natural:true,...(comparing?{fringe:0,detail:0,fill:0,integration:0}:{}),ground:values.ground/100,center:values.center/100},picking);
   if(picking){const g=canvas.getContext("2d"),y=values.ground*HEIGHT/100,x=values.center*WIDTH/100;g.save();g.strokeStyle="#63fff0";g.lineWidth=3;g.setLineDash([12,9]);g.beginPath();g.moveTo(0,y);g.lineTo(WIDTH,y);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,y,14,0,Math.PI*2);g.stroke();g.restore();}
  }
  function queue(){if(!frame&&!closed)frame=root.requestAnimationFrame(draw);}
@@ -288,8 +397,8 @@ async function edit(source,bg,stage,opts){
   }catch(e){status.textContent=e.message;}finally{busy=false;final.disabled=false;}
  });
  final.className="dl-btn main";final.style.width="100%";final.style.gridColumn="1/-1";pick.style.gridColumn="1/-1";
- panel.append(heading,status,pick,slider("ground","Altura do apoio",43,89,.1),slider("center","Posição horizontal",8,92,1),slider("size","Tamanho (limitado ao original)",40,110,1),slider("shadow","Sombra de contato",0,150,5),slider("light","Luz do cenário",70,150,5),slider("separation","Luz de separação",0,100,5),slider("fringe","Limpeza de halo nas bordas",0,100,5),slider("detail","Nitidez de detalhes",0,100,5),slider("fill","Luz suave no produto",0,30,1),compare,reset,saveBg,final);
- const details=create("small","PNG 1080×1920 • cenário "+job.nativeWidth+"×"+job.nativeHeight+" • acabamento fotográfico reversível: sem reconstruir detalhes ou alterar geometria.");
+ panel.append(heading,status,pick,slider("ground","Altura do apoio",43,89,.1),slider("center","Posição horizontal",8,92,1),slider("size","Tamanho (limitado ao original)",40,110,1),slider("shadow","Sombra de contato",0,150,5),slider("light","Luz do cenário",70,150,5),slider("separation","Luz de separação",0,100,5),slider("fringe","Limpeza de halo nas bordas",0,100,5),slider("detail","Nitidez de detalhes",0,100,5),slider("fill","Luz suave no produto",0,30,1),slider("integration","Integração fotográfica",0,100,5),compare,reset,saveBg,final);
+ const details=create("small","PNG 1080×1920 • cenário "+job.nativeWidth+"×"+job.nativeHeight+" • produto "+job.productWidth+"×"+job.productHeight+" pixels úteis. Acabamento reversível, sem inventar detalhes. Para máxima nitidez, use foto original nítida.");
  details.style.cssText="color:#afbdd0;text-align:center";
  wrap.append(canvas,panel,details);stage.replaceChildren(wrap);
  const observer=new MutationObserver(()=>{if(!stage.contains(wrap))dispose();});observer.observe(stage,{childList:true});
@@ -299,6 +408,6 @@ async function edit(source,bg,stage,opts){
  draw();
  return {dispose};
 }
-const api={request,scenePrompt,bounds,layout,support,suggestSupport,shadowGeometry,refineProduct,prepare,compose,edit};
+const api={request,scenePrompt,bounds,layout,support,suggestSupport,shadowGeometry,contactPatches,naturalShadows,lightingProfile,exteriorBand,refineProduct,prepare,compose,edit};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_LOCAL_FLUX=api;
 })(typeof window!=="undefined"?window:globalThis);

@@ -1100,3 +1100,34 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   Meta visual pelo menos 9,5/10 ainda pendente; não avançar às legendas.
   Proprietário solicitou melhoria da navegação geral depois; registrar
   como pendência, sem redesenhar apresentação/login aprovados.
+
+### 24/12 — V5: acabamento fotográfico, meta de qualidade 10/10
+- Evidência V4.1: proprietário carregou nexora-cenario.png, aplicou sem FLUX,
+  exportou o relógio em 9:16 e manteve 20 créditos. Avaliação visual anterior
+  8,6/10 (halo de recorte, luz pouco integrada, nitidez e apoio). Solicitada
+  meta 10/10 visando ao menos 9,5; não confundir meta com garantia.
+- V5 no candidato: tratamento da contaminação neutra quase opaca apenas
+  na faixa externa conectada, com rampa de alfa e interior consistente;
+  alfa opaco não muda. Nitidez local de duas escalas, curva de contraste
+  limitada e ajuste de luminância conforme leitura do cenário. Sombra
+  direcional suave e sombras concentradas em pontos reais de apoio da máscara.
+  Reduzido halo do fundo. Acabamento automático por padrão: tamanho 90%,
+  sombra 105%, luz 110%, separação 10%, halo 85%, detalhe 75%, preenchimento
+  18% e integração 80%. Controle de integração e comparador reversível.
+  Valores heurísticos; acabamento altera luminância, não inventa textura,
+  perspectiva nem detalhes; transparências complexas exigem revisão.
+- Testes local-flux-premium.cjs, local-flux-finish.cjs, local-flux.cjs,
+  local-flux-reuse.cjs e release-gate.cjs (14/14) passaram. Renderização
+  em canvas nativo com três recortes existentes (Relogio-Original,
+  Referencia-Relogio-Depois e Fone) e cenário salvo 576x1024; saída 1080x1920;
+  zero alteração de alfa nos pixels opacos dos três (1.184.423, 269.897 e
+  265.337 pixels), sem novo FLUX, API paga ou geração de novos ativos.
+  Chromium local indisponível; nova exportação real no notebook é gate visual.
+  Main verificada idêntica a 820ede16fc3772381fa8339029b5474833299145.
+- Próximo: confirmar deploy candidato V5; Ctrl+F5; reutilizar PNG transparente
+  aprovado + nexora-cenario.png; clicar Aplicar cenário salvo (sem FLUX),
+  manter novos padrões, baixar PNG 9:16 e avaliar. Se não atingir padrão
+  desejado, distinguir limite da fonte e necessidade de ajustes adicionais.
+  Sem repetir inferência; após aprovação, corrigir navegação e continuar
+  homologação funcional. Produção, banco, créditos, APIs pagas e vozes
+  preservados; lançamento ainda NO-GO.
