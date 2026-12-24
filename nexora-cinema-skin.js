@@ -201,7 +201,7 @@
       '<div class="nx-tabpane" role="tabpanel"><h4>Conteúdo de produto com visual de estúdio, sem equipe.</h4><p>Produza vídeos e imagens de alto nível e publique direto nas suas redes.</p><ul><li>Cenas 3D e trilha por nicho</li><li>Voz em português</li><li>Publicação e agendamento</li></ul></div>' +
       '<div class="nx-tabpane" role="tabpanel"><h4>Entregue mais campanhas por cliente.</h4><p>Um fluxo único do vídeo à publicação, com tudo salvo na biblioteca.</p><ul><li>Vídeo, criativos e thumbnails</li><li>Agendamento em 4 redes</li><li>Controle de créditos transparente</li></ul></div>' +
       '<div class="nx-tabpane" role="tabpanel"><h4>Teste variações de criativos com rapidez.</h4><p>Gere novas versões de vídeo e imagem para cada público e cada rede.</p><ul><li>Variações por nicho</li><li>Formatos para cada plataforma</li><li>Reaproveitamento sem custo extra</li></ul></div>' +
-      '</div>' + '<div class="nx-scene" aria-hidden="true"><div class="nx-sc sc0 on"><i class="lk"></i><i class="ar a1"></i><i class="ipx"><span class="ipx-fr"><img class="ipx-poster" src="./showcase/poster-1.webp" alt="" decoding="async"><video class="ipx-v" muted loop playsinline preload="auto" poster="./showcase/poster-1.webp" src="./showcase/demo-1.mp4" tabindex="-1"></video><span class="ipx-isl"></span><span class="ipx-gl"></span></span><span class="ipx-bt b1"></span><span class="ipx-bt b2"></span><span class="ipx-bt b3"></span></i><i class="ar a2"></i><i class="cart"></i><i class="run"></i></div><div class="nx-sc sc1"><i class="t t1"></i><i class="t t2"></i><i class="t t3"></i><i class="t t4"></i><i class="t t5"></i><i class="t t6"></i></div><div class="nx-sc sc2"><i class="ph"><b></b></i><i class="hr h1">♥</i><i class="hr h2">♥</i><i class="hr h3">★</i></div><div class="nx-sc sc3"><i class="cd c1"></i><i class="cd c2"></i><i class="cd c3"></i></div><div class="nx-sc sc4"><i class="vr v1"><b></b><b></b><b></b></i><i class="vr v2"><b></b><b></b><b></b></i><i class="vr v3"><b></b><b></b><b></b></i></div></div></div>' +
+      '</div>' + '<div class="nx-scene" aria-hidden="true"><div class="nx-sc sc0 on"><i class="lk"></i><i class="ar a1"></i><i class="ipx"><span class="ipx-fr"><img class="ipx-poster" src="./showcase/poster-1-v2.webp" alt="" decoding="async"><video class="ipx-v" muted loop playsinline preload="auto" poster="./showcase/poster-1-v2.webp" src="./showcase/demo-1-v2.mp4" tabindex="-1"></video><span class="ipx-isl"></span><span class="ipx-gl"></span></span><span class="ipx-bt b1"></span><span class="ipx-bt b2"></span><span class="ipx-bt b3"></span></i><i class="ar a2"></i><i class="cart"></i><i class="run"></i></div><div class="nx-sc sc1"><i class="t t1"></i><i class="t t2"></i><i class="t t3"></i><i class="t t4"></i><i class="t t5"></i><i class="t t6"></i></div><div class="nx-sc sc2"><i class="ph"><b></b></i><i class="hr h1">♥</i><i class="hr h2">♥</i><i class="hr h3">★</i></div><div class="nx-sc sc3"><i class="cd c1"></i><i class="cd c2"></i><i class="cd c3"></i></div><div class="nx-sc sc4"><i class="vr v1"><b></b><b></b><b></b></i><i class="vr v2"><b></b><b></b><b></b></i><i class="vr v3"><b></b><b></b><b></b></i></div></div></div>' +
       '</section>' +
       '<section class="nx-final-cta" aria-label="Acessar o estúdio"><div class="nx-final-glow" aria-hidden="true"></div><button type="button" class="nx-final-btn" id="nxLandFinal"><span class="lb">ACESSAR STUDIO</span><svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></section>' +
       '<section class="nx-fold nx-footer"><div class="nx-trust"><span>🔒 Pagamentos seguros via Stripe</span><span>🛡️ Estorno automático de créditos em caso de falha</span><span>👁️ Você vê o custo em créditos antes de gerar</span><span>🔐 Login seguro</span></div>' +
@@ -686,7 +686,7 @@
 
 /* ==== v=36 ==== */
 (function () {
-  var V = ["./showcase/demo-1.mp4", "./showcase/demo-2.mp4", "./showcase/demo-3.mp4", "./showcase/demo-4.mp4", "./showcase/demo-5.mp4"];
+  var V = ["./showcase/demo-1-v2.mp4", "./showcase/demo-2-v2.mp4", "./showcase/demo-3.mp4", "./showcase/demo-4.mp4", "./showcase/demo-5.mp4"];
   var B = [], L = "";
   function nxt() {
     if (!B.length) {
@@ -747,65 +747,118 @@
     var m = rawMock.cloneNode(false);
     rawMock.parentNode.replaceChild(m, rawMock);
     m.classList.add("nx-iphone-pro");
+    m.removeAttribute("aria-hidden");
     m.innerHTML = '<div class="nx-ip-btn nx-ip-btn-l1"></div><div class="nx-ip-btn nx-ip-btn-l2"></div><div class="nx-ip-btn nx-ip-btn-r"></div><div class="nx-ip-bezel"><div class="nx-ip-island"><span></span></div><img class="nx-ip-poster" alt="" decoding="async"><video class="nx-ip-vid is-front" muted playsinline webkit-playsinline preload="auto"></video><video class="nx-ip-vid" muted playsinline webkit-playsinline preload="auto"></video><div class="nx-ip-glare"></div><div class="nx-ip-hud"><span class="nx-ip-pill" data-nx-i18n="off"><i class="nx-ip-dot"></i> NEXORA.AI 9:16</span><button type="button" class="nx-ip-mute">🔇</button><button type="button" class="nx-ip-next">↻</button></div></div>';
     var vids = m.querySelectorAll(".nx-ip-vid"), poster = m.querySelector(".nx-ip-poster"), mu = m.querySelector(".nx-ip-mute"), nx = m.querySelector(".nx-ip-next");
-    var v = vids[0], back = vids[1], pending = null, switching = false;
-    // Estado de áudio COMPARTILHADO pela sequência: nasce silencioso; "Ver Demo de 10s" liga uma vez e vale para todas as trocas/repetições até o usuário silenciar no ícone do iPhone
+    var v = vids[0], back = vids[1], pending = null, switching = null, preloadTimer = 0;
+    // Autoplay silencioso até ação deliberada; preferência permanece em toda a playlist.
     var audioOn = false;
-    function armUnlock() { if (armUnlock.on) return; armUnlock.on = 1; function f() { armUnlock.on = 0; document.removeEventListener("pointerdown", f, true); document.removeEventListener("keydown", f, true); if (audioOn && v.muted) { v.muted = false; syncMu(); } } document.addEventListener("pointerdown", f, true); document.addEventListener("keydown", f, true); }
-    // Sincronia fundo x comercial: SOMENTE clipes com produto correspondente (demo-2 e demo-3 = relógio; índice 0 do fundo). Sem par => fundo segue o ciclo próprio, sem associação forçada.
-    var SYNC = { "demo-2.mp4": 0, "demo-3.mp4": 0 };
+    mu.setAttribute("data-nx-i18n", "off");
+    nx.setAttribute("data-nx-i18n", "off");
+    nx.setAttribute("aria-label", "Trocar vídeo");
+    nx.title = "Trocar vídeo";
+    // Apenas o relógio restante tem fundo correspondente.
+    var SYNC = { "demo-3.mp4": 0 };
     function base(u) { return String(u).split("/").pop(); }
     function posterOf(u) { return "./showcase/" + base(u).replace(/^demo-/, "poster-").replace(/\.mp4$/, ".webp"); }
     function syncBg(u) { var bg = window.NX_HEROBG; if (!bg) return; var i = SYNC[base(u)]; if (i === undefined) bg.unpin(); else bg.pin(i); }
-    function prepare() { pending = nxt(); back.poster = posterOf(pending); back.muted = true; back.src = pending; back.preload = "auto"; try { back.load(); } catch (e) {} }
-    function pl(u) {
-      if (switching) return;
-      switching = true;
+    function syncMu() {
+      var active = switching ? switching.incoming : v;
+      var audible = audioOn && !active.muted && active.volume > 0;
+      mu.textContent = audible ? "🔊" : "🔇";
+      mu.setAttribute("aria-pressed", String(audible));
+      mu.setAttribute("aria-label", audible ? "Silenciar vídeo" : "Ativar som do vídeo");
+      mu.title = audible ? "Silenciar vídeo" : "Ativar som do vídeo";
+    }
+    function applyAudio(el) {
+      el.defaultMuted = !audioOn;
+      el.muted = !audioOn; el.volume = 1;
+    }
+    function play(el) { try { return Promise.resolve(el.play()); } catch (e) { return Promise.reject(e); } }
+    function prepare() {
+      clearTimeout(preloadTimer); preloadTimer = 0;
+      if (switching || pending) return;
+      pending = nxt();
+      back.pause(); back.muted = true; back.defaultMuted = true;
+      back.poster = posterOf(pending); back.src = pending; back.preload = "auto";
+      back.load();
+    }
+    function pl(fromClick) {
+      if (switching) {
+        // Clique durante o carregamento não é perdido; completa o próximo clipe primeiro.
+        if (fromClick) switching.advance = true;
+        return;
+      }
       if (!pending) prepare();
       var url = pending; pending = null;
       var incoming = back, outgoing = v;
-      if (poster) poster.src = posterOf(url);
-      if (u) audioOn = true;
-      incoming.muted = !audioOn; incoming.volume = 1; mu.textContent = audioOn ? "🔊" : "🔇";
+      var request = { incoming: incoming, advance: false, timer: 0 };
+      switching = request;
+      outgoing.muted = true;
+      applyAudio(incoming); syncMu();
       try { incoming.currentTime = 0; } catch (e) {}
-      var done = false;
+      function clean() {
+        clearTimeout(request.timer);
+        incoming.removeEventListener("playing", swap);
+        incoming.removeEventListener("error", fail);
+      }
+      function fail() {
+        if (switching !== request) return;
+        clean(); incoming.pause(); incoming.muted = true;
+        switching = null; applyAudio(outgoing); syncMu();
+        if (outgoing.ended || !outgoing.currentSrc) {
+          preloadTimer = setTimeout(function () { pl(false); }, 500);
+        } else { prepare(); }
+      }
       function swap() {
-        if (done) return; done = true;
-        incoming.classList.add("is-front"); outgoing.classList.remove("is-front"); try { outgoing.muted = true; } catch (e) {}  // só o vídeo ativo emite áudio
-        v = incoming; back = outgoing; switching = false; syncBg(url);
-        setTimeout(function () { try { outgoing.pause(); } catch (e) {} prepare(); }, 600);
+        if (switching !== request) return;
+        clean();
+        if (poster) poster.src = posterOf(url);
+        incoming.classList.add("is-front"); outgoing.classList.remove("is-front");
+        outgoing.muted = true; outgoing.pause();
+        v = incoming; back = outgoing; switching = null;
+        syncMu(); syncBg(url);
+        if (request.advance) pl(false);
+        else preloadTimer = setTimeout(prepare, 550);
       }
       incoming.addEventListener("playing", swap, { once: true });
-      var pr = incoming.play();
-      if (pr && pr.catch) pr.catch(function () { incoming.muted = true; mu.textContent = "🔇"; if (audioOn) armUnlock(); incoming.play().then(swap).catch(function () { switching = false; }); });
-      setTimeout(function () { if (!done) { done = true; switching = false; } }, 6000);
+      incoming.addEventListener("error", fail, { once: true });
+      request.timer = setTimeout(fail, 10000);
+      play(incoming).then(swap).catch(function () {
+        if (switching !== request) return;
+        // Alguns navegadores bloqueiam autoplay audível na troca. Não interromper a demo;
+        // manter a preferência e permitir reativação direta no botão.
+        incoming.muted = true; syncMu();
+        play(incoming).then(swap).catch(fail);
+      });
     }
     Array.prototype.forEach.call(vids, function (el) {
       el.addEventListener("ended", function () { if (el === v) pl(false); });
-      el.addEventListener("error", function () { if (el === v || el === back) { switching = false; setTimeout(function () { pl(false); }, 300); } });
+      el.addEventListener("volumechange", function () { if (el === v || (switching && el === switching.incoming)) syncMu(); });
     });
-    mu.addEventListener("click", function (e) {
-      e.stopPropagation();
-      audioOn = v.muted || v.volume === 0; v.muted = !audioOn; if (audioOn) v.volume = 1;  // o ícone define a preferência da sequência inteira
-      try { back.muted = true; } catch (e) {}
-      syncMu();
-      if (v.paused) v.play().catch(function () {});
-    });
-    function syncMu() { mu.textContent = (v.muted || v.volume === 0) ? "🔇" : "🔊"; }
-    Array.prototype.forEach.call(vids, function (el) { el.addEventListener("volumechange", function () { if (el === v) syncMu(); }); });
-    // Ver Demo de 10s: reinicia o comercial atual COM áudio, direto do clique (gesto do usuário); nenhum outro vídeo fica com som
-    function demoWithSound() {
-      try { back.muted = true; back.pause(); } catch (e) {}
-      var ip = document.querySelector(".ipx-v"); if (ip) ip.muted = true;
-      audioOn = true; v.removeAttribute("muted"); v.defaultMuted = false; v.muted = false; v.volume = 1;
-      try { v.currentTime = 0; } catch (e) {}
-      var pr = v.play();
-      if (pr && pr.catch) pr.catch(function () { v.muted = true; syncMu(); armUnlock(); v.play().catch(function () {}); });
-      syncMu();
+    function setSound(on) {
+      audioOn = on;
+      var active = switching ? switching.incoming : v;
+      (active === v ? back : v).muted = true;
+      applyAudio(active); syncMu();
+      play(active).catch(function () {
+        if (active !== v && (!switching || switching.incoming !== active)) return;
+        active.muted = true; syncMu(); play(active).catch(function () {});
+      });
     }
-    nx.addEventListener("click", function (e) { e.stopPropagation(); pl(false); });
-    m.addEventListener("click", function () { pl(false); });
+    mu.addEventListener("click", function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var active = switching ? switching.incoming : v;
+      setSound(active.muted || active.volume === 0);
+    });
+    function demoWithSound() {
+      var ip = document.querySelector(".ipx-v"); if (ip) ip.muted = true;
+      var active = switching ? switching.incoming : v;
+      try { active.currentTime = 0; } catch (e) {}
+      setSound(true);
+    }
+    nx.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); pl(true); });
+    m.addEventListener("click", function (e) { if (!e.target.closest("button")) pl(true); });
     if (demoBtn) {
       demoBtn.addEventListener("click", function (e) {
         e.preventDefault(); e.stopImmediatePropagation();

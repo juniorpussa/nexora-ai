@@ -33,6 +33,10 @@
 #nxLanding .nx-ip-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; display: block; background: #05070e; }
 #nxLanding .nx-ip-bezel .nx-ip-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; z-index: 1; transition: opacity .5s ease; }
 #nxLanding .nx-ip-bezel .nx-ip-vid.is-front { opacity: 1; z-index: 2; }
+/* A regra antiga desativava eventos do mockup decorativo; o iPhone atual é interativo. */
+#nxLanding .nx-mock.nx-iphone-pro, #nxLanding .nx-ip-hud button { pointer-events: auto !important; }
+#nxLanding .nx-ip-hud { z-index: 6; }
+#nxLanding .nx-ip-hud button:focus-visible { outline: 2px solid #73d8ff; outline-offset: 2px; }
 
 /* ---------- 2. JORNADA: "Do produto à campanha" ---------- */
 #nxLanding .nx-story-steps { perspective: 1100px; }
