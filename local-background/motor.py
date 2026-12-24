@@ -1,4 +1,4 @@
-"""NEXORA V6: reference-preserving local background removal (CPU)."""
+"""NEXORA V7: reference-preserving local background removal (CPU)."""
 import argparse
 import hashlib
 import io
@@ -73,7 +73,7 @@ class Engine:
             raise BadImage("Não foi possível separar o produto com confiança.")
         mask = Image.fromarray((np.squeeze((pred-low)/(high-low))*255).astype(np.uint8)).resize(im.size, Image.Resampling.LANCZOS)
         # Correct actual backdrop contamination before saving the transparent PNG.
-        # The original opaque product core remains unchanged, and alpha cannot grow.
+        # Retain opaque RGB; only confident enclosed false holes can gain alpha.
         im = finish_cut(im, mask)
         out = io.BytesIO()
         im.save(out, "PNG", **({"icc_profile": profile} if profile else {}))

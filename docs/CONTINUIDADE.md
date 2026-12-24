@@ -1176,3 +1176,39 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   V6, recorta de novo a foto ORIGINAL (não usar PNG antigo), inspeciona preto
   e branco, envia ao Studio e reaplica cenário salvo sem FLUX. Avaliar
   exportação antes de aprovação visual; depois simplificar navegação.
+
+### 24/12 — Recorte Premium V7: proteger mostrador e acabamento alfa
+- Evidência privada enviada pelo proprietário após instalação V6: WebP com
+  alfa real 1089x1920 (conversão do anexo), contorno visual irregular e dois
+  vazamentos dentro do mostrador. Comparação com referência e máscara reais
+  existentes: os vazamentos precediam V6, 2.844 pixels internos com alfa <128
+  em duas regiões que na fonte são escuras/coloridas, não fundo branco.
+  V6 NÃO aprovada para a meta visual 9,5. Não confundir compressão do anexo
+  com fidelidade RGB do PNG original; não afirmar perfeição do contorno.
+- V7: somente fonte originalmente opaca com perímetro predominantemente
+  branco/neutro permite restauração de pequenos componentes fechados de
+  alfa baixo; conectividade 8, tamanho limitado, cor contrastante e ausência
+  de branco real. Restaura alfa 254 com RGB da própria fonte, nunca recria
+  textura. Aberturas reais brancas, fundo conectado, fundo escuro/colorido,
+  casos ambíguos/complexos ou transparência original preservados. A correção
+  descendente de alfa da limpeza V6 passa por média espacial limitada (.75px)
+  apenas nos pixels com correção validada, sem erosão global nem aumento
+  de alfa acima do modelo (exceto componentes internos restaurados).
+- Testes com máscaras reais anteriores: 5.293 pixels do componente interno
+  restaurados no total, incluindo 2.844 previamente abaixo de alfa 128;
+  RGB original exato nos restaurados e em todos os retidos opacos. Faixa
+  parcial modificada sobre preto 54,55 → 20,93; 44.497 pixels modificados,
+  6.195 transições quase opacas; perda de massa alfa <1%. Referência vermelha
+  e fone de fundo escuro idênticos. Tempo de pós-processamento ~3,2 s neste
+  executor, sem inferência ONNX. Testes sintéticos de vazado branco real,
+  detalhe escuro, abertura conectada, fundo colorido, limites e regressões
+  V6 passaram; contratos recorte/legendas/fidelidade e release 14/14 passaram.
+  Limitação: material translúcido/fundo complexo necessita revisão; o algoritmo
+  é conservador e não certifica qualidade universal ou 9,5/10.
+- ZIP local atualizado com os mesmos pesos/dependências (não inclusos).
+  Não alterar FLUX, narração, banco, checkout, produção/main ou créditos.
+  Próximo EXATO: fechar somente motor 8765, extrair V7 sobre instalação
+  existente, manter models/.venv, iniciar cmd, selecionar foto ORIGINAL,
+  recortar uma vez, conferir mostrador e bordas em fundos preto/branco.
+  Baixar o novo PNG e reaplicar cenário salvo sem FLUX após aprovação.
+  Não avançar a legendas/lançamento antes da revisão real. Navegação pendente.

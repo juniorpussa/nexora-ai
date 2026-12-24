@@ -1,4 +1,4 @@
-NEXORA.AI — Recorte Premium V6 | homologação, 24/12/2026
+NEXORA.AI — Recorte Premium V7 | homologação, 24/12/2026
 
 ATUALIZAÇÃO (para quem já instalou): encerre somente o terminal do motor
 de recorte porta 8765. Extraia este ZIP inteiro na MESMA pasta onde o
@@ -6,7 +6,7 @@ Iniciar-NEXORA-Recorte.cmd anterior está instalado e substitua os arquivos
 de mesmo nome. Preserve as subpastas models, .venv, .venv-caption e
 .venv-fidelity. Execute Iniciar-NEXORA-Recorte.cmd; os pesos já verificados
 e dependências existentes são reutilizados. Não altere o motor FLUX 8766.
-A página deve identificar Recorte Premium V6. Revise em fundo preto/branco
+A página deve identificar Recorte Premium V7. Revise em fundo preto/branco
 antes de enviar o novo PNG ao Studio; PNGs antigos não são atualizados.
 
 Pré-requisito: Windows com Python 3.12 64 bits e o launcher "py".
@@ -21,9 +21,11 @@ Mantenha o terminal aberto; Ctrl+C encerra o motor.
 As fotos são processadas na RAM do notebook, sem envio para fora.
 O PNG é salvo apenas se você clicar no botão de download.
 Apenas um usuário local, não exponha a porta do motor à internet.
-A limpeza V6 identifica mistura de fundo neutro claro com pixels da borda.
-Ela não aumenta alfa, não altera RGB dos pixels que permanecem opacos e
-não corrige agressivamente fundos complexos ou transparências existentes.
+A limpeza V7 identifica mistura de fundo neutro claro com pixels da borda.
+Ela mantém RGB dos pixels opacos e restaura alfa somente em pequenos
+vazamentos internos com evidência forte de fundo branco original.
+Suaviza a correção da borda sem erosão global. Aberturas reais brancas,
+fundos complexos e transparências existentes são tratados conservadoramente.
 Teste as bordas e detalhes vazados antes de publicar qualquer resultado.
 Esta é uma homologação para notebook, não a integração SaaS definitiva.
 Componentes: BiRefNet (MIT, https://github.com/ZhengPeng7/BiRefNet),

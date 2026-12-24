@@ -3,12 +3,77 @@
 The segmentation model supplies a soft mask, not foreground colours. On a
 light neutral backdrop, estimate foreground/background mixtures from paired
 local observations. Do not globally erode the mask or recolour solid product
-pixels. Leave unsupported/ambiguous edges unchanged.
+pixels. Restore only enclosed false holes with high-confidence backdrop
+evidence. Leave unsupported/ambiguous edges unchanged.
 """
 from PIL import Image, ImageFilter
 import numpy as np
 
-VERSION = "6.0"
+VERSION = "7.0"
+
+
+
+def protect_opaque_interior(rgb, alpha):
+    """Restore only enclosed false holes with strong white-backdrop evidence.
+
+    Run-length connected components avoid per-pixel flood-fill overhead. A
+    genuine white opening, connected exterior, ambiguous/large hole or a
+    non-white backdrop is not filled. Input alpha is checked by caller.
+    """
+    h, w = alpha.shape
+    rim = np.concatenate((rgb[0], rgb[-1], rgb[:,0], rgb[:,-1]), axis=0)
+    if np.mean((rim.min(axis=1)>=225)&(np.ptp(rim,axis=1)<=22)) < .95:
+        return alpha
+    target = alpha < 254
+    parents, runs = [], []
+    previous = []
+    def root(i):
+        while parents[i] != i:
+            parents[i] = parents[parents[i]]
+            i = parents[i]
+        return i
+    for y, row in enumerate(target):
+        ends = np.flatnonzero(np.diff(np.r_[False,row,False]))
+        current = []
+        j = 0
+        for lo, hi in ends.reshape(-1,2):
+            lo, hi = int(lo), int(hi)
+            i = len(parents)
+            if i >= 120000: # complex/fragmented mask: fail conservative
+                return alpha
+            parents.append(i)
+            runs.append((y,lo,hi))
+            while j < len(previous) and previous[j][1] < lo:
+                j += 1
+            k = j
+            # 8-connected, including diagonal escape to exterior.
+            while k < len(previous) and previous[k][0] <= hi:
+                parents[root(i)] = root(previous[k][2])
+                k += 1
+            current.append((lo,hi,i))
+        previous = current
+    groups = {}
+    for i,(y,lo,hi) in enumerate(runs):
+        groups.setdefault(root(i),[]).append((y,lo,hi))
+    fixed = alpha.copy()
+    for group in groups.values():
+        if any(y==0 or y==h-1 or lo==0 or hi==w for y,lo,hi in group):
+            continue
+        area = sum(hi-lo for y,lo,hi in group)
+        if not 4 <= area <= min(20000, h*w*.01):
+            continue
+        values = np.concatenate([rgb[y,lo:hi] for y,lo,hi in group],axis=0)
+        mask = np.concatenate([alpha[y,lo:hi] for y,lo,hi in group])
+        if mask.min() >= 200:
+            continue
+        # A real opening onto a white backdrop contains bright neutral pixels.
+        # Reject entire component if there is meaningful white or uncertain
+        # area, rather than patching a true hole from its dark border inward.
+        if np.mean(values.max(axis=1) <= 205) < .98 or np.any(values.min(axis=1)>=225):
+            continue
+        for y,lo,hi in group:
+            fixed[y,lo:hi] = 254
+    return fixed
 
 
 def finish_cut(image, mask):
@@ -28,6 +93,8 @@ def finish_cut(image, mask):
     if min(h, w) < 12:
         return Image.fromarray(out)
     rgb = source[..., :3]
+    alpha = protect_opaque_interior(rgb, alpha)
+    out[...,3] = alpha
     # Near-zero mask dust on a spatially uniform white field is not product.
     # Keep any low-alpha pixel adjacent to detail, including dark/coloured
     # fine structures and all sent-in alpha. No global threshold.
@@ -138,7 +205,22 @@ def finish_cut(image, mask):
         chosen_a[pos]=aa
         best[pos]=score[valid]
     out[y,x,:3]=chosen_rgb.astype(np.uint8)
-    out[y,x,3]=chosen_a
+    # Suppress pixel-to-pixel discontinuities in the inferred correction,
+    # not in the product itself. No global feather, shape expansion or blur.
+    # A narrow mean of the downward correction avoids single-pixel jumps
+    # while retaining most of the validated matte and the original mask.
+    delta = np.zeros_like(alpha)
+    delta[y,x] = alpha[y,x] - chosen_a
+    averaged = np.asarray(Image.fromarray(delta).filter(ImageFilter.GaussianBlur(.75)))
+    # On corrected pixels only, use a bounded continuous correction.
+    # RGB remains unchanged whenever the resulting pixel is near-opaque.
+    adjusted = np.rint(.65*delta[y,x]+.35*averaged[y,x]).astype(np.uint8)
+    adjusted = np.where(delta[y,x]>0, adjusted, 0).astype(np.uint8)
+    adjusted = np.where(alpha[y,x]>=250, np.minimum(adjusted,45), adjusted).astype(np.uint8)
+    final_a = alpha[y,x] - np.minimum(adjusted, alpha[y,x])
+    keep = final_a>=250
+    out[y[keep],x[keep],:3] = rgb[y[keep],x[keep]]
+    out[y,x,3]=final_a
     # Preserve unassociated RGB in already transparent pixels; a zero alpha
     # pixel is invisible; no extra erosion, fill, sharpening or upscaling.
     return Image.fromarray(out)

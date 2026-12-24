@@ -41,7 +41,7 @@ run.addEventListener("click",async()=>{
     resultBlob=blob;resultUrl=URL.createObjectURL(blob);$("after").src=resultUrl;$("empty-out").hidden=true;download.href=resultUrl;download.hidden=false;
     send.hidden=!bridge;
     const ms=Number(response.headers.get("X-Nexora-Elapsed-Ms"));
-    state.textContent="Recorte Premium V6 concluído"+(ms>0?" em "+(ms/1000).toFixed(2).replace(".",",")+" s":"")+". Confira as bordas em fundo preto e branco.";
+    state.textContent="Recorte Premium V7 concluído"+(ms>0?" em "+(ms/1000).toFixed(2).replace(".",",")+" s":"")+". Confira as bordas em fundo preto e branco.";
   }catch(err){state.textContent="Não foi possível recortar: "+err.message;}
   finally{busy=false;run.disabled=false;file.disabled=bridge;}
 });
