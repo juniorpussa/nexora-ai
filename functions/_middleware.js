@@ -1,6 +1,6 @@
 // Candidato de homologação: nenhum endpoint pago, checkout ou publicação liberado por padrão.
 // A configuração é SOMENTE do ambiente de servidor, não de localStorage, query ou cabeçalho do cliente.
-import { strictV5Budget, strictBudgetConfig, strictStepCost } from "./_lib/v5-budget-guard.js";
+import { strictV5Budget, strictBudgetConfig, strictStepCost, ttsPilotRequest } from "./_lib/v5-budget-guard.js";
 const deny=(code="NX_RELEASE_LOCKED",status=423)=>new Response(JSON.stringify({ok:false,error:"Ambiente de homologação bloqueado para esta operação.",code,charged:0}),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const exactHost=(url,host)=>Boolean(host)&&url.protocol==="https:"&&url.host===String(host).trim().toLowerCase();
 const localTasks=new Set(["get_options","sanitize_script","select_prompt"]);
@@ -46,6 +46,12 @@ export async function releaseGate(context,transport=fetch){
     if(request.method!=="GET")return deny();
     if(!await pilotOwner(request,env,transport))return deny("NX_PILOT_FORBIDDEN",403);
     return next(); // O handler também autentica e filtra pelo user_id.
+  }
+  // The paid narration pilot is disabled unless a new, exact, server-approved grant exists.
+  if(path==="/api/generate"&&action==="submit_tts"){
+    if(!ttsPilotRequest(request,env,body))return deny("NX_TTS_PILOT_LOCKED");
+    if(!await pilotOwner(request,env,transport))return deny("NX_PILOT_FORBIDDEN",403);
+    return next(); // handler claims the exact normalized text atomically before billing
   }
   if(path!=="/api/me"&&(path!=="/api/generate"||!pilotTasks.has(action)))return deny();
   if(!await pilotOwner(request,env,transport))return deny("NX_PILOT_FORBIDDEN",403);

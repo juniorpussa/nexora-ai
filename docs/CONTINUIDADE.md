@@ -1290,3 +1290,63 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   de pixels úteis e exportar. Verificar com outra foto original se a meta
   visual ainda não for alcançada. Nenhum motor precisa de reinstalação.
   Main, produção, créditos, vozes, checkout e banco intocados.
+
+### 24/12 — Retomada da homologação real de vídeo de 10 segundos
+- Encerrada iteração de imagem do relógio por decisão do proprietário
+  (última avaliação visual subjetiva prévia: 9,2/10; meta 9,5 não comprovada).
+  Manter V7, FLUX local e importação de fonte original; não repetir imagens.
+- Base candidata: PR #2 draft, HEAD 3015962c53df4eb5f1f94944fd2b543ec43a26fc,
+  main 7905b838ba37d2eff32a08099111482a00ae2d19, deploy anterior confirmado.
+  Material já existente SoundLab-Homologacao-02: FFprobe confirma H.264,
+  1080×1920, 30/1 FPS, 300 quadros, 10.000000 s, AAC 10.000000 s.
+  Sem fala reconhecida na verificação anterior; não é comercial final narrado.
+- Trava de narração única: middleware e handler novos APENAS no piloto, guard
+  padrão fechado; não altera o catálogo, preset Roger original, nem o
+  fallback normal de produção. No preview, uma tentativa no cliente e
+  singleAttempt no fornecedor (redirecionamentos recusados). Exige dono
+  autenticado, intenção, host, config estrita, aprovação nova, tarifa vigente
+  confirmada de no máximo 3 centavos por texto normalizado de até 300 bytes,
+  grant de 8 hex único, SHA-256 exato do texto sanitizado. Usa RPC atômica
+  nx_v5_budget_reserve existente, chave determinística tts_pilot, reserva
+  conservadora fixa de 3 centavos, teto por grant de 3, teto global já vigente.
+  Falha/timeout/débito incerto não libera reserva ou tenta outro provedor.
+  Resultado confirmado usa URL assinada de polling e reutiliza Blob original;
+  caso incerto exige reconciliação manual antes de nova autorização. Sem
+  estimativa vendida como custo medido e sem reembolso automático incerto.
+- Preparação futura (NÃO configurada hoje): confirmar a tarifa real e o RPC
+  no Supabase de homologação; confirmar saldo/cota, definir no servidor
+  NEXORA_TTS_PILOT_APPROVED=1, NEXORA_TTS_PILOT_GRANT (único), SHA-256 em
+  NEXORA_TTS_PILOT_TEXT_SHA256, e item tts_pilot em V5_BUDGET_RATES_JSON com
+  validade e teto real confirmado. Ação local sanitize_script com
+  ttsPilotPreview:true devolve texto normalizado/hash/bytes sem gasto.
+  Não habilitar até autorização expressa de US$0,03 e 1 crédito e confirmação
+  de preço. Não compartilhar chaves, não liberar flag V5 de vídeos pagos.
+- Importar Vídeo: caminho determinístico para base de aproximadamente 10 s
+  (suficiente para todos os quadros) usando WebCodecs H.264/AAC e muxer já
+  empregado pelo Studio. 300 timestamps contíguos somando 10.000.000 µs,
+  Full HD 1080×1920, áudio offline 48 kHz estéreo; reusa o áudio original,
+  sem loop, sem trocar a voz, sem acelerar/truncar. Se narração não cabe ou
+  trilha solicitada não pode ser decodificada/incompleta, rejeita. Legendas
+  a partir de palavras com tempos reais; se ASR divergir do roteiro, pede
+  revisão explícita da transcrição, não inventa tempos; zona segura.
+  Exportação recusada se codecs não suportados, quadro não confirmado,
+  ftyp inválido, número de quadros/áudio, dimensões ou duração real fora de
+  tolerância de um quadro. Sem fallback WebM nesse caminho de 10 s. Outros
+  tempos mantêm fluxo legado. Não é promessa de render navegador real.
+- Validações locais: 21 scripts inline parseados; release-gate 14/14,
+  contrato/ponte e resposta de captions, 200 roteiros gate existentes,
+  teste novo de TTS (mock de autorização, texto, concorrência, RPC, débito,
+  falha de fornecedor e não repetição), teste de timestamps, dimensões e
+  legenda. Teste PostgreSQL real anterior não pôde ser reexecutado neste
+  executor: módulo PGlite ausente; teste novo é simulado, RPC real no
+  ambiente ainda precisa ser confirmado. Chromium local sem binário,
+  render WebCodecs, decodificação, inferência Faster-Whisper e audição
+  da narração reais pendentes no notebook. Sem chamadas pagas nem nova mídia.
+- Próxima ação EXATA: autorização explícita do proprietário para única
+  síntese Roger 1,14x com teto US$ 0,03/1 crédito, confirmar tarifa/config/
+  RPC e somente então habilitar grant no preview. Aproveitar vídeo
+  SoundLab já homologado, sincronizar legenda com Faster-Whisper local,
+  exportar MP4, medir duração/FPS/áudio/saldo/conta fornecedor, ouvir e revisar.
+  Só depois avaliar movimento cinematográfico real novo com orçamento de
+  até US$ 0,60 completo. Sem nova instalação, laboratório, checkout,
+  mudança de voz, merge ou publicação real.

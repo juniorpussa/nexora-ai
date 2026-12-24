@@ -56,3 +56,38 @@ export async function strictV5Reserve(env,user,tk,base,body,releaseRow,transport
   if(r.pool_cents>cfg.pool||r.run_cents>cfg.run) return {...baseResult,...spent};
   return {...baseResult,...spent,ok:true,key,release:()=>releaseRow(key)};
 }
+
+// Single-use narration allowance. Reuses the server-only atomic ledger; never releases
+// the claim after a debit/provider attempt (uncertain replies require reconciliation).
+export function ttsPilotConfig(env, now=Date.now()) {
+  const cfg=strictBudgetConfig(env,now);
+  const run=String(env?.NEXORA_TTS_PILOT_GRANT||"");
+  const hash=String(env?.NEXORA_TTS_PILOT_TEXT_SHA256||"");
+  const quote=strictStepCost(cfg,"tts_pilot",{});
+  if(env?.NEXORA_RELEASE_MODE!=="pilot-v5" || !strictV5Budget(env) ||
+     env?.NEXORA_TTS_PILOT_APPROVED!=="1" || !env?.NEXORA_PILOT_USER_ID ||
+     !/^[a-f0-9]{8}$/.test(run) || !/^[a-f0-9]{64}$/.test(hash) ||
+     !cfg || quote===null || quote>3 || cfg.pool<3 || cfg.run<3) return null;
+  return {run,hash,pool:cfg.pool,cost:3};
+}
+export function ttsPilotRequest(request, env, body) {
+  const c=ttsPilotConfig(env), u=new URL(request.url);
+  if(!c||u.protocol!=="https:"||u.host!==String(env.NEXORA_PILOT_HOST||"").trim().toLowerCase() ||
+     request.headers.get("x-nx-intent")!=="user" ||
+     Number(body?.engineIndex)!==0 || body?.voiceId!=="m01_roger_viral" ||
+     body?.gender!=="male" || Number(body?.speed)!==1.14 ||
+     body?.economicTts===true || body?.customVoiceId ||
+     String(body?.ttsMode||"").toLowerCase()==="economic" ||
+     String(body?.lang||body?.nx_lang_ui||"pt").toLowerCase().slice(0,2)!=="pt" ||
+     typeof body?.text!=="string" || body.text.length>300 || !body.text.trim()) return null;
+  return c;
+}
+export async function claimTtsPilot(env, request, user, body, text, transport=fetch) {
+  const c=ttsPilotRequest(request,env,body);
+  if(!c||user?.id!==env.NEXORA_PILOT_USER_ID||!text||new TextEncoder().encode(text).length>300) return false;
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),x=>x.toString(16).padStart(2,"0")).join("");
+  if(hash!==c.hash)return false;
+  const key="u"+c.run+"|tts_pilot|"+c.run+"|3";
+  const r=await rpcV5(env,"nx_v5_budget_reserve",{p_user:user.id,p_run:c.run,p_key:key,p_cost:3,p_pool:c.pool,p_run_cap:3},transport);
+  return Boolean(r?.ok===true && validAmount(r.pool_cents) && r.pool_cents<=c.pool && r.run_cents===3);
+}

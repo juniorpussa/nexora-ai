@@ -15,7 +15,7 @@
   sortearCombinacaoVeo31,
   detectarProtecaoFisicaProduto,
 } from "./prompts-database.js";
-import { strictV5Budget, strictV5Reserve, strictV5Snapshot } from "../_lib/v5-budget-guard.js";
+import { strictV5Budget, strictV5Reserve, strictV5Snapshot, claimTtsPilot } from "../_lib/v5-budget-guard.js";
 import { isConfiguredAdmin } from "../_lib/admin-auth.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
@@ -5266,6 +5266,7 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null, o
   if (bodyObj && method !== "GET") {
     init.body = JSON.stringify(bodyObj);
   }
+  if(options.singleAttempt === true) init.redirect = "error";
   const transientStatuses = new Set([429, 500, 502, 503, 504]);
   let lastResult = { ok: false, status: 502, data: { error: "Falha de conexão fal.ai" } };
   const maxAttempts = options.singleAttempt === true ? 1 : 2;
@@ -6285,6 +6286,35 @@ async function handleV5Action(action, body, ctx) {
   }
 }
 
+function ttsPilotText(body) {
+  const brandScan=sanitizeTrademarks(String(body.text||""),"pt");
+  return {brandScan,text:expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text,{specs:body.specsSummary||""})).slice(0,800)};
+}
+async function handleSingleTtsPilot(request, env, user, body, falKey) {
+  const locked = () => jsonResponse({error:"Narração de homologação sem autorização válida, texto diferente ou tentativa já utilizada. Nenhuma nova síntese será iniciada.",code:"NX_TTS_PILOT_LOCKED",charged:0},423);
+  const review = () => jsonResponse({error:"Envio/débito não confirmado. Reserva mantida: consulte o fornecedor antes de qualquer novo teste.",code:"NX_TTS_PILOT_REVIEW",charged:null,reviewRequired:true},409);
+  // Same PT-BR sanitation and ElevenLabs parameters as regular Roger (engineIndex 0).
+  const {brandScan,text}=ttsPilotText(body);
+  if (!await claimTtsPilot(env,request,user,body,text)) return locked();
+  try {
+    const debit=await deductUserCredits(env,user.id,1,"submit_tts","Narração de homologação (uma única tentativa)");
+    if (!debit.ok) return jsonResponse({error:"Crédito insuficiente. A autorização foi consumida sem enviar síntese.",code:"NX_TTS_PILOT_CREDITS",charged:0,credits:debit.newBalance},402);
+    const endpoint="fal-ai/elevenlabs/tts/multilingual-v2";
+    const direction=v86VoiceDirection(body);
+    const upstream=await falFetch(endpoint,falKey,"POST",{
+      text,voice:"Roger",stability:direction.stability,similarity_boost:direction.similarity,
+      style:direction.style,speed:Math.min(1.2,Math.max(0.7,1.14*direction.speedBias))
+    },{singleAttempt:true});
+    if(!upstream?.ok)return review();
+    const d=upstream.data||{}, media=extractMediaUrls(d);
+    const status=normalizeFalQueueUrl(d.status_url||d.statusUrl)||buildQueueUrlFromRequestId(endpoint,d.request_id||d.requestId);
+    const result=normalizeFalQueueUrl(d.response_url||d.responseUrl)||(status?status.replace(/\/status\/?$/,""):"");
+    const poll=await issuePollUrl(env,user.id,status,result);
+    if(!media.audioUrl&&!poll)return review();
+    return jsonResponse({ok:true,status:media.audioUrl?"COMPLETED":"IN_QUEUE",engine:endpoint,statusUrl:poll,status_url:poll,responseUrl:result,audioUrl:media.audioUrl,charged:1,credits:debit.newBalance,ttsMeta:{narrationText:text,brandsRemoved:brandScan.removed,timing:NX_VOICE_TIMING},usd:{reserved:0.03,measured:false},pilot:true});
+  }catch(_){return review();}
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
 
@@ -6326,6 +6356,12 @@ export async function onRequestPost(context) {
     }
 
     if (action === "sanitize_script") {
+      if(body.ttsPilotPreview===true) {
+        const {text}=ttsPilotText(body), bytes=new TextEncoder().encode(text);
+        if(!text||bytes.length>300||String(body.text||"").length>300)return jsonResponse({error:"Texto inválido para autorização única de narração.",charged:0},400);
+        const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+        return jsonResponse({ok:true,text,sha256,bytes:bytes.length,charged:0});
+      }
       const lang = String(body.lang || "pt").toLowerCase() === "en" ? "en" : "pt";
       const result = sanitizeTrademarks(String(body.text ?? body.script ?? ""), lang);
       const finalText = lang === "pt" ? sanitizeCopyClaims(result.text, { specs: body.specsSummary || "" }) : result.text;
@@ -6385,6 +6421,11 @@ export async function onRequestPost(context) {
     const user = await getAuthenticatedUser(env, token);
     if (!user) {
       return jsonResponse({ error: "Faça login para gerar imagens, vídeos ou narrações." }, 401);
+    }
+
+    // Separate, single-use staging grant. Normal live catalog/fallback code below is unchanged.
+    if (action === "submit_tts" && env.NEXORA_RELEASE_MODE === "pilot-v5") {
+      return await handleSingleTtsPilot(request, env, user, body, falKey);
     }
 
     const resolvedImageList = extractImageInputList(body);
