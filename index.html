@@ -9227,7 +9227,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const payload={task:"tts_pilot_status",text:clean,voiceId,customVoiceId:getSavedCloneVoiceId(voiceId),gender:studioGender,speed:Number(studioVoiceSpeed.value)||1.14,engineIndex:0};
       const r=await callApi(payload,15000);
       const messages={ready:"Liberada uma síntese Roger para este roteiro. Nenhuma cobrança executada.",config:"Autorização financeira do servidor ainda fechada. Não será cobrado crédito.",ledger:"Não foi possível confirmar a contabilidade no servidor. Nenhuma síntese liberada.",budget:"Limite financeiro indisponível ou tentativa já consumida. Nenhuma nova síntese.",credits:"Crédito de teste indisponível ou não confirmado.",provider:"Motor atual indisponível no servidor.",text:"Escolha Roger, 1,14x e o roteiro autorizado; nenhuma cobrança realizada."};
-      voiceCheckStatus.textContent=messages[r.reason]||"Piloto não liberado. Nenhuma cobrança realizada.";
+      const b=r.budget;
+      const money=n=>Number.isSafeInteger(n)&&n>=0?"US$ "+(n/100).toFixed(2).replace(".",","):"indisponível";
+      if(r.reason==="grant_used")voiceCheckStatus.textContent="Autorização individual já possui reserva de "+money(b?.grantReservedCents)+". Não repetir a síntese; conferir a contabilidade.";
+      else if(r.reason==="pool")voiceCheckStatus.textContent="Orçamento de homologação: "+money(b?.poolReservedCents)+" reservados de "+money(b?.poolLimitCents)+". Esta síntese exige "+money(b?.requiredCents)+" adicionais. Nenhuma cobrança realizada.";
+      else voiceCheckStatus.textContent=messages[r.reason]||"Piloto não liberado. Nenhuma cobrança realizada.";
       return r.ready===true;
     }
     checkVoiceBtn.addEventListener("click",async()=>{

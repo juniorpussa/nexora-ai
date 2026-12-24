@@ -99,7 +99,11 @@ export async function ttsPilotReadiness(env,request,user,body,text,transport=fet
   if(!ttsPilotFields(body)||!await ttsPilotTextMatches(c,text))return {ready:false,reason:"text"};
   const snap=await rpcV5(env,"nx_v5_budget_snapshot",{p_user:user.id,p_run:c.run},transport);
   if(!snap||snap.unparsed!==0||!validAmount(snap.pool_cents)||!validAmount(snap.run_cents))return {ready:false,reason:"ledger"};
-  if(snap.run_cents!==0||snap.pool_cents+c.cost>c.pool)return {ready:false,reason:"budget"};
+  // Owner-only read-only diagnostics: distinguish a consumed grant from the global ceiling.
+  // The atomic reservation and authorization rules below are unchanged.
+  const budget={poolLimitCents:c.pool,poolReservedCents:snap.pool_cents,grantReservedCents:snap.run_cents,requiredCents:c.cost};
+  if(snap.run_cents!==0)return {ready:false,reason:"grant_used",budget};
+  if(snap.pool_cents>c.pool-c.cost)return {ready:false,reason:"pool",budget};
   return {ready:true,reason:"ready"};
 }
 export async function claimTtsPilot(env, request, user, body, text, transport=fetch) {

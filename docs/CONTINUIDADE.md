@@ -1448,3 +1448,23 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   tentativa futura autorizada, sem fallback, teto estimado US$ 0,03 e 1 crédito.
   Não renovar grant automaticamente se recusado ou consumido. Gasto desta etapa
   US$ 0,00.
+
+### 24/12 — Servidor de prévia reconheceu a autorização, mas a contabilidade bloqueou
+- Cloudflare confirmou o deploy do commit 3e34e5d479527fd01197e862027e86673583106f
+  em 7ee0ea0f.nexora-ai-czd.pages.dev. No alias habitual, proprietário executou
+  a verificação gratuita: resposta de orçamento indisponível ou tentativa
+  consumida; saldo visual 20 créditos. Isso comprova passagem da configuração,
+  texto autorizado e consulta da RPC de snapshot, mas ainda não distingue
+  orçamento acumulado de reserva da tentativa. Não prova cobrança ou síntese.
+- Corrigida apenas a mensagem de diagnóstico do endpoint privado proprietário:
+  grant_used informa reserva da autorização individual; pool informa valor
+  reservado, teto atual e valor requerido. Sem novo acesso público, sem
+  alteração da reserva, preço, expiração, grant, provider ou limites.
+  Testes TTS, release gate 14/14, importação e 21 scripts inline passaram
+  localmente; nenhum fornecedor pago chamado. Nenhuma alteração em main.
+- Próxima ação EXATA: confirmar implantação desta correção no preview,
+  atualizar painel, verificar liberação gratuitamente e obter valores
+  da contabilidade. Se grant_used, reconciliar antes de qualquer tentativa;
+  se pool, não aumentar sem decisão expressa e valores verificados.
+  NÃO gerar voz nem renovar grant automaticamente. A autorização única
+  permanece restrita a US$ 0,03 e 1 crédito. Nada a pagar nesta etapa.
