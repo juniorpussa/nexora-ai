@@ -2486,7 +2486,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
     }));
 
     const IMAGE_MODELS = RAW_VIDEO_MODELS.map((m) => ({
-      id: m.id, cat: m.cat, hasPerson: m.hasPerson, isUGC: m.isUGC, supportsWear: m.supportsWear, name: m.name, desc: m.desc,
+      id: m.id, cat: m.cat, hasPerson: m.hasPerson, isUGC: m.isUGC, supportsWear: m.supportsWear, name: m.name, desc: m.desc, genre: m.genre,
       surface: m.surface, lighting: m.lighting, envMotion: m.envMotion, macroAccent: m.macroAccent,
       prompt: m.isUGC
         ? `authentic ultra-realistic 9:16 vertical lifestyle/UGC commercial photo (crisp creator optics, f/1.8 shallow bokeh) of the exact product dominating 75% of the frame in the upper-center optical safe zone on ${m.surface}, ${m.lighting}, ${m.envMotion}`
@@ -9119,7 +9119,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (fidelityTracker?.blocked()) { stage.textContent = "Resolva a triagem de fidelidade antes de gerar."; return; }
       if (activeRunController) return;
       const dna = generateUniqueDNA();
-      const prompt = ("Luxury editorial product photography setting, realistic materials, high-end studio lighting, vertical 9:16, open space for a product in the center, clean foreground, subtle depth of field. Light: " + dna.light.text + ". Setting style: " + selectedImgModel.genre + ". Lighting: " + selectedImgModel.lighting + ". Surface: " + dna.surfaceNuance + ". No product, people or branding.").slice(0,1500);
+      const prompt = window.NX_LOCAL_FLUX.scenePrompt(selectedImgModel);
       activeRunController = new AbortController();
       const signal = activeRunController.signal;
       setAllButtonsDisabled(true);
@@ -9134,7 +9134,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if(signal.aborted || uploadedDataUrl!==source) throw Error("Referência alterada; resultado não aplicado.");
         const url=URL.createObjectURL(png);
         const img=document.createElement("img");img.className="preview-916";img.alt="Composição com o produto original";img.src=url;
-        const title=document.createElement("p");title.textContent="PNG 1080×1920 — cenário FLUX local (576×1024 ampliado) + produto original. Revise antes de publicar.";
+        const title=document.createElement("p");title.textContent="PNG 1080×1920 — cenário FLUX local (576×1024 ampliado), sombra de contato e produto original. Revise o apoio e a iluminação antes de publicar.";
         const dl=document.createElement("button");dl.className="dl-btn main";dl.textContent="Baixar PNG 9:16";dl.onclick=()=>downloadBlob(png,"nexora-flux-"+dna.id.toLowerCase()+".png");
         stage.replaceChildren(img,title,dl);
         window.NX_ML_MARK?.(url,mlContext,"image","Imagens 9:16",mlContext?.context.name||"Imagem 9:16");
@@ -19452,7 +19452,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-local-image.js?v=1"></script>
-  <script src="./nexora-local-flux.js?v=1"></script>
+  <script src="./nexora-local-flux.js?v=2"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-local-cut.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
