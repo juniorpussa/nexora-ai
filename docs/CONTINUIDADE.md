@@ -972,3 +972,13 @@ Próxima ação EXATA: conferir iluminação global e prosseguir com FLUX no not
 sem confirmação de conclusão). Após verificação SHA, homologar criação de imagens,
 PNG e legendas usando a narração paga original; seguir bloqueadores P0 e custo
 real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes aceitos.
+
+
+### 23/12/2026 — Apresentação: iPhone alinhado e iluminação mais suave
+
+- Solicitação do usuário: reduzir ligeiramente o iPhone da apresentação e alinhar a base à borda inferior dos botões CONHEÇA A PLATAFORMA e Ver Demo de 10s; suavizar a iluminação reativa em todo o site.
+- Implementado: moldura da apresentação de 300 para 275 px (−8,33%), mantendo proporção; alinhamento inferior no desktop (a partir de 901 px), empilhamento mobile preservado. Studio e dimensão anteriormente aprovada de seu iPhone não alterados.
+- Intensidade do efeito reativo ao cursor reduzida em aproximadamente 25% nos estilos e na camada global; iluminação permanente, cores, animações, mídia e estados de foco preservados.
+- Validação: 10/10 testes automatizados passaram. No navegador público da prévia publicada, viewport aproximado 1357 × 936, a base da moldura e de ambos os CTAs foi medida em 699,15625 px, diferença zero. Studio autenticado e mobile não retestados nesta alteração.
+- Commit de código: 49d255e1cf555581e0b7e188374484a762087651. Cloudflare Pages confirmou publicação da prévia https://ad66deae.nexora-ai-czd.pages.dev/ na branch candidata nexora-release-candidate-20261222; main/produção preservadas. Nenhuma alteração à narração, aos motores ou aos custos.
+- Retomada técnica: confirmar término e integridade do download FLUX (último progresso conhecido: prefixo de 2338 MiB preservado de 16437 MiB, acelerador de quatro conexões). Após verificação SHA-256, prosseguir com testes de imagens 9:16, recorte PNG transparente e sincronização de legendas utilizando a narração paga original. Continuar auditoria dos bloqueadores críticos e aferição do custo real de vídeo de 10 segundos antes de definir checkout/preços. Não repetir etapas aprovadas.
