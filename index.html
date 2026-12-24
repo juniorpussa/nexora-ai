@@ -1812,6 +1812,16 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
             <div class="step-title"><span class="step-num">02</span> Escolha 1 dos 105 Cenários de Imagem 9:16</div>
             <span class="step-meta" id="selectedImgLabel">Selecionado: #101 Eclipse Vulcânico &amp; Faíscas Ouro</span>
           </div>
+          <div style="padding:14px;border:1px solid #357f82;border-radius:12px;background:rgba(32,130,130,.08);margin-bottom:14px">
+            <label for="nxSavedFluxScene" style="display:block;font-weight:700;margin-bottom:8px">Reutilizar cenário PNG 9:16 (sem FLUX)</label>
+            <input type="file" id="nxSavedFluxScene" accept="image/png,.png" style="width:100%;margin-bottom:8px" />
+            <p id="nxSavedFluxStatus" aria-live="polite" style="font-size:13px;color:var(--text-soft);overflow-wrap:anywhere;margin:4px 0 10px">Escolha um cenário salvo para aplicar sem criar outro.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn-rand" id="nxApplySavedFluxScene" disabled>Aplicar cenário salvo (sem FLUX)</button>
+              <button type="button" class="btn-rand" id="nxClearSavedFluxScene" disabled>Remover cenário salvo</button>
+            </div>
+          </div>
+          <p style="font-weight:700;margin-bottom:8px">Ou escolha um cenário NOVO para gerar no FLUX</p>
           <div class="filter-bar">
             <input type="text" id="imgSearch" placeholder="Buscar cenário (eclipse, água, estúdio branco, UGC, POV, garagem)..." />
             <select id="imgCatFilter">
@@ -1830,8 +1840,6 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
             <button type="button" class="btn-rand" id="btnRandImg">🎲 Sortear</button>
           </div>
           <p style="font-size:13px;color:var(--text-soft)">FLUX local cria o cenário, sem pessoas ou nova perspectiva do produto. Use o PNG transparente aprovado e revise a composição final.</p>
-          <label for="nxSavedFluxScene" style="display:block;margin:8px 0;color:var(--text-soft)">Reutilizar cenário PNG 9:16 (sem processar no FLUX)</label>
-          <input type="file" id="nxSavedFluxScene" accept="image/png,.png" style="width:100%;margin-bottom:8px" />
           <div class="preset-grid" id="imgPresetGrid"></div>
         </section>
 
@@ -2247,7 +2255,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
         <!-- PRIMARY ACTION BUTTONS -->
         <button type="button" class="btn-generate" id="btnBuild">🎬 Gerar Superprodução (10s • 6 Cortes Dinâmicos)</button>
         <button type="button" class="btn-generate hidden" id="btnRunVideoLab">Aplicar voz salva e legendas locais</button>
-        <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Local (FLUX)</button>
+        <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar NOVO cenário no FLUX</button>
         <button type="button" class="btn-generate hidden" id="btnGenVoice">🎙️ Gerar Narração PT-BR (10s • Voz Masculina)</button>
         <button type="button" class="btn-generate hidden" id="btnRunRemoveBg">✂️ Recortar localmente e gerar PNG transparente</button>
       </div>
@@ -9111,7 +9119,39 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     });
 
-    async function runLocalFlux(savedScene=null) {
+    const nxSavedFluxInput=document.getElementById("nxSavedFluxScene");
+    const nxSavedFluxApply=document.getElementById("nxApplySavedFluxScene");
+    const nxSavedFluxClear=document.getElementById("nxClearSavedFluxScene");
+    const nxSavedFluxStatus=document.getElementById("nxSavedFluxStatus");
+    let nxSavedFluxBinding=null;
+    function nxRefreshSavedFluxControls(busy=false){
+      const file=nxSavedFluxInput.files?.[0];
+      nxSavedFluxInput.disabled=busy;
+      nxSavedFluxApply.disabled=busy || !file;
+      nxSavedFluxClear.disabled=busy || !file;
+      nxSavedFluxStatus.textContent=file
+        ? "Selecionado: "+file.name+" — aplique sem processar no FLUX."
+        : "Escolha um cenário salvo para aplicar sem criar outro.";
+      btnOnlyImg.textContent=file ? "Aplicar cenário salvo (sem FLUX)" : "🖼️ Gerar NOVO cenário no FLUX";
+    }
+    async function runLocalFlux(kind) {
+      if(kind!=="reuse" && kind!=="generate") return;
+      if(activeRunController || activeMode!=="image") return;
+      const savedScene=nxSavedFluxInput.files?.[0];
+      if(kind==="generate" && savedScene){
+        nxSavedFluxStatus.textContent="Remova o cenário salvo antes de gerar outro.";return;
+      }
+      if(kind==="reuse" && (!savedScene || savedScene.type!=="image/png" || !savedScene.size || savedScene.size>12*1024*1024)){
+        nxSavedFluxStatus.textContent="Escolha um cenário PNG vertical de até 12 MB. Nenhuma geração foi iniciada.";
+        stage.textContent=nxSavedFluxStatus.textContent;return;
+      }
+      if(kind==="reuse"){
+        const now=window.NexoraSaas?.librarySession?.();
+        if(nxSavedFluxBinding && (now?.owner!==nxSavedFluxBinding.owner || now?.epoch!==nxSavedFluxBinding.epoch)){
+          nxSavedFluxStatus.textContent="Sessão alterada. Remova e selecione novamente o cenário.";
+          stage.textContent=nxSavedFluxStatus.textContent;return;
+        }
+      }
       const mlContext=window.NX_ML_CONTEXT?.(), binding=window.NexoraSaas?.librarySession?.();
       const source = uploadedDataUrl;
       if (!source || !uploadedIsTransparent || !source.startsWith("data:image/png;")) {
@@ -9119,10 +9159,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return;
       }
       if (fidelityTracker?.blocked()) { stage.textContent = "Resolva a triagem de fidelidade antes de gerar."; return; }
-      if (activeRunController || activeMode!=="image") return;
-      if(savedScene && (savedScene.type!=="image/png" || !savedScene.size || savedScene.size>12*1024*1024)){
-        stage.textContent="Escolha um cenário PNG vertical de até 12 MB.";return;
-      }
       const valid=()=>{
         const now=window.NexoraSaas?.librarySession?.();
         return activeMode==="image" && uploadedDataUrl===source && !fidelityTracker?.blocked() &&
@@ -9131,14 +9167,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const dna = generateUniqueDNA();
       activeRunController = new AbortController();
       const signal = activeRunController.signal;
-      const savedInput=document.getElementById("nxSavedFluxScene");
-      setAllButtonsDisabled(true);savedInput.disabled=true;
+      setAllButtonsDisabled(true);nxRefreshSavedFluxControls(true);
       stage.replaceChildren();
-      const status = document.createElement("p"); status.className="status-msg"; status.textContent=savedScene?"Abrindo cenário salvo. Nenhum processamento FLUX.":"Criação de cenário FLUX.1 Schnell no notebook. Confira a janela local.";
+      const status = document.createElement("p"); status.className="status-msg"; status.textContent=kind==="reuse"?"Abrindo cenário salvo. Nenhum processamento FLUX.":"Criação de cenário FLUX.1 Schnell no notebook. Confira a janela local.";
       const cancel = document.createElement("button");cancel.className="btn-cancel";cancel.textContent="Cancelar";cancel.onclick=()=>activeRunController?.abort();
       stage.append(status,cancel);
       try {
-        const bg = savedScene || await window.NX_LOCAL_FLUX.request(window.NX_LOCAL_FLUX.scenePrompt(selectedImgModel),signal);
+        const bg = kind==="reuse" ? savedScene : await window.NX_LOCAL_FLUX.request(window.NX_LOCAL_FLUX.scenePrompt(selectedImgModel),signal);
         if(signal.aborted || !valid()) throw Error("Referência ou sessão alterada; resultado não aplicado.");
         await window.NX_LOCAL_FLUX.edit(source,bg,stage,{
           valid:()=>!signal.aborted && valid(),
@@ -9153,13 +9188,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         });
       } catch(err) { stage.textContent=err.message || "Falha local. Nenhuma API paga foi utilizada."; }
-      finally { activeRunController=null;setAllButtonsDisabled(false);savedInput.disabled=false; }
+      finally { activeRunController=null;setAllButtonsDisabled(false);nxRefreshSavedFluxControls(); }
     }
-    btnOnlyImg.addEventListener("click",()=>runLocalFlux());
-    document.getElementById("nxSavedFluxScene").addEventListener("change",e=>{
-      const file=e.target.files?.[0];e.target.value="";
-      if(file)runLocalFlux(file);
+    btnOnlyImg.addEventListener("click",()=>runLocalFlux(nxSavedFluxInput.files?.[0]?"reuse":"generate"));
+    nxSavedFluxApply.addEventListener("click",()=>runLocalFlux("reuse"));
+    nxSavedFluxInput.addEventListener("change",()=>{
+      nxSavedFluxBinding=window.NexoraSaas?.librarySession?.();
+      // Selecting a file must never start local inference or composition.
+      nxRefreshSavedFluxControls(Boolean(activeRunController));
     });
+    nxSavedFluxClear.addEventListener("click",()=>{
+      if(activeRunController)return;
+      nxSavedFluxInput.value="";nxSavedFluxBinding=null;
+      nxRefreshSavedFluxControls();
+    });
+    nxRefreshSavedFluxControls();
 
     // ===========================================================================
     // V101: VEO 3.1 — plano de tomadas, montagem rítmica, áudio nativo, auditoria dos 5 pilares e 3 hashtags

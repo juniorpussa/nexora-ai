@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict'), fs=require('fs'), vm=require('vm');
 const x=require('../nexora-local-flux.js');
 const src=fs.readFileSync(require('path').join(__dirname,'../index.html'),'utf8');
-const handler=src.slice(src.indexOf('    async function runLocalFlux('),src.indexOf('    // ===========================================================================',src.indexOf('    async function runLocalFlux(')));
+const handler=src.slice(src.indexOf('    const nxSavedFluxInput='),src.indexOf('    // ===========================================================================',src.indexOf('    const nxSavedFluxInput=')));
 assert(handler.includes('NX_LOCAL_FLUX.request'));assert(handler.includes('NX_LOCAL_FLUX.edit'));assert(!/callApi|pollFalJob|submit_scene/.test(handler));
 assert(handler.includes('NX_LOCAL_FLUX.scenePrompt(selectedImgModel)'));
-assert(handler.includes('savedScene || await window.NX_LOCAL_FLUX.request'));
+assert(handler.includes('kind==="reuse" ? savedScene : await window.NX_LOCAL_FLUX.request'));
 assert(handler.includes('nxSavedFluxScene'));
 assert(handler.includes('now?.owner===binding.owner && now?.epoch===binding.epoch'));
 const start=src.indexOf('const RAW_VIDEO_MODELS ='),end=src.indexOf('const ORIENTATION_RULES =',start);

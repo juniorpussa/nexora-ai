@@ -1076,3 +1076,27 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   e fidelidade. Se a fonte estiver desfocada, pedir imagem original mais nítida
   em vez de inventar textura; só avançar para legenda após aprovação do dono.
   Main 820ede16fc3772381fa8339029b5474833299145 preservada; lançamento NO-GO.
+
+### 24/12 — V4.1: reaproveitamento explícito do cenário
+- Evidência do proprietário: após tentar reutilizar, abriu-se uma nova janela
+  FLUX e o campo dizia "Nenhum arquivo escolhido". Código anterior apagava
+  seleção e o CTA principal sempre chamava runLocalFlux() sem cenário.
+  Não é possível afirmar qual clique disparou a geração só pela captura.
+- Corrigido no candidato: área de reutilização agora acima do catálogo,
+  arquivo permanece selecionado e identificado; selecionar não processa.
+  Ação "Aplicar cenário salvo (sem FLUX)" abre editor diretamente; CTA
+  principal respeita seleção. Remover arquivo é ação explícita; só então
+  aparece "Gerar NOVO cenário no FLUX". Caminhos separados, arquivo ausente,
+  inválido ou sessão trocada nunca dá fallback para inferência. Mantido PNG
+  até 12 MB, verificação da referência/sessão e exportação explícita.
+- Regressões: local-flux-reuse.cjs executa os handlers com DOM simulado,
+  verifica zero solicitações FLUX em seleção, aplicação, reaplicação,
+  formato inválido e sessão trocada; geração só após remover seleção.
+  local-flux.cjs, local-flux-finish.cjs e release-gate.cjs (14/14) passaram.
+  Não houve nova geração real, API paga, mudança em voz, banco ou main.
+- Próximo: confirmar deploy do candidato; Ctrl+F5, PNG transparente aprovado,
+  selecionar nexora-cenario.png no bloco 02 e clicar "Aplicar cenário salvo
+  (sem FLUX)". Revisar acabamento V4 no notebook e exportação integral.
+  Meta visual pelo menos 9,5/10 ainda pendente; não avançar às legendas.
+  Proprietário solicitou melhoria da navegação geral depois; registrar
+  como pendência, sem redesenhar apresentação/login aprovados.
