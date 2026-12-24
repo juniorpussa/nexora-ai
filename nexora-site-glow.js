@@ -65,7 +65,7 @@
   margin:0!important; padding:0!important; border:0!important;
   z-index:2147483646!important; pointer-events:none!important;
   user-select:none!important; overflow:hidden!important; visibility:hidden;
-  left:0; top:0; width:0; height:0; opacity:var(--nx-sg-opacity,1);
+  left:0; top:0; width:0; height:0; opacity:calc(.75 * var(--nx-sg-opacity,1));
   background:radial-gradient(var(--nx-sg-radius,360px) circle at var(--nx-sg-x) var(--nx-sg-y),
     rgba(56,189,248,.16), rgba(139,92,246,.14) 45%, transparent 72%),
     linear-gradient(145deg,rgba(56,189,248,.035),rgba(139,92,246,.035))!important;

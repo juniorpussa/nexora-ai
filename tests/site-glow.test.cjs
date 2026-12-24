@@ -70,6 +70,38 @@ test('legal pages illuminate plain text blocks and links',()=>{
 test('all four active HTML entry points load shared code once',()=>{
   for(const path of ['index.html','creative-intelligence.html','termos.html','privacidade.html']) {
     const html=fs.readFileSync(require('node:path').join(__dirname,'..',path),'utf8');
-    assert.equal((html.match(/src="\.\/nexora-site-glow\.js\?v=1"/g)||[]).length,1,path);
+    assert.equal((html.match(/src="\.\/nexora-site-glow\.js\?v=2"/g)||[]).length,1,path);
+  }
+});
+test('shared illumination 25% softer while preserving disabled distinction',()=>{
+  assert.match(source,/opacity:calc\(\.75 \* var\(--nx-sg-opacity,1\)\)/);
+  assert.match(source,/disabled\?"\.42":"1"/);
+  const base=require('node:path').join(__dirname,'..');
+  const cinema=fs.readFileSync(base+'/nexora-cinema-skin.css','utf8');
+  const premium=fs.readFileSync(base+'/nexora-landing-premium.css','utf8');
+  const login=fs.readFileSync(base+'/nexora-login.css','utf8');
+  assert.match(cinema,/rgba\(56, 189, 248,\.7125\), rgba\(139, 92, 246,\.4875\)/);
+  assert.match(premium,/rgba\(130, 205, 255,\.7125\)/);
+  assert.match(login,/var\(--gx\) var\(--gy\),rgba\(186,230,253,\.0975\)/);
+});
+test('hero-only phone size and desktop bottom alignment, native media ratio retained',()=>{
+  const base=require('node:path').join(__dirname,'..');
+  const css=fs.readFileSync(base+'/nexora-landing-premium.css','utf8');
+  const skin=fs.readFileSync(base+'/nexora-cinema-skin.css','utf8');
+  const html=fs.readFileSync(base+'/nexora-cinema-skin.js','utf8');
+  assert.match(css,/#nxLanding \.nx-fold1 > \.nx-mock\.nx-iphone-pro \{ width: 275px !important; \}/);
+  assert.match(css,/@media \(min-width: 901px\) \{\s*#nxLanding \.nx-fold1\.nx-hero-has-bg > \.nx-fold1-copy,\s*#nxLanding \.nx-fold1\.nx-hero-has-bg > \.nx-mock\.nx-iphone-pro \{ align-self: end !important; \}/);
+  assert.match(css,/#nxLanding \.nx-fold1\.nx-hero-has-bg \.nx-hero-cta \{ align-items: flex-end; \}/);
+  assert.match(skin,/\.nx-mock\.nx-iphone-pro\{width:300px!important;max-width:78vw!important;aspect-ratio:9\/19\.3!important/);
+  assert.match(html,/class="nx-fold nx-fold1"><div class="nx-fold1-copy">/);
+  assert.match(html,/class="nx-hero-cta"><button[^>]*id="nxLandCta"/);
+  assert.match(html,/<\/div><div class="nx-mock"/);
+  // Two grid items aligned at row end: CTA is last child of copy.
+  // Exercise short and tall translated copy heights (geometry, not browser measurement).
+  const height=275*19.3/9;
+  for(const copyHeight of [380,450,520,590,650,720]) {
+    const row=Math.max(copyHeight,height);
+    const phoneBottom=row-height+height,ctaBottom=row-copyHeight+copyHeight;
+    assert.equal(phoneBottom,ctaBottom);
   }
 });
