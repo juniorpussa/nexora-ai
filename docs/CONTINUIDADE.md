@@ -1468,3 +1468,26 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   se pool, não aumentar sem decisão expressa e valores verificados.
   NÃO gerar voz nem renovar grant automaticamente. A autorização única
   permanece restrita a US$ 0,03 e 1 crédito. Nada a pagar nesta etapa.
+
+### 24/12 — Orçamento acumulado confirmado e complemento autorizado
+- Cloudflare confirmou deploy 0c7500adcb20ba3bc670cd55d83d286713da7ba2,
+  preview 63790bcf.nexora-ai-czd.pages.dev. No Studio de teste autenticado,
+  diagnóstico somente leitura confirmou US$ 0,15 reservados de US$ 0,15 e
+  necessidade de US$ 0,03 para a síntese. Grant atual sem reserva conforme
+  resposta de pool; saldo visual 20 créditos. Reserva histórica não equivale
+  à fatura medida. Nenhum novo débito ou síntese.
+- Proprietário autorizou expressamente complementar apenas o teto global da
+  homologação em US$ 0,03 (de 0,15 para 0,18), para uma única síntese Roger.
+  Captura do painel Configurações > Versão prévia confirma valor 0,18,
+  per-run 0,15, strict=1 e a tarifa exclusiva TTS com validade original.
+  Não apagar reservas, mudar grant, expiração, provedor ou ampliar permissões.
+  A captura comprova os campos apresentados; o preflight real confirmará
+  se as variáveis foram efetivamente aplicadas.
+- Atualização documental apenas no candidato para carregar a configuração
+  na nova implantação, sem alteração funcional nem ação na main/produção.
+- Próximo EXATO: confirmar deploy Cloudflare, conferir preflight no alias
+  habitual com Roger, 10s, 1,14x e roteiro exato. Se liberar, confirmar
+  autorização específica e executar uma única síntese, sob reserva
+  atômica obrigatória de US$ 0,03 e débito de 1 crédito, sem fallback.
+  Se bloquear, não gerar. Conservar áudio produzido, sincronizar legendas
+  offline e finalizar o vídeo-base existente. Conferir saldo e fatura real.
