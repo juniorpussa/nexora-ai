@@ -182,7 +182,10 @@
 @media (max-width: 760px) {
   #nxLanding .nx-ba { grid-template-columns: minmax(0, 1fr); }
   #nxLanding .nx-ba-left .nx-cmp { max-width: min(300px, 100%) !important; }
-  #nxLanding .nx-gal { gap: 10px; }
+  #nxLanding #nxCmpSection .nx-gal { gap: 10px; }
+}
+@media (max-width: 560px) {
+  #nxLanding #nxCmpSection .nx-gal { grid-template-columns: minmax(0, 1fr); grid-template-areas: "g1" "g2" "g3"; }
 }
 #nxLanding .nx-gal { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "g1 g1" "g2 g3"; gap: 14px; align-content: center; min-width: 0; perspective: 1200px; }
 #nxLanding .nx-gal-i { --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; position: relative; margin: 0; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 20px; background: #05060c; border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 18px 50px rgba(2, 4, 12, .55);
@@ -294,6 +297,8 @@
 #nxLanding .nx-gal-i.g1 .nx-gal-t { width: 42%; }
 #nxLanding .nx-gal-i.g1 .nx-gal-t b { font-size: clamp(18px, 2.4vw, 36px); }
 #nxLanding .nx-gal-i.g1 .nx-gal-t span { font-size: clamp(12px, 1.2vw, 17px); }
+#nxLanding #nxCmpSection .nx-gal-i:is(.g2,.g3) .nx-gal-t { width: 49%; padding-left: clamp(12px, 1.4vw, 18px); }
+#nxLanding #nxCmpSection .nx-gal-i:is(.g2,.g3) .nx-gal-t b { font-size: clamp(10px, 1vw, 14px); letter-spacing: .025em; }
 /* revelação cinematográfica ao entrar na tela (classe .in aplicada por JS) e microinteração no hover */
 #nxLanding .nx-gal-t b, #nxLanding .nx-gal-t span { opacity: 0; transform: translateY(12px); clip-path: inset(0 100% 0 0); transition: opacity .9s var(--ease), transform .9s var(--ease), clip-path 1s var(--ease); }
 #nxLanding .nx-gal-t span { transition-delay: .25s; }
