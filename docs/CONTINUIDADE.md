@@ -1350,3 +1350,26 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   Só depois avaliar movimento cinematográfico real novo com orçamento de
   até US$ 0,60 completo. Sem nova instalação, laboratório, checkout,
   mudança de voz, merge ou publicação real.
+
+### 24/12 — Piloto de voz autorizado; versão candidata implantada
+- Proprietário autorizou expressamente UMA síntese Roger em PT-BR,
+  teto US$ 0,03 e 1 crédito NEXORA, condicional à tarifa e à confirmação
+  da trava financeira real; nenhuma outra geração paga autorizada.
+- Correções acima versionadas no commit f3643ecdbd9c1fe14a2a02becb81f92dc49d7953,
+  PR #2 draft, branch nexora-release-candidate-20261222. Cloudflare confirmou
+  deploy bem-sucedido https://2ccfe4dd.nexora-ai-czd.pages.dev e alias
+  https://nexora-release-candidate-202.nexora-ai-czd.pages.dev.
+  Main continua 7905b838ba37d2eff32a08099111482a00ae2d19; sem merge.
+- Tarifa pública do endpoint utilizado (consultada em 24/12/2026):
+  https://fal.ai/models/fal-ai/elevenlabs/tts/multilingual-v2 — US$ 0,10 por
+  mil caracteres. 300 bytes UTF-8 limitam a 300 caracteres ou menos,
+  estimativa máxima US$ 0,03 à tarifa anunciada. Não é débito medido.
+- Cloudflare Dashboard abriu em página de login, sem sessão administrativa.
+  Verificar acesso seguro antes de alterar APENAS variáveis do preview;
+  não habilitar TTS até verificar RPC atômica, saldo/créditos e configuração
+  restritiva. Guardas aprovadas em mocks, piloto de narração ainda fechado.
+  Nenhuma requisição paga enviada, gasto US$ 0; nenhuma nova geração.
+- Próximo EXATO: autenticar com segurança no dashboard de homologação,
+  validar configuração e RPC do Supabase, preparar texto único e grant;
+  executar uma única síntese autorizada, reusar saída em Importar Vídeo,
+  gerar e avaliar MP4 10 s real no notebook. Não solicitar senha no chat.
