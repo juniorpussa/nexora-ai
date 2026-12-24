@@ -1131,3 +1131,48 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   Sem repetir inferência; após aprovação, corrigir navegação e continuar
   homologação funcional. Produção, banco, créditos, APIs pagas e vozes
   preservados; lançamento ainda NO-GO.
+
+### 24/12 — Recorte Premium V6: corrigir branco no próprio PNG
+- Proprietário exportou V5 no notebook, manteve 20 créditos e enviou o
+  resultado em 1080x1920 (anexo convertido pelo chat em WebP). Avaliação
+  visual subjetiva 8,8/10; meta 9,5 ainda NÃO aprovada. Solicitou atacar
+  a causa na origem do PNG, não repetir filtros de composição. Confirmado
+  no motor anterior: só multiplicava alfa pelo mask BiRefNet, preservando
+  inclusive RGB do fundo branco misturado à borda.
+- V6: mesmo BiRefNet-General-Lite CPU e SHA dos pesos; novo cut_finish.py
+  estima fundo branco/neutro (amostras locais de alfa baixo) e interior
+  sólido estável em raios opostos, verifica ajuste ao modelo de mistura
+  de cores e remove contaminação RGB apenas em rampa validada. Correção
+  alfa só para baixo, redução de até 45 níveis em faixa quase opaca de
+  no máximo 3 pixels junto à transição, preservação byte a byte do RGB
+  que continua opaco; sem erosão global, textura inventada ou ampliação.
+  Limpa poeira de alfa 1–7 apenas em região branca uniforme e sem detalhe.
+  Conservador para fundo escuro/colorido, materiais brancos/ambíguos,
+  input com transparência existente e máscaras complexas. Não promete
+  eliminar cada halo em qualquer fundo. Limita busca e quantidade de
+  candidatos. UI local V6 com inspeção em transparência/preto/branco;
+  mensagens de status corrigidas e health cutVersion 6.0.
+- Regressão com máscaras reais já existentes, sem inferência nova:
+  relógio original, na faixa parcial modificada, brilho médio sobre
+  preto 54,55 → 20,86 (aprox. 62% menor; não é uma nota de qualidade);
+  39.204 pixels alterados, 6.195 passaram de quase opaco a parcial,
+  perda de massa alfa <1%; gate do Studio em canvas nativo conferiu
+  1.178.228 pixels opacos, zero mudanças RGB, 912.652 transparentes.
+  Referência vermelha e fone de fundo escuro permaneceram idênticos.
+  Tempo extra do pós-processamento medido no ambiente de teste ~3,5 s
+  no relógio, não promessa de tempo no notebook. Testes sintéticos:
+  mistura branca, produto branco, fundo escuro, transparência já existente,
+  poeira e limites; contratos recorte, caption, fidelidade e release 14/14
+  passaram. Modelo ONNX não instalado neste executor; sem nova inferência,
+  revisão real no Windows pendente. Comparativo interno com os recortes
+  existentes sobre preto/branco conferido, não publicado como novo ativo.
+- ZIP local-background/NEXORA-Recorte-Local.zip reconstruído sem pesos,
+  mesmas dependências e instalador. Site candidato pilot-background.html
+  link V6 e instruções de atualizar pasta existente. Nenhuma alteração
+  em FLUX 8766, vozes, créditos, produção/main, banco, checkout ou publicação.
+  Próximo EXATO: confirmar deploy candidato. Proprietário encerra apenas
+  terminal 8765, baixa ZIP V6, extrai na MESMA pasta da instalação antiga,
+  substitui arquivos sem apagar models/.venv e inicia cmd. Confere título
+  V6, recorta de novo a foto ORIGINAL (não usar PNG antigo), inspeciona preto
+  e branco, envia ao Studio e reaplica cenário salvo sem FLUX. Avaliar
+  exportação antes de aprovação visual; depois simplificar navegação.

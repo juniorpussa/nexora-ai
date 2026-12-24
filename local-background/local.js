@@ -1,6 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const file=$("file"), run=$("run"), download=$("download"), state=$("state"), send=$("sendStudio");
+$("previewBg").addEventListener("change",()=>{const frame=$("resultFrame");frame.classList.toggle("dark",$("previewBg").value==="dark");frame.classList.toggle("light",$("previewBg").value==="light");});
 const STUDIO="https://nexora-release-candidate-202.nexora-ai-czd.pages.dev";
 const nonce=/^#nx-cut=([0-9a-f]{32})$/.exec(location.hash)?.[1];
 const bridge=Boolean(nonce&&window.opener);
@@ -40,7 +41,7 @@ run.addEventListener("click",async()=>{
     resultBlob=blob;resultUrl=URL.createObjectURL(blob);$("after").src=resultUrl;$("empty-out").hidden=true;download.href=resultUrl;download.hidden=false;
     send.hidden=!bridge;
     const ms=Number(response.headers.get("X-Nexora-Elapsed-Ms"));
-    state.textContent="Recorte concluído"+(ms>0?" em "+(ms/1000).toFixed(2).replace(".",",")+" s":"")+". Confira o resultado.";
+    state.textContent="Recorte Premium V6 concluído"+(ms>0?" em "+(ms/1000).toFixed(2).replace(".",",")+" s":"")+". Confira as bordas em fundo preto e branco.";
   }catch(err){state.textContent="Não foi possível recortar: "+err.message;}
   finally{busy=false;run.disabled=false;file.disabled=bridge;}
 });

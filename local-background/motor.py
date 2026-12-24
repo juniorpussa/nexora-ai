@@ -1,4 +1,4 @@
-"""NEXORA: reference-preserving local background removal (CPU)."""
+"""NEXORA V6: reference-preserving local background removal (CPU)."""
 import argparse
 import hashlib
 import io
@@ -16,8 +16,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import numpy as np
 import onnxruntime as ort
-from PIL import Image, ImageChops, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 import fidelity_bridge
+from cut_finish import finish_cut, VERSION as CUT_VERSION
 
 HERE = Path(__file__).resolve().parent
 MODEL = HERE / "models" / "birefnet-general-lite.onnx"
@@ -71,8 +72,9 @@ class Engine:
         if not np.isfinite(pred).all() or high-low < 1e-6:
             raise BadImage("Não foi possível separar o produto com confiança.")
         mask = Image.fromarray((np.squeeze((pred-low)/(high-low))*255).astype(np.uint8)).resize(im.size, Image.Resampling.LANCZOS)
-        # Only the alpha channel is modified. Existing transparency is not replaced.
-        im.putalpha(ImageChops.multiply(im.getchannel("A"), mask))
+        # Correct actual backdrop contamination before saving the transparent PNG.
+        # The original opaque product core remains unchanged, and alpha cannot grow.
+        im = finish_cut(im, mask)
         out = io.BytesIO()
         im.save(out, "PNG", **({"icc_profile": profile} if profile else {}))
         return out.getvalue()
@@ -113,7 +115,7 @@ class LocalHandler(BaseHTTPRequestHandler):
         if self.path == "/local.js":
             return self.reply(200, (HERE/"local.js").read_bytes(), "application/javascript; charset=utf-8")
         if self.path == "/health":
-            return self.reply(200, json.dumps({"ready": True, "engine": "BiRefNet-General-Lite", "mode": "CPU-local"}).encode(), "application/json")
+            return self.reply(200, json.dumps({"ready": True, "engine": "BiRefNet-General-Lite", "mode": "CPU-local", "cutVersion": CUT_VERSION}).encode(), "application/json")
         return self.reply(404, b"Not found")
 
     def do_POST(self):
@@ -197,7 +199,7 @@ def main():
         server.caption_python = args.caption_python.absolute()
         server.fidelity_folder = HERE/"fidelity"
         server.fidelity_python = args.fidelity_python.absolute()
-        print("Carregando BiRefNet (CPU)...", flush=True)
+        print(f"Carregando BiRefNet (CPU) - Recorte Premium V{CUT_VERSION}...", flush=True)
         server.engine = Engine(args.model, args.threads)
         print(f"Pronto: {server.origin}", flush=True)
         if args.open:
