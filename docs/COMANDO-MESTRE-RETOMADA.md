@@ -12,3 +12,5 @@ Este arquivo é o ponto de entrada versionado, não substitui o histórico integ
 Meta: concluir até 31/12/2026 e estreia comercial em 01/01/2027, sujeita à auditoria final. O estado mais recente é sempre o último checkpoint de CONTINUIDADE.md, e não um resumo congelado aqui.
 
 **Última auditoria integrada:** [sete frentes de lançamento — 23/12/2026](auditoria-integrada-2026-12-23.md). Planilha de custo e bloqueadores no relatório. Seguir a próxima ação EXATA mais recente.
+
+**Encerramento 23/12:** autorização excepcional de release visual na main `820ede16fc3772381fa8339029b5474833299145` (oficial conferido em navegador público); candidato separado, não mesclar automaticamente. Consultar a última seção de CONTINUIDADE.md para escopo publicado, bloqueadores NO-GO e retomada EXATA de 24/12.
