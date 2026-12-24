@@ -1,0 +1,45 @@
+NEXORA.AI — Recorte local | homologação, 23/12/2026
+
+Pré-requisito: Windows com Python 3.12 64 bits e o launcher "py".
+Baixe o Python de https://www.python.org/downloads/ se ainda não estiver instalado.
+Extraia o ZIP inteiro em uma pasta sua e execute Iniciar-NEXORA-Recorte.cmd.
+No primeiro uso o script instala bibliotecas Python em .venv e baixa cerca de
+214 MiB de pesos BiRefNet por HTTPS. O SHA-256 é conferido antes da execução.
+Não exige conta, senha ou chave de API. Não exige privilégios de administrador.
+Usos seguintes reaproveitam pesos e dependências; o recorte funciona offline.
+A janela do navegador abre em http://127.0.0.1:8765/.
+Mantenha o terminal aberto; Ctrl+C encerra o motor.
+As fotos são processadas na RAM do notebook, sem envio para fora.
+O PNG é salvo apenas se você clicar no botão de download.
+Apenas um usuário local, não exponha a porta do motor à internet.
+Teste as bordas e detalhes vazados antes de publicar qualquer resultado.
+Esta é uma homologação para notebook, não a integração SaaS definitiva.
+Componentes: BiRefNet (MIT, https://github.com/ZhengPeng7/BiRefNet),
+distribuição do modelo rembg (https://github.com/danielgatis/rembg),
+ONNX Runtime, Pillow e NumPy. Os pesos e bibliotecas não fazem parte do ZIP.
+
+Integração da prévia: com o motor aberto, clique em Recortar localmente no Studio.
+A foto selecionada é enviada por postMessage apenas para http://127.0.0.1:8765
+e o retorno apenas para o alias oficial de homologação. Não há CORS amplo nem
+transferência do token do servidor. Clique em Remover fundo, revise e use
+Enviar PNG ao Studio. O recorte não comprova ausência de mão nem aprovação Hero.
+
+Legendas: o catálogo pago de narração e o áudio produzido por ele permanecem
+inalterados. No Studio, use a saída da narração diretamente no vídeo importado;
+não se exige baixar MP3 ou JSON. A sincronização usa somente Faster-Whisper
+small CPU offline com a revisão homologada, em processo separado.
+Preparar-Legendas.cmd é a preparação opcional de dependências/pesos para o
+mesmo motor (Python 3.12, FFmpeg no PATH, internet na primeira instalação).
+O arquivo não sintetiza áudio e não troca as vozes. A preparação Windows e
+o fluxo autenticado ainda precisam de validação no notebook; este é um
+piloto local, não um motor SaaS instalado em produção.
+
+Fidelidade: opcionalmente execute Preparar-Fidelidade.cmd uma vez para instalar
+o OCR RapidOCR/OpenCV e conferir os pesos homologados. Reutiliza o mesmo motor
+e a mesma janela, sem enviar imagens a serviços externos. O Studio conserva
+a referência carregada e permite comparar com o resultado do recorte/nitidez.
+Geometria, silhueta e cor só são avaliadas quando ambas as imagens estão
+recortadas e têm ângulo comparável. Marca e peso são critérios auxiliares.
+Alertas impedem seguir com a imagem examinada; resultados inconclusivos exigem
+revisão explícita. Triagem não certifica a ausência de mãos ou a qualidade Hero.
+Instalação Windows e o uso autenticado do fluxo completo ainda estão pendentes.

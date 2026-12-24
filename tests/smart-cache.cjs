@@ -1,0 +1,30 @@
+"use strict";
+const {webcrypto}=require("node:crypto"), assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),C=require("../nexora-smart-cache.js");
+const a="11111111-1111-1111-1111-111111111111",b="22222222-2222-2222-2222-222222222222",ctx={owner:a,theme:"tech",kind:"rigid",demo:"",dir:1,salt:0};
+const source="data:image/jpeg;base64,"+Buffer.from("original image bytes").toString("base64"), frame="data:image/jpeg;base64,"+Buffer.from("approved mockup").toString("base64"), yes={ok:true,inconclusive:false};
+let account=a,now=100000000,db={},pass=0;
+const store={getItem:k=>db[k]||null,setItem:(k,v)=>{db[k]=v;}},cache=C.create(store,()=>account,webcrypto.subtle,()=>now);
+async function t(n,fn){await fn();pass++;console.log("✔ "+n);}
+(async()=>{
+ await t("primeiro acesso vazio não aprova",async()=>assert.equal(await cache.get(ctx,source),null));
+ await t("mockup explicitamente aprovado é salvo e reaproveitado",async()=>{assert(await cache.put(ctx,source,frame,yes));assert.equal(await cache.get(ctx,source),frame);});
+ await t("cache legado não importado",async()=>{db.nxMockCache=JSON.stringify({legacy:{f:frame,t:now}});assert.equal(await cache.get({...ctx,dir:2},source),null);});
+ await t("outra conta não reaproveita",async()=>{account=b;assert.equal(await cache.get(ctx,source),null);assert.equal(await cache.get({...ctx,owner:b},source),null);assert.equal(await cache.put(ctx,source,frame,yes),false);account=a;});
+ await t("fonte alterada com mesmo tamanho não reaproveita",async()=>assert.equal(await cache.get(ctx,source.replace("b3Jp","b3Jq")),null));
+ await t("direção, salt, nicho, tipo e variante diferentes não reaproveitam",async()=>{for(const diff of [{dir:0},{salt:3},{theme:"sport"},{kind:"wear"},{demo:"new"}])assert.equal(await cache.get({...ctx,...diff},source),null);});
+ await t("reprovação, inconclusivo e campo faltante nunca entram no cache aprovado",async()=>{for(const e of [{ok:false,inconclusive:false},{ok:true,inconclusive:true},{ok:true},null])assert.equal(await cache.put({...ctx,dir:2},source,frame,e),false);});
+ await t("hash indisponível não gera chave fraca",async()=>assert.equal(await C.create(store,()=>a,null).get(ctx,source),null));
+ await t("falha específica de hash da fonte não cria chave compartilhada",async()=>{let n=0;const f={digest:async(...p)=>{if(n++===0)throw Error("hash");return webcrypto.subtle.digest(...p);}};assert.equal(await C.keyOf(ctx,source,f),null);});
+ await t("integridade do frame detecta conteúdo alterado",async()=>{const x=JSON.parse(db[C.KEY]);x[Object.keys(x)[0]].frame=source;db[C.KEY]=JSON.stringify(x);assert.equal(await cache.get(ctx,source),null);assert(await cache.put(ctx,source,frame,yes));});
+ await t("expira em 24 h; não altera biblioteca/cache legado",async()=>{now+=C.TTL;assert.equal(await cache.get(ctx,source),null);assert(db.nxMockCache);});
+ await t("cota cheia não bloqueia o motor",async()=>{const c=C.create({getItem:()=>null,setItem(){throw Error("quota");}},()=>a,webcrypto.subtle);assert.equal(await c.put(ctx,source,frame,yes),false);});
+ await t("sessão alterada durante hash não entrega nem salva",async()=>{const c=C.create(store,()=>account,{digest:async(...p)=>{account=b;return webcrypto.subtle.digest(...p);}});assert.equal(await c.get(ctx,source),null);account=a;assert.equal(await c.put(ctx,source,frame,yes),false);account=a;});
+ await t("limite mantém no máximo 8 entradas deste cache",async()=>{for(let i=0;i<12;i++){now++;assert(await cache.put({...ctx,salt:i},source,frame,yes));}assert.equal(Object.keys(JSON.parse(db[C.KEY])).length,8);});
+ const src=fs.readFileSync(path.join(__dirname,"..","functions/api/generate.js"),"utf8"),fn=src.slice(src.indexOf("async function mockupFidelityCheck"),src.indexOf("// v9.2 — prompts",src.indexOf("async function mockupFidelityCheck")));
+ const evidence={text_identical:true,logo_or_brand_changed:false,shape_proportions_changed:false,colors_changed:false,parts_added_or_removed:false,invented_text_or_details:false,looks_like_pasted_cutout:false,product_floating_without_contact_shadow:false,product_count:1,original_text:"300g",result_text:"300g"};
+ const audit=async data=>new Function("normalizeSingleImage","LLM_MODELS","falSyncFetch","extractTextOutput",fn+";return mockupFidelityCheck;")(()=>source,["simulated"],async()=>({ok:true,data}),x=>JSON.stringify(x))({original:source,result:frame},"fake");
+ await t("servidor declara conclusão explícita só com evidência completa (visão simulada)",async()=>{const r=await audit(evidence);assert.equal(r.ok,true);assert.equal(r.inconclusive,false);});
+ await t("servidor declara evidência incompleta inconclusiva",async()=>{const r=await audit({text_identical:true});assert.equal(r.inconclusive,true);});
+ await t("produto ausente não é aprovado",async()=>{const r=await audit({...evidence,product_count:0});assert.equal(r.ok,false);});
+ console.log(pass+" passaram • 0 falharam");
+})().catch(e=>{console.error(e);process.exitCode=1;});

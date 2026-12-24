@@ -7,6 +7,7 @@
  * Saída do gate: 0 = concluído (técnico + matriz ≥ 9,5 com todos os critérios avaliados); 3 = liberado tecnicamente, matriz pendente; 1 = bloqueado. */
 const cp = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 const U = require("../nexora-ugc.js"), Q = require("../nexora-quality.js");
+const { auditFreeze, describeFreeze } = require("./lib-freeze.cjs");
 const run = (c, a, o) => cp.spawnSync(c, a, Object.assign({ encoding: "utf8", maxBuffer: 1 << 28 }, o || {}));
 const args = process.argv.slice(2), cmd = args[0];
 const opt = (k) => { const i = args.indexOf("--" + k); return i < 0 ? null : args[i + 1]; };
@@ -60,8 +61,9 @@ function gate(file, avalFile) {
   chk("faixa_de_audio", !!au, au ? au.codec_name + " " + au.sample_rate + "Hz" : "sem áudio");
   const vdur = Number(vs.duration) || d, adur = Number(au && au.duration) || 0; chk("sincronia_audio_video", !!au && Math.abs(vdur - adur) <= 0.1, "vídeo " + vdur.toFixed(3) + "s / áudio " + adur.toFixed(3) + "s");
   const dec = run("ffmpeg", ["-v", "error", "-i", file, "-f", "null", "-"]); chk("sem_quadros_corrompidos", dec.status === 0 && !(dec.stderr || "").trim(), (dec.stderr || "").trim().slice(0, 160) || "decodificação limpa");
-  const fz = run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vf", "freezedetect=n=-60dB:d=0.4", "-an", "-f", "null", "-"]), starts = [...(fz.stderr || "").matchAll(/freeze_start:\s*([\d.]+)/g)].map((m) => Number(m[1]));
-  const fzEnds = (fz.stderr || "").match(/freeze_end/g) || []; chk("sem_quadro_congelado_no_encerramento", !starts.some((t) => t >= d - 1.6) && starts.length <= fzEnds.length, starts.length ? "congelado em " + starts.join(",") + " s" : "movimento até o fim");
+  const fz = auditFreeze(file); R.congelamentos = fz;
+  chk("sem_quadro_congelado_no_encerramento", fz.verificado && !fz.congelamentoFinal, describeFreeze(fz));
+  chk("sem_quadros_congelados", fz.verificado && fz.intervalos.length === 0, describeFreeze(fz));
   if (man) {
     chk("camadas_trilha_voz_whoosh", man.camadas && man.camadas.trilha && man.camadas.voz && man.camadas.whoosh, JSON.stringify(man.camadas));
     chk("voz_audivel_300-3400Hz", (() => { const r = bandRms(file, 0.3, Math.max(0.5, Math.min(man.vozS, d) - 0.3), "highpass=f=300,lowpass=f=3400"); return r != null && r > -42; })(), "RMS da faixa de voz");

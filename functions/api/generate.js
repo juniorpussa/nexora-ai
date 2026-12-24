@@ -15,6 +15,8 @@
   sortearCombinacaoVeo31,
   detectarProtecaoFisicaProduto,
 } from "./prompts-database.js";
+import { strictV5Budget, strictV5Reserve, strictV5Snapshot } from "../_lib/v5-budget-guard.js";
+import { isConfiguredAdmin } from "../_lib/admin-auth.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
 const NEXORA_HOOK_CTA_ENFORCED_V3 =
@@ -1161,6 +1163,55 @@ function normalizeFalQueueUrl(rawUrl) {
   if (s.startsWith("http://fal.run/")) return s.replace("http://fal.run/", "https://queue.fal.run/");
   if (s.startsWith("/")) return `${FAL_QUEUE_BASE}${s}`;
   return "";
+}
+
+// P0 release: a consulta nunca confia em URL, valor de estorno ou plano de fallback do cliente.
+function queueJobUrl(raw, kind) {
+  try {
+    const u = new URL(String(raw || ""));
+    if (u.origin !== "https://queue.fal.run" || u.username || u.password || u.hash || u.search) return "";
+    const m = /^\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\/requests\/([A-Za-z0-9_-]+)(\/status)?\/?$/.exec(u.pathname);
+    if (!m || Boolean(m[2]) !== (kind === "status")) return "";
+    return u.origin + u.pathname.replace(/\/$/, "");
+  } catch (_) { return ""; }
+}
+async function issuePollUrl(env, uid, statusUrl, responseUrl) {
+  const status = queueJobUrl(statusUrl, "status");
+  const result = queueJobUrl(responseUrl || status.replace(/\/status$/, ""), "result");
+  if (!status || !result || requestIdFromQueueUrl(status) !== requestIdFromQueueUrl(result)) return "";
+  const ticket = await signFallbackPlan(env, { k: "poll-v1", uid, status, result, exp: Math.floor(Date.now()/1000) + 7*86400 });
+  return ticket ? status + "?nxq=" + ticket : "";
+}
+async function authorizePoll(env, uid, rawStatus, rawResult) {
+  try {
+    const parsed = new URL(rawStatus);
+    const tickets = parsed.searchParams.getAll("nxq");
+    if ([...parsed.searchParams.keys()].some(k => k !== "nxq") || tickets.length > 1) return null;
+    parsed.search = "";
+    const status = queueJobUrl(parsed.href, "status");
+    if (!status) return null;
+    let result = "";
+    if (tickets.length) {
+      const [payload, sig, extra] = tickets[0].split(".");
+      const secret = fallbackSecret(env);
+      if (!payload || !sig || extra !== undefined || !secret || (await hmacHex(secret, payload)) !== sig) return null;
+      const t = JSON.parse(b64urlDecode(payload));
+      if (t.k !== "poll-v1" || t.uid !== uid || t.status !== status || !Number.isFinite(t.exp) || t.exp < Date.now()/1000) return null;
+      result = queueJobUrl(t.result, "result");
+    } else {
+      // Retomada de vídeos V5 antigos: somente um registro criado pelo servidor para esta conta.
+      const q = new URLSearchParams({user_id:"eq."+uid,status_url:"eq."+status,client_run:"neq.usdpool",select:"user_id,status_url,response_url",limit:"2"});
+      const r = await fetch(env.SUPABASE_URL+"/rest/v1/nx_v5_jobs?"+q,{headers:v5JobHeaders(env),signal:AbortSignal.timeout(3000)});
+      if (!r.ok) return null;
+      const rows = await r.json();
+      const row = Array.isArray(rows) && rows.find(x => x.user_id === uid && x.status_url === status);
+      if (!row) return null;
+      result = queueJobUrl(row.response_url || status.replace(/\/status$/, ""), "result");
+    }
+    if (!result || requestIdFromQueueUrl(status) !== requestIdFromQueueUrl(result)) return null;
+    if (rawResult && queueJobUrl(rawResult, "result") !== result) return null;
+    return { status, result };
+  } catch (_) { return null; }
 }
 
 function buildQueueUrlFromRequestId(endpoint, requestId) {
@@ -5201,7 +5252,7 @@ async function refundUserCredits(env, userId, amount, task, reason) {
   } catch (_) {}
 }
 
-async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
+async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null, options = {}) {
   if (isLlmEndpoint(endpointPath) && method !== "GET") return callOpenRouterVisionOrText(bodyObj, 45000);
   const cleanPath = String(endpointPath || "").replace(/^\/+/, "");
   const url = `${FAL_QUEUE_BASE}/${cleanPath}`;
@@ -5217,7 +5268,8 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
   }
   const transientStatuses = new Set([429, 500, 502, 503, 504]);
   let lastResult = { ok: false, status: 502, data: { error: "Falha de conexão fal.ai" } };
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const maxAttempts = options.singleAttempt === true ? 1 : 2;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const resp = await fetch(url, init);
       const text = await resp.text();
@@ -5228,12 +5280,12 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
         json = { raw: text };
       }
       lastResult = { ok: resp.ok, status: resp.status, data: json };
-      if (resp.ok || !transientStatuses.has(resp.status) || attempt === 1) {
+      if (resp.ok || !transientStatuses.has(resp.status) || attempt === maxAttempts - 1) {
         return lastResult;
       }
     } catch (err) {
       lastResult = { ok: false, status: 502, data: { error: err?.message || "Erro de rede fal.ai" } };
-      if (attempt === 1) return lastResult;
+      if (attempt === maxAttempts - 1) return lastResult;
     }
     await new Promise((r) => setTimeout(r, 1200));
   }
@@ -5278,7 +5330,7 @@ function homologPrices(env) {
 }
 function homologAllowed(env, user) {
   const list = String(env?.HOMOLOG_ADMIN_EMAILS || "").toLowerCase().split(/[,;\s]+/).filter(Boolean);
-  return list.length > 0 && list.includes(String(user?.email || "").toLowerCase());
+  return isConfiguredAdmin(env,user) && list.length > 0 && list.includes(String(user?.email || "").toLowerCase());
 }
 function homologStepCost(step, engine, P) {
   if (step === "t1_hand") return engine === "nbp" ? P.nbp_edit : P.flux2_edit;
@@ -5419,8 +5471,9 @@ async function handleHomologAction(action, body, ctx) {
   const statusUrl = normalizeFalQueueUrl(upData.status_url || upData.statusUrl) || buildQueueUrlFromRequestId(endpoint, upData.request_id || upData.requestId);
   const responseUrl = normalizeFalQueueUrl(upData.response_url || upData.responseUrl) || (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
   const media = extractMediaUrls(upData);
+  const pollUrl = await issuePollUrl(env, user.id, statusUrl, responseUrl);
   return jsonResponse({
-    ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
+    ...upData, ok: true, step, engine: endpoint, statusUrl: pollUrl, responseUrl, status_url: pollUrl,
     ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
     token: await nextToken(), spentUsd: done({}).spent, capUsd: tk.cap, stepCostUsd: cost, charged: 0,
   });
@@ -5851,6 +5904,8 @@ async function mockupFidelityCheck(body, falKey) {
     if (!m) continue;
     try {
       const p = JSON.parse(m[0]), t = (x) => x === true || String(x).toLowerCase() === "true", issues = [];
+      const bools = ["text_identical", "logo_or_brand_changed", "shape_proportions_changed", "colors_changed", "parts_added_or_removed", "invented_text_or_details", "looks_like_pasted_cutout", "product_floating_without_contact_shadow"];
+      if (!p || bools.some((k) => typeof p[k] !== "boolean") || !Number.isInteger(p.product_count) || p.product_count < 0 || typeof p.original_text !== "string" || typeof p.result_text !== "string") return { ok: true, inconclusive: true, skipped: "evidência de fidelidade incompleta — revisão visual" };
       if (!t(p.text_identical)) issues.push("texto do rótulo diferente do original");
       if (t(p.logo_or_brand_changed)) issues.push("marca/logotipo alterado");
       if (t(p.shape_proportions_changed)) issues.push("formato/proporções alterados");
@@ -5859,8 +5914,8 @@ async function mockupFidelityCheck(body, falKey) {
       if (t(p.invented_text_or_details)) issues.push("texto/detalhe inventado");
       if (t(p.looks_like_pasted_cutout)) issues.push("aparência de recorte colado");
       if (t(p.product_floating_without_contact_shadow)) issues.push("produto flutuando/sem sombra de contato");
-      if (Number(p.product_count) > 1) issues.push("mais de uma unidade do produto");
-      return { ok: issues.length === 0, issues, originalText: String(p.original_text || "").slice(0, 300), resultText: String(p.result_text || "").slice(0, 300), model, note: "auditoria por visão: NÃO substitui a revisão humana" };
+      if (p.product_count !== 1) issues.push("quantidade de unidades diferente de uma");
+      return { ok: issues.length === 0, inconclusive: false, issues, originalText: String(p.original_text || "").slice(0, 300), resultText: String(p.result_text || "").slice(0, 300), model, note: "auditoria por visão: NÃO substitui a revisão humana" };
     } catch (_) {}
   }
   return { ok: true, inconclusive: true, skipped: "visão indisponível" };
@@ -6049,13 +6104,10 @@ function v5UsdDecide(rows, cfg, run8) {
   for (const r of rows || []) { const p = v5UsdParse(r.step); if (!p) continue; pool += p.cost; if (p.run === run8) perRun += p.cost; }
   return { pool, perRun, over: Boolean((cfg.pool && pool > cfg.pool + 1e-9) || (cfg.run && perRun > cfg.run + 1e-9)) };
 }
-// v9.1: ADMINISTRADOR (mesma lista de me.js: ADMIN_EMAIL, ADMIN_EMAILS e o e-mail comercial padrão) NÃO sofre o teto de pool/produção (V5_USD_BUDGET/V5_USD_PER_RUN) — sem alterar variáveis no Cloudflare nem redeploy.
-// O livro de reservas continua sendo gravado (contabilidade/auditoria) e a proteção contra cobrança duplicada (token de sessão, regenToken, clientRun, guarda de duplo clique) permanece. Usuários comuns continuam sujeitos ao teto.
-function v5IsAdmin(env, user) {
-  const e = String(user?.email || "").trim().toLowerCase(); if (!e) return false;
-  return [env?.ADMIN_EMAIL, ...String(env?.ADMIN_EMAILS || "").split(/[,;\s]+/), "comercial@jcaatacadista.com"].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean).includes(e);
-}
+// Legacy admin budget exemption is restricted to explicitly configured authenticated IDs.
+function v5IsAdmin(env,user){return isConfiguredAdmin(env,user);}
 async function v5UsdReserve(env, user, tk, base, body) {
+  if (String(env?.V5_BUDGET_GUARD_STRICT || "") === "1") return strictV5Reserve(env, user, tk, base, body, (key) => v5JobPut(env, user.id, "usdpool", key, { state: "failed" }));
   if (v5IsAdmin(env, user)) {
     const cost = v5UsdCost(base, body), run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase();
     const key = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4) + "|" + base + "|" + run8 + "|" + Math.round(cost * 100);
@@ -6087,10 +6139,11 @@ async function handleV5Action(action, body, ctx) {
     }
     const token = await signV5Token(env, { uid: user.id, sec, layout, id: crypto.randomUUID() });
     if (!token) return jsonResponse({ error: "Segredo de assinatura ausente no servidor.", code: "V5_NO_SECRET" }, 500);
-    return jsonResponse({ ok: true, token, sec, layout, admin: v5IsAdmin(ctx.env, user), plan: v5BlockCount(sec, layout), actions: v5BlockCount(sec, layout).actions, creditsNeeded: need, charged: 0 });
+    return jsonResponse({ ok: true, token, sec, layout, admin: !strictV5Budget(env) && v5IsAdmin(ctx.env, user), plan: v5BlockCount(sec, layout), actions: v5BlockCount(sec, layout).actions, creditsNeeded: need, charged: 0 });
   }
   const tk = await verifyV5Token(env, body.token, user.id);
   if (!tk) return jsonResponse({ error: "Sessão do comercial V5.0 inválida ou expirada — gere novamente.", code: "V5_BAD_TOKEN" }, 400);
+  if (strictV5Budget(env) && v5RunId(body.clientRun) === "usdpool") return jsonResponse({error:"Identificador reservado.",code:"V5_BAD_RUN",charged:0},400);
   if (action === "v5_jobs") return jsonResponse({ ok: true, jobs: await v5JobList(env, user.id, body.clientRun, body.resume === true), charged: 0 });
   if (action === "v5_manifest") { // v8.3: manifesto da produção (roteiro, plano, voz, trilha, configurações) no PRÓPRIO nx_v5_jobs (coluna regen_token, texto) — sem migração, sem novo serviço; binários (locução/mockups) NÃO cabem aqui
     const mrun = v5RunId(body.clientRun); if (!mrun || mrun === "usdpool" || /\|regen$/.test(mrun)) return jsonResponse({ error: "clientRun inválido", code: "V5_BAD_RUN" }, 400);
@@ -6106,6 +6159,11 @@ async function handleV5Action(action, body, ctx) {
     } catch (_) { return jsonResponse({ ok: true, manifest: null, charged: 0 }); }
   }
   if (action === "v5_budget") { // v8.3.2: consulta PRÉVIA (somente leitura, sem reserva e sem custo) do saldo do orçamento em US$
+    if (strictV5Budget(env)) {
+      const d=await strictV5Snapshot(env,user,tk);
+      if (!d) return jsonResponse({ok:false,enabled:true,error:"Controle de orçamento indisponível.",code:"V5_USD_BUDGET",charged:0},402);
+      return jsonResponse({ok:true,enabled:true,strict:true,cap:d.cfg.pool,capRun:d.cfg.run,spentPool:d.spentPool,spentRun:d.spentRun,remainingPool:Math.max(0,d.cfg.pool-d.spentPool),remainingRun:Math.max(0,d.cfg.run-d.spentRun),charged:0});
+    }
     if (v5IsAdmin(env, user)) return jsonResponse({ ok: true, enabled: false, admin: true, charged: 0 });
     const cfg = v5UsdCfg(env); if (!cfg.pool && !cfg.run) return jsonResponse({ ok: true, enabled: false, charged: 0 });
     const rows = await v5UsdRows(env); if (!rows) return jsonResponse({ ok: false, enabled: true, error: "Controle financeiro indisponível.", code: "V5_USD_BUDGET", charged: 0 }, 402);
@@ -6168,7 +6226,7 @@ async function handleV5Action(action, body, ctx) {
   // v8.1: reserva de orçamento em US$ ANTES de qualquer cobrança/chamada paga
   const usd = await v5UsdReserve(env, user, tk, base, body);
   if (!usd.ok) {
-    const why = usd.why === "persist" ? "Controle financeiro indisponível (não foi possível registrar a reserva); nenhuma chamada paga foi feita." : `Orçamento autorizado esgotado: gasto estimado US$ ${usd.spentPool.toFixed(2)} (pool US$ ${usd.cfg.pool || "—"}; por produção US$ ${usd.cfg.run || "—"}) + passo ${step} US$ ${usd.cost.toFixed(2)}. Nenhuma chamada paga foi feita.`;
+    const why = usd.why === "config" ? "Orçamento ou estimativas autorizadas ausentes/vencidas; nenhuma chamada paga foi feita." : usd.why === "persist" ? "Controle financeiro indisponível (não foi possível registrar a reserva); nenhuma chamada paga foi feita." : `Orçamento autorizado esgotado: gasto estimado US$ ${usd.spentPool.toFixed(2)} (pool US$ ${usd.cfg.pool || "—"}; por produção US$ ${usd.cfg.run || "—"}) + passo ${step} US$ ${usd.cost.toFixed(2)}. Nenhuma chamada paga foi feita.`;
     return jsonResponse({ error: why, code: "V5_USD_BUDGET", usd: { spentPool: usd.spentPool ?? null, spentRun: usd.spentRun ?? null, cap: usd.cfg.pool || null, capRun: usd.cfg.run || null } }, 402);
   }
   let debited = 0;
@@ -6177,7 +6235,9 @@ async function handleV5Action(action, body, ctx) {
     if (!debit.ok) { if (usd.release) await usd.release(); return jsonResponse({ error: "Seus créditos acabaram! Recarregue seu saldo ou assine um plano para continuar gerando.", code: "INSUFFICIENT_CREDITS", credits: debit.newBalance }, 402); }
     debited = creditCost;
   }
+  let submittedToProvider = false;
   try {
+    if (usd.strict && isVideo) submittedToProvider = true; // includes potential upstream image upload; uncertain result holds reserve
     if (base === "video_b1") {
       const [f, l] = await Promise.all([homologHostImage(falKey, homologImg(body.firstFrameUrl)), homologHostImage(falKey, homologImg(body.lastFrameUrl))]);
       endpoint = HOMOLOG_VIDEO_ENGINES.kling3.endpoint;
@@ -6189,10 +6249,12 @@ async function handleV5Action(action, body, ctx) {
       endpoint = CLIP_MODEL_KLING26_PRO;
       payload = { prompt: base === "video_b2" ? P.video_b2 : base === "video_bp" ? P.video_bp : P.video_b3, start_image_url: await homologHostImage(falKey, homologImg(body.imageUrl)), duration: "5", generate_audio: false, negative_prompt: base === "video_b2" ? (isDemoScene ? V5_NEG_DEMO : V5_NEG_ACTION) : (base === "video_bp" || base === "video_b3") ? V5_NEG_PRODUCT_EXTRA + V5_NEG_HERO : V5_NEG_HERO };
     }
-    const up = await falFetch(endpoint, falKey, "POST", payload);
+    submittedToProvider = true;
+    const up = await falFetch(endpoint, falKey, "POST", payload, { singleAttempt: usd.strict === true });
     if (!up || !up.ok) {
       if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Falha ao iniciar passo V5.0");
-      if (usd.release) await usd.release(); // v8.1: não chegou a cobrar na fal — libera a reserva
+      if (usd.strict) return jsonResponse({error:"Envio não confirmado pelo fornecedor. A reserva foi mantida para conferência, sem nova tentativa automática.",code:"V5_USD_BUDGET",refundRequested:debited>0,refunded:debited>0?null:false,charged:debited>0?null:0},402);
+      if (usd.release) await usd.release(); // modo legado
       const errMsg = formatFalError(up?.data, "Falha ao iniciar passo do comercial V5.0.");
       const bal = isFalBalanceExhausted(up?.data);
       return jsonResponse({ error: `${errMsg} [HTTP ${Number(up?.status || 0)}]`, code: bal ? "FAL_BALANCE_EXHAUSTED" : "V5_UPSTREAM", refunded: debited > 0 }, bal ? 503 : 502);
@@ -6201,10 +6263,15 @@ async function handleV5Action(action, body, ctx) {
     const statusUrl = normalizeFalQueueUrl(upData.status_url || upData.statusUrl) || buildQueueUrlFromRequestId(endpoint, upData.request_id || upData.requestId);
     const responseUrl = normalizeFalQueueUrl(upData.response_url || upData.responseUrl) || (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
     const media = extractMediaUrls(upData);
+    if (usd.strict && !statusUrl && !(isVideo ? media.videoUrl : media.imageUrl)) {
+      if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Resposta sem identificador de job");
+      return jsonResponse({error:"Fornecedor não confirmou o job. Reserva mantida para conferência.",code:"V5_USD_BUDGET",refundRequested:debited>0,refunded:debited>0?null:false,charged:debited>0?null:0},402);
+    }
     if (isVideo && statusUrl && body.clientRun && salt > 0) await v5JobPut(env, user.id, v5RunId(body.clientRun).slice(0, 73) + "|regen", step.slice(0, 22) + "#" + Date.now().toString(36), { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null }); // v8.2: regeneração (salt) registrada em livro SEPARADO — nunca sobrescreve o job original
     else if (isVideo && statusUrl && body.clientRun) await v5JobPut(env, user.id, body.clientRun, step, { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null });
+    const pollUrl = await issuePollUrl(env, user.id, statusUrl, responseUrl);
     return jsonResponse({
-      ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
+      ...upData, ok: true, step, engine: endpoint, statusUrl: pollUrl, responseUrl, status_url: pollUrl,
       ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
       charged: debited, creditCost: debited, activity: P.activityId, demo: isDemoScene,
       ...(usd.enabled ? { usd: { estimadoPasso: usd.cost, spentPool: usd.spentPool, spentRun: usd.spentRun, cap: usd.cfg.pool || null, capRun: usd.cfg.run || null } } : {}),
@@ -6212,6 +6279,7 @@ async function handleV5Action(action, body, ctx) {
     });
   } catch (e) {
     if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Erro inesperado V5.0");
+    if (usd.strict && submittedToProvider) return jsonResponse({error:"Resultado do envio incerto. Reserva mantida para conferência.",code:"V5_USD_BUDGET",refundRequested:debited>0,refunded:debited>0?null:false,charged:debited>0?null:0},402);
     if (usd.release) await usd.release();
     return jsonResponse({ error: "Falha ao iniciar passo do comercial V5.0: " + String(e && e.message || e).slice(0, 200), code: "V5_ERROR", refunded: debited > 0 }, 502);
   }
@@ -6229,6 +6297,10 @@ export async function onRequestPost(context) {
     const body = await request.json();
     const rawAction = String(body.action || body.mode || body.task || "").trim().toLowerCase();
     const action = ACTION_ALIASES[rawAction] || rawAction;
+    // Trilha e transcrição são locais por decisão comercial; nenhum fallback tarifado.
+    if (action === "submit_music" || action === "transcribe_words") {
+      return jsonResponse({ok:false,error:"Use os motores locais de trilha e legenda.",code:"NX_LOCAL_RESOURCE_ONLY",charged:0},423);
+    }
     const sportStillKey = rawAction === "sport_scene_still" ? String(body.stillKey || "").trim() : ""; // v189: allowlist — o cliente só escolhe a chave, o prompt é montado aqui
     if (rawAction === "sport_scene_still" && !SPORT_STILLS[sportStillKey]) return jsonResponse({ error: "stillKey inválida.", code: "BAD_STILL_KEY" }, 400);
 
@@ -6480,203 +6552,30 @@ export async function onRequestPost(context) {
     }
 
     if (action === "poll") {
-      if (body.result && typeof body.result === "object") {
-        const media = extractMediaUrls(body.result);
-        return jsonResponse({
-          status: "COMPLETED",
-          result: body.result,
-          imageUrl: media.imageUrl,
-          image_url: media.imageUrl,
-          videoUrl: media.videoUrl,
-          video_url: media.videoUrl,
-          audioUrl: media.audioUrl,
-          audio_url: media.audioUrl,
-          textOutput: extractTextOutput(body.result),
-          chunks: body.result?.chunks || null,
-          customVoiceId: body.result?.custom_voice_id || body.result?.voice_id || null,
-          url: media.url,
-        });
+      const rawStatus = body.statusUrl || body.status_url || body.pollUrl || body.poll_url || body.url || body.queued?.statusUrl || body.queued?.status_url || "";
+      const rawResult = body.responseUrl || body.response_url || body.resultUrl || body.result_url || body.queued?.responseUrl || body.queued?.response_url || "";
+      const job = await authorizePoll(env, user.id, rawStatus, rawResult);
+      if (!job) return jsonResponse({error:"Consulta não autorizada para esta conta. Não reinicie a geração; contate o suporte para recuperar o job.",code:"NX_POLL_FORBIDDEN",charged:0},403);
+      // Somente GET no job comprovado. Estornos/fallbacks exigirão ledger transacional de jobs.
+      // Não aceitar body.result como prova de conclusão, nem charged/creditCost como valor de estorno.
+      const failed = (message) => jsonResponse({status:"FAILED",error:message+" Se houve débito, o suporte deve reconciliar o job antes de qualquer reenvio.",code:"NX_JOB_REVIEW_REQUIRED",refunded:false,reviewRequired:true},409);
+      const headers={Authorization:`Key ${falKey}`};
+      const stResp=await fetch(job.status,{method:"GET",headers,redirect:"error"});
+      if (!stResp.ok) return stResp.status>=500 || stResp.status===429
+        ? jsonResponse({error:"Fila temporariamente indisponível; consulte novamente.",code:"NX_POLL_TRANSIENT"},503)
+        : failed("Falha ao consultar a fila.");
+      const stJson=await stResp.json();
+      if (stJson?.status==="FAILED") return failed("Falha no processamento da mídia.");
+      if (stJson?.status==="COMPLETED") {
+        const resResp=await fetch(job.result,{method:"GET",headers,redirect:"error"});
+        if (!resResp.ok) return resResp.status>=500 || resResp.status===429
+          ? jsonResponse({error:"Resultado temporariamente indisponível.",code:"NX_POLL_TRANSIENT"},503)
+          : failed("Falha ao obter o resultado.");
+        const resJson=await resResp.json();
+        const media=extractMediaUrls(resJson);
+        return jsonResponse({status:"COMPLETED",result:resJson,imageUrl:media.imageUrl,image_url:media.imageUrl,videoUrl:media.videoUrl,video_url:media.videoUrl,audioUrl:media.audioUrl,audio_url:media.audioUrl,textOutput:extractTextOutput(resJson),chunks:resJson?.chunks||null,customVoiceId:resJson?.custom_voice_id||resJson?.voice_id||null,url:media.url});
       }
-
-      const rawStatusCandidates = [
-        body.statusUrl,
-        body.status_url,
-        body.pollUrl,
-        body.poll_url,
-        body.url,
-        body.queued?.statusUrl,
-        body.queued?.status_url,
-      ];
-
-      let statusUrl = "";
-      for (const cand of rawStatusCandidates) {
-        const norm = normalizeFalQueueUrl(cand);
-        if (norm) {
-          statusUrl = norm;
-          break;
-        }
-      }
-
-      if (!statusUrl) {
-        const reqId =
-          body.requestId ||
-          body.request_id ||
-          body.queued?.requestId ||
-          body.queued?.request_id ||
-          "";
-        const ep =
-          resolveModelCandidate(body) ||
-          body.queued?.endpoint ||
-          "fal-ai/birefnet";
-        statusUrl = buildQueueUrlFromRequestId(ep, reqId);
-      }
-
-      const rawResponseCandidates = [
-        body.responseUrl,
-        body.response_url,
-        body.resultUrl,
-        body.result_url,
-        body.queued?.responseUrl,
-        body.queued?.response_url,
-      ];
-      let responseUrl = "";
-      for (const cand of rawResponseCandidates) {
-        const norm = normalizeFalQueueUrl(cand);
-        if (norm) {
-          responseUrl = norm;
-          break;
-        }
-      }
-
-      if (!statusUrl) {
-        return jsonResponse({ error: "URL de consulta inválida." }, 400);
-      }
-
-      // v49: plano seguro assinado (nxfb) → nunca vai para a fal; se o job original já foi
-      // re-roteado por bloqueio do content checker, consulta o job de fallback no lugar dele.
-      const fbStatus = splitFallbackToken(statusUrl);
-      statusUrl = fbStatus.url;
-      let fbToken = fbStatus.token;
-      if (responseUrl) {
-        const fbResp = splitFallbackToken(responseUrl);
-        responseUrl = fbResp.url;
-        fbToken = fbToken || fbResp.token;
-      }
-      const origReqId = requestIdFromQueueUrl(statusUrl);
-      const reroutedJob = fbToken && origReqId ? await fallbackMapGet(env, origReqId) : null;
-      if (reroutedJob?.statusUrl) {
-        statusUrl = reroutedJob.statusUrl;
-        responseUrl = reroutedJob.responseUrl || "";
-      }
-
-      const tryContentReroute = async (errLike) => {
-        if (!fbToken || reroutedJob || !origReqId || !isContentFlagged(errLike)) return null;
-        const plan = await verifyFallbackPlan(env, fbToken, user.id);
-        if (!plan) return null;
-        const sub = await falFetch(plan.endpoint, falKey, "POST", plan.payload);
-        if (!sub || !sub.ok) return null;
-        const d = sub.data || {};
-        const fbStatusUrl = normalizeFalQueueUrl(d.status_url || d.statusUrl) || buildQueueUrlFromRequestId(plan.endpoint, d.request_id || d.requestId);
-        if (!fbStatusUrl) return null;
-        const fbResponseUrl = normalizeFalQueueUrl(d.response_url || d.responseUrl) || fbStatusUrl.replace(/\/status\/?$/, "");
-        await fallbackMapSet(env, origReqId, { statusUrl: fbStatusUrl, responseUrl: fbResponseUrl, endpoint: plan.endpoint, at: Date.now() });
-        return jsonResponse({
-          status: "IN_QUEUE",
-          queue_position: 0,
-          queuePosition: 0,
-          rerouted: true,
-          safeFallback: true,
-          engine: plan.endpoint,
-          reason: "content_checker",
-        });
-      };
-
-      const stResp = await fetch(statusUrl, {
-        method: "GET",
-        headers: { Authorization: `Key ${falKey}` },
-      });
-      const stJson = await stResp.json().catch(() => ({}));
-
-      if (!stResp.ok && stResp.status >= 400 && stResp.status < 500) {
-        const rr = await tryContentReroute(stJson);
-        if (rr) return rr;
-        const refundAmt = Number(body.charged ?? body.creditCost ?? 0);
-        if (refundAmt > 0) {
-          await refundUserCredits(env, user.id, refundAmt, "poll_error", formatFalError(stJson, "Falha ao consultar fila"));
-        }
-        return jsonResponse({
-          error: formatFalError(stJson, "Falha ao consultar fila na IA."),
-          refunded: refundAmt > 0,
-        }, 400);
-      }
-
-      if (stJson?.status === "FAILED") {
-        let failInfo = stJson;
-        if (fbToken && !reroutedJob && !isContentFlagged(stJson) && responseUrl) {
-          // o motivo do bloqueio costuma vir só no corpo do resultado
-          failInfo = await fetch(responseUrl, { method: "GET", headers: { Authorization: `Key ${falKey}` } })
-            .then((r) => r.json())
-            .catch(() => stJson);
-        }
-        const rr = await tryContentReroute(failInfo);
-        if (rr) return rr;
-        const refundAmt = Number(body.charged ?? body.creditCost ?? 0);
-        if (refundAmt > 0) {
-          await refundUserCredits(env, user.id, refundAmt, "job_failed", formatFalError(stJson, "Falha no processamento"));
-        }
-        return jsonResponse({
-          status: "FAILED",
-          error: formatFalError(stJson, "Falha no processamento da mídia."),
-          refunded: refundAmt > 0,
-        });
-      }
-
-      if (stJson?.status === "COMPLETED") {
-        const finalUrl = responseUrl || statusUrl.replace(/\/status\/?$/, "");
-        const resResp = await fetch(finalUrl, {
-          method: "GET",
-          headers: { Authorization: `Key ${falKey}` },
-        });
-        const resJson = await resResp.json().catch(() => ({}));
-
-        if (!resResp.ok) {
-          const rr = await tryContentReroute(resJson);
-          if (rr) return rr;
-          const errDetail = formatFalError(resJson, `Erro no resultado da IA (HTTP ${resResp.status})`);
-          const refundAmt = Number(body.charged ?? body.creditCost ?? 0);
-          if (refundAmt > 0) {
-            await refundUserCredits(env, user.id, refundAmt, "job_result_error", errDetail);
-          }
-          return jsonResponse({
-            status: "FAILED",
-            error: errDetail,
-            refunded: refundAmt > 0,
-          });
-        }
-
-        const media = extractMediaUrls(resJson);
-        return jsonResponse({
-          status: "COMPLETED",
-          ...(reroutedJob ? { safeFallback: true, engine: reroutedJob.endpoint } : {}),
-          result: resJson,
-          imageUrl: media.imageUrl,
-          image_url: media.imageUrl,
-          videoUrl: media.videoUrl,
-          video_url: media.videoUrl,
-          audioUrl: media.audioUrl,
-          audio_url: media.audioUrl,
-          textOutput: extractTextOutput(resJson),
-          chunks: resJson?.chunks || null,
-          customVoiceId: resJson?.custom_voice_id || resJson?.voice_id || null,
-          url: media.url,
-        });
-      }
-
-      return jsonResponse({
-        status: stJson?.status || "IN_QUEUE",
-        queue_position: stJson?.queue_position ?? 0,
-        queuePosition: stJson?.queue_position ?? 0,
-      });
+      return jsonResponse({status:stJson?.status||"IN_QUEUE",queue_position:stJson?.queue_position??0,queuePosition:stJson?.queue_position??0});
     }
 
     const isSceneKeyframe = action === "generate_angle" && body.sceneKeyframe === true; // v96: keyframe de cena (master + follow) via kontext
@@ -6778,7 +6677,6 @@ export async function onRequestPost(context) {
     let clipMeta = null;
     let sceneMeta = null;
     let ttsMeta = null;
-    let fallbackToken = ""; // v49: plano seguro assinado (content checker no resultado)
 
     if (action === "submit_scene" || action === "generate_angle") {
       usedEndpoint = action === "generate_angle" ? DEFAULT_SCENE_MODEL_EDIT : resolvedSceneModel;
@@ -6973,16 +6871,7 @@ export async function onRequestPost(context) {
       }
     }
 
-        // Bloqueio que só aparece no RESULTADO: plano seguro assinado vai junto do statusUrl
-        if (upstream?.ok && usedEndpoint !== SCENE_MODEL_NB_EDIT_LEGACY && safeSceneRefs.length) {
-          fallbackToken = await signFallbackPlan(env, {
-            uid: user.id,
-            exp: Math.floor(Date.now() / 1000) + FALLBACK_TTL_SEC,
-            kind: "image",
-            endpoint: SCENE_MODEL_NB_EDIT_LEGACY,
-            payload: buildLegacySafePayload(),
-          });
-        }
+        // Fallback durante poll suspenso até reserva e estorno idempotentes.
       } else if (usedEndpoint === "fal-ai/flux-pro/kontext" && resolvedImageUrl) {
         inputPayload = {
           prompt: finalScenePrompt,
@@ -7527,8 +7416,8 @@ export async function onRequestPost(context) {
       (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
 
     const directMedia = extractMediaUrls(upData);
-    // v49: token do plano seguro viaja no statusUrl (o frontend o devolve em cada poll)
-    const statusUrlOut = fallbackToken ? attachFallbackToken(statusUrl, fallbackToken) : statusUrl;
+    // P0: ticket de consulta vinculado ao usuário e ao par de URLs do fornecedor.
+    const statusUrlOut = await issuePollUrl(env, user.id, statusUrl, responseUrl);
 
     const regenTokenOut = action === "submit_clip" ? await signRegenToken(env, user.id, regenKey) : "";
     return jsonResponse({
@@ -7536,7 +7425,7 @@ export async function onRequestPost(context) {
       ...(regenTokenOut ? { regenToken: regenTokenOut, regenKey } : {}),
       engine: usedEndpoint,
       statusUrl: statusUrlOut,
-      ...(fallbackToken ? { status_url: statusUrlOut, safeFallbackArmed: true } : {}),
+      status_url: statusUrlOut,
       responseUrl,
       ...(directMedia.imageUrl ? { imageUrl: directMedia.imageUrl, image_url: directMedia.imageUrl } : {}),
       ...(directMedia.videoUrl ? { videoUrl: directMedia.videoUrl, video_url: directMedia.videoUrl } : {}),

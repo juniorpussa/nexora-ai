@@ -1,0 +1,27 @@
+# NEXORA.AI — candidato único de homologação
+**Status: Pendente de implantação comercial.** Base de produção preservada. Não executar APIs pagas antes de autorização explícita do proprietário e confirmação de tarifa/teto. Esta branch não deve ser mesclada em main antes de concluir os critérios abaixo.
+
+## O que o candidato agrega
+Budget Guard (reserva atômica opt-in), Quality Lock (congelamento/EOF), Action Quality (sequências/movimento consultivo, opt-in), Smart Cache (mockup premium por conta + SHA-256 da fonte exata + direção/contexto/versão, somente parecer explicitamente aprovado, TTL 24 h), trava de ambiente de homologação. Mantém motores, vozes, estilos e preços atuais. Não reprocessa a biblioteca aprovada. O cache antigo nxMockCache não é importado, pois não traz evidência de conta, fonte exata e contexto. O cache V5 de clipes/retomada legado permanece; não alegar isolamento completo de todo o navegador ou reutilização automática universal de vídeos.
+
+## Preview sem gastos
+- Branch separada da main, sem deploy comercial automático pretendido. Qualquer preview do candidato nasce em modo `locked` quando não houver NEXORA_RELEASE_MODE; a middleware Cloudflare Pages deve ser verificada IMEDIATAMENTE após o build. Não contém chaves do provedor.
+- Permite arquivos estáticos, /api/me GET sem token (configuração pública) e get_options/sanitize_script/select_prompt locais. Bloqueia demais APIs, incluindo checkout, redes sociais, webhooks, geração e upload de mídia. Testar HTTP 423 numa solicitação simulada, SEM chaves de provedor no preview locked; confirmar que nenhum serviço externo foi acionado. Verificar todas as rotas reais e prévias de domínio de produção.
+- O modo 'live' requer explicitamente NEXORA_RELEASE_MODE=live e NEXORA_RELEASE_HOST (host exato HTTPS de produção). Não configurar até a homologação e testes de segurança/pagamento.
+- O modo `pilot-v5` exige NEXORA_RELEASE_MODE=pilot-v5; NEXORA_PILOT_HOST (host exato HTTPS do preview); NEXORA_PILOT_USER_ID (UID do proprietário na base isolada); V5_BUDGET_GUARD_STRICT=1; V5_USD_BUDGET e V5_USD_PER_RUN; V5_BUDGET_RATES_JSON conforme docs/budget-guard-staging.md; NEXORA_PILOT_STEPS lista EXATA separada por vírgula. Sem configuração, não libera geração. Cada solicitação piloto valida o usuário autenticado no Supabase. Usar banco e credenciais de teste isolados, fornecedor com limite próprio, nenhum segredo no código. Não confiar no preview, no cabeçalho de intenção ou no cache local como segurança suficiente para o lançamento público.
+- Piloto permite somente etapas V5 isoladas autorizadas; não libera montagem paga completa, visão/locução avulsas nem Creative Studio. Antes de habilitar tráfego comercial, o orçamento estrito deve cobrir todos os endpoints pagos, ou eles permanecerão fechados. O lock não elimina a necessidade de revisar roles/RLS, armazenamento, créditos, idempotência/estorno, URLs de polling e concorrência global.
+
+## Caminho mais barato até o teste real (uma etapa por vez)
+1. Com preview bloqueado: notebook, login/configuração de teste, apresentação, navegação, importação de imagem, visibilidade das telas e encaminhamentos, reedição de MP4 existente sem geração. Verificar se não há chamadas pagas. Usar demos aprovadas, não gerar novas. Homologar Chromium real (não disponível no executor).
+2. Configurar Supabase de homologação e aplicar nx_v5_jobs.sql (se ausente) + nx_v5_budget_guard.sql; verificar papéis RPC e ledger com orçamento ZERO. Testar usuário distinto e acesso não autenticado. Checar saldo no fornecedor e tabela de preço vigente real; não tratar tarifas antigas do projeto como preço atual.
+3. Proprietário aprova teto nominal e uma etapa `mockup:0` (Nano Banana Pro, foto original/limpa de um relógio ou produto simples), sem retentativa. Conferir rótulo, cor, marca e dimensões, confrontar fatura/reserva real. Se reprovado, parar e investigar.
+4. Após aprovação dessa imagem, um passo `video_bp:0` (Kling 2.6 Pro, 5 s), imagem aprovada como referência, sem áudio do fornecedor. Confirmar movimento, rótulo, ausência de deformações, arquivos/ledger. Usar o custo real da etapa anterior antes de liberar a próxima.
+5. Montar localmente com clipes aprovados, trilha e narração existentes; executar auditores de áudio, congelamento, movimento e diversidade. Só então autorizar um comercial de 10 s e um criativo de imagem de ponta a ponta, usando conta e pagamentos de teste, preço confirmado e teto total. Não publicar anúncios automaticamente.
+6. Segurança do Studio/Creative, biblioteca privada/RLS, isolamento de conta, checkout test mode e webhook idempotente, login/logoff, mobile e internacionalização. Lançar apenas depois de evidências; restaurar main/flags se houver falha.
+
+## Reproduzir
+- node tests/run.js
+- node tests/v5-budget-guard-sql.cjs e node tests/v5-budget-guard-server.cjs (PGlite local)
+- node tests/smart-cache.cjs, node tests/release-gate.cjs, node tests/action-audit.cjs, node tests/freeze-quality.cjs
+- node tools/predeploy.cjs (inclui suites que exigem Chromium local; falha/bloqueio nunca equivale a aprovação).
+- Para testes isolados no piloto, o handler existente v5_start (durationSec 10, plano permitido) emite token; v5_budget consulta saldo; v5_step (token, step, imageUrl, theme, kind, x-nx-intent=user) solicita a única etapa indicada; poll recupera o job. Realizar pela sessão autenticada do proprietário com instrumento de teste; nunca colar tokens em logs/chats. Conservar recibo de solicitação e reconciliar fatura. Não repetir status incerto.

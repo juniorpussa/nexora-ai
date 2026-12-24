@@ -245,6 +245,24 @@ eval(fs.readFileSync(path.join(__dirname, "router.inc.js"), "utf8")); // roteado
 eval(fs.readFileSync(path.join(__dirname, "quality.inc.js"), "utf8")); // matriz 100 pts / storyboard
 eval(fs.readFileSync(path.join(__dirname, "modular.inc.js"), "utf8")); // modular 5x2s
 eval(fs.readFileSync(path.join(__dirname, "ugc.inc.js"), "utf8")); // UGC superproducao
+section("Congelamento MP4 — auditoria compartilhada, EOF e regressão das demos (local)");
+{
+  const r = cp.spawnSync(process.execPath, [path.join(__dirname, "freeze-quality.cjs")], { encoding: "utf8", timeout: 120000 });
+  const m = /(\d+) passaram • (\d+) falharam/.exec(r.stdout || "");
+  ok("detector compartilhado de congelamentos (" + (m ? m[1] : "?") + " verificações)", r.status === 0 && !!m && Number(m[1]) >= 16 && Number(m[2]) === 0, (r.stdout || "") + (r.stderr || ""));
+}
+section("Sequências de ação e movimento independente (auditoria offline)");
+{
+  const r = cp.spawnSync(process.execPath, [path.join(__dirname, "action-audit.cjs")], { encoding: "utf8", timeout: 120000 });
+  const m = /(\d+) passaram • (\d+) falharam/.exec(r.stdout || "");
+  ok("auditoria de ação consultiva (" + (m ? m[1] : "?") + " verificações)", r.status === 0 && !!m && Number(m[1]) >= 19 && Number(m[2]) === 0, (r.stdout || "") + (r.stderr || ""));
+}
+section("Smart Cache e trava de homologação (local)");
+for (const [file,min] of [["smart-cache.cjs",17],["release-gate.cjs",12]]) {
+  const r = cp.spawnSync(process.execPath,[path.join(__dirname,file)],{encoding:"utf8",timeout:120000});
+  const m = /(\d+) passaram • (\d+) falharam/.exec(r.stdout||"");
+  ok(file + " ("+(m?m[1]:"?")+" verificações)",r.status===0&&!!m&&Number(m[1])>=min&&Number(m[2])===0,(r.stdout||"")+(r.stderr||""));
+}
 eval(fs.readFileSync(path.join(__dirname, "v75.inc.js"), "utf8")); // V7.5 anti-regressao
 eval(fs.readFileSync(path.join(__dirname, "v76cart.inc.js"), "utf8")); // V7.6.1 validacao contextual
 eval(fs.readFileSync(path.join(__dirname, "v79.inc.js"), "utf8")); // V7.9

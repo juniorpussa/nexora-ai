@@ -1108,9 +1108,9 @@ html.nx-landing-on #nxRecBar{display:none!important}
 <link rel="preload" href="./fonts/ui/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="./fonts/ui/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" id="nxCinFonts" href="./fonts/ui/ui-fonts.css?v=36" />
-<link rel="stylesheet" href="./nexora-cinema-skin.css?v=67" />
-<link rel="stylesheet" href="./nexora-landing-premium.css?v=67" />
-<link rel="stylesheet" href="./nexora-login.css?v=4" />
+<link rel="stylesheet" href="./nexora-cinema-skin.css?v=68" />
+<link rel="stylesheet" href="./nexora-landing-premium.css?v=71" />
+<link rel="stylesheet" href="./nexora-login.css?v=5" />
 <script>/* NEXORA skin — pré-estado síncrono (evita deslocamento de layout): define as classes de landing/sessão antes da primeira pintura */(function(){var d=document.documentElement,c=d.classList,l=false;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.+-auth-token$/.test(k)&&localStorage.getItem(k)){l=true;break;}}if(localStorage.getItem("nxSideCollapsed")==="1")c.add("nx-side-collapsed");}catch(e){}c.add("nx-pre","nx-side","nx-clean");var e=false;try{e=sessionStorage.getItem("nxStudioEntered")==="1"}catch(x){}if(l)c.add("nx-logged");if(!l||!e)c.add("nx-landing-on");setTimeout(function(){c.remove("nx-pre");},5000);})();</script>
 <style id="nx-studio-iphone-style">
 #stage .nx-studio-iphone { display:contents; }
@@ -1177,6 +1177,59 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
 
 html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > .phone-frame-ghost::before {
     display:none!important;
+}
+
+/* Superprodução: manter moldura 9:16, timeline e CTA juntos na área útil.
+   Só a prévia vazia tem altura limitada à janela; resultados com downloads
+   preservam seu fluxo e controles. Em telas baixas, a página rola normalmente. */
+html:has(.mode-btn.active[data-mode="video"]) #stage :is(.nx-studio-iphone--empty,.nx-studio-iphone--result) {
+    width:min(270px,100%);
+    padding:24px 8px 16px;
+    border-radius:32px;
+}
+html:has(.mode-btn.active[data-mode="video"]) #stage :is(.nx-studio-iphone--empty,.nx-studio-iphone--result)::before {
+    top:5px;
+    height:15px;
+}
+html:has(.mode-btn.active[data-mode="video"]) .preview-col > .card:has(> #stage > .empty-hero > .nx-studio-iphone--empty) {
+    max-height:none;
+    overflow:visible;
+}
+html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-hero > .nx-studio-iphone--empty) {
+    min-height:0!important;
+    padding:12px!important;
+}
+@media (min-width:1081px) and (min-height:590px) {
+    /* 100px: topo sticky + folga abaixo; cabeçalho, timeline e CTA
+       mantêm suas alturas naturais e somente o palco ocupa o restante. */
+    html:has(.mode-btn.active[data-mode="video"]) .preview-col > .card:has(> #stage > .empty-hero > .nx-studio-iphone--empty) {
+        display:flex;
+        flex-direction:column;
+        height:min(790px,calc(100vh - 100px));
+        height:min(790px,calc(100dvh - 100px));
+    }
+    html:has(.mode-btn.active[data-mode="video"]) .preview-col > .card:has(> #stage > .empty-hero > .nx-studio-iphone--empty) > :is(.step-header,.nx-timeline,#nxQuickSummaryBox) {
+        flex:none;
+    }
+    html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-hero > .nx-studio-iphone--empty) {
+        flex:1 1 0;
+        container-type:size;
+    }
+    html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty {
+        /* Fallback por viewport; cqh mede a altura interna real do palco.
+           Moldura: 42px verticais, 18px horizontais; 4px de folga. */
+        width:min(270px,100%,max(90px,calc((100vh - 350px) * .5625)));
+        width:min(270px,100%,max(0px,calc((100cqh - 46px) * .5625 + 18px)));
+    }
+    html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--result {
+        width:min(270px,100%,max(128px,calc((100vh - 350px) * .5625)));
+        width:min(270px,100%,max(128px,calc((100dvh - 350px) * .5625)));
+    }
+}
+@media (min-width:1081px) and (max-height:589px) {
+    html:has(.mode-btn.active[data-mode="video"]) .preview-col:has(#stage > .empty-hero > .nx-studio-iphone--empty) {
+        position:static!important;
+    }
 }
 </style>
 </head>
@@ -1493,7 +1546,22 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
                   <div class="nx-dual-lbl">Ângulo 2: Lateral / Detalhe 3D<span>Referência 3D do vídeo</span></div>
                 </div>
               </div>
-              <button type="button" class="btn-quick-bg" id="btnQuickRemoveBg" disabled>✂️ Remover Fundo (PNG)</button>
+              <button type="button" class="btn-quick-bg" id="btnQuickRemoveBg" disabled>✂️ Recortar localmente (PNG)</button>
+              <button type="button" class="btn-quick-bg" id="btnLocalEnhance" disabled>Melhorar nitidez localmente</button>
+              <a class="btn-quick-bg" href="/pilot-background.html" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:center;text-decoration:none">Recorte local (motor gratuito)</a>
+              <style>#nxFidelityPanel[hidden],#btnFidelityReview[hidden]{display:none!important}</style>
+              <details id="nxFidelityPanel" hidden>
+                <summary>Verificar fidelidade do produto</summary>
+                <label for="nxFidelityBrand">Marca esperada (opcional)</label>
+                <input id="nxFidelityBrand" type="text" maxlength="80" autocomplete="off">
+                <label for="nxFidelityGrams">Peso esperado em gramas (opcional)</label>
+                <input id="nxFidelityGrams" type="number" min="0.001" max="1000000" step="any">
+                <label><input type="checkbox" id="nxFidelityComparable"> Mesmo ângulo, ambas com máscara de recorte</label>
+                <button type="button" id="btnFidelityCheck" class="btn-quick-bg">Comparar localmente</button>
+                <button type="button" id="btnFidelityRestore" class="btn-quick-bg">Restaurar referência</button>
+                <button type="button" id="btnFidelityReview" class="btn-quick-bg" hidden>Confirmar revisão visual</button>
+                <p id="nxFidelityStatus" role="status" aria-live="polite"></p>
+              </details>
               <button type="button" class="btn-quick-bg" id="btnGen3Angles" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981,#059669);color:#04130d;font-weight:800;border:none;">✨ Gerar Imagem Hero PNG</button>
             </div>
 
@@ -1761,6 +1829,7 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
             </select>
             <button type="button" class="btn-rand" id="btnRandImg">🎲 Sortear</button>
           </div>
+          <p style="font-size:13px;color:var(--text-soft)">FLUX local cria o cenário, sem pessoas ou nova perspectiva do produto. Use o PNG transparente aprovado e revise a composição final.</p>
           <div class="preset-grid" id="imgPresetGrid"></div>
         </section>
 
@@ -1931,6 +2000,11 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
                   <label for="inlineVoiceScript">Roteiro / Narração</label>
                   <textarea id="inlineVoiceScript" placeholder="1º escreva o produto acima e clique em '✨ Gerar Narração Persuasiva', ou digite sua narração aqui..."></textarea>
                   <div class="char-meta"><span id="inlineCharCount">0 caracteres</span><span id="inlineVoiceReadyTag" style="color:#86efac;"></span></div>
+                  <div class="action-inline">
+                    <button type="button" class="btn-rand" id="btnMainPrepareVoice">Abrir narração atual</button>
+                    <button type="button" class="btn-rand" id="btnMainSyncLocal">Sincronizar legendas localmente</button>
+                  </div>
+                  <div id="mainLocalCaptionStatus" role="status" class="char-meta">Use sua voz atual; a legenda é sincronizada sem API paga.</div>
                 </div>
               </div>
             </div>
@@ -2043,6 +2117,16 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
               </div>
             </div>
 
+            <div class="req-box">
+              <small>A voz paga atual da NEXORA permanece no módulo Narração PT-BR. Use o botão de envio da narração gerada ao vídeo importado; não é necessário baixar e reenviar o MP3.</small>
+              <div id="labVoiceReady" role="status">Nenhuma narração do Studio selecionada.</div>
+              <button type="button" class="btn-rand" id="btnLabOpenVoice">Abrir catálogo de vozes atuais</button>
+              <label for="labLocalVoiceFile">Ou reutilizar uma narração já salva (opcional)</label>
+              <input type="file" id="labLocalVoiceFile" accept="audio/*" />
+              <button type="button" class="btn-rand" id="btnLabSyncLocal">Sincronizar legendas no motor local</button>
+              <small id="labSyncLocalStatus" role="status">Legendas sem cobrança de API, pelo motor Faster-Whisper do notebook.</small>
+              <details><summary>Importar legendas previamente sincronizadas (opcional)</summary><label for="labLocalCaptionFile">JSON da mesma narração</label><input type="file" id="labLocalCaptionFile" accept=".json,application/json" /></details>
+            </div>
             <details class="adv-panel" id="cloneCardLab">
               <summary>🧬 Opcional: Clonar Voz Própria (MiniMax) — você já tem 60 vozes prontas acima</summary>
               <div class="clone-row">
@@ -2160,10 +2244,10 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
 
         <!-- PRIMARY ACTION BUTTONS -->
         <button type="button" class="btn-generate" id="btnBuild">🎬 Gerar Superprodução (10s • 6 Cortes Dinâmicos)</button>
-        <button type="button" class="btn-generate hidden" id="btnRunVideoLab">🧪 Aplicar Narração + Legendas no Vídeo Importado (Zero Custo Vídeo)</button>
-        <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Cinema (Nano Banana)</button>
+        <button type="button" class="btn-generate hidden" id="btnRunVideoLab">Aplicar voz salva e legendas locais</button>
+        <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Local (FLUX)</button>
         <button type="button" class="btn-generate hidden" id="btnGenVoice">🎙️ Gerar Narração PT-BR (10s • Voz Masculina)</button>
-        <button type="button" class="btn-generate hidden" id="btnRunRemoveBg">✂️ Remover Fundo e Gerar PNG Transparente</button>
+        <button type="button" class="btn-generate hidden" id="btnRunRemoveBg">✂️ Recortar localmente e gerar PNG transparente</button>
       </div>
 
       <!-- RIGHT STICKY PREVIEW STAGE -->
@@ -2222,6 +2306,7 @@ html:has(.mode-btn.active[data-mode="video"]) #stage .nx-studio-iphone--empty > 
 
   <canvas id="renderCanvas" width="1080" height="1920" style="display:none;"></canvas>
 
+  <script src="./nexora-local-fidelity.js?v=1"></script>
   <script>
     const DNA_POOLS = {
       castVariants: [
@@ -3753,6 +3838,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     let savedVoiceUrl = "";
     let savedVoiceScriptText = "";
     let savedWhisperChunks = null;
+    let mainCaptionBinding = null;
     let activeVideoBlobUrl = "";
     let activeRunController = null;
     // v7.2: toda interrupção da execução registra a CAUSA (cancelamento do usuário, teto de tempo, saldo, troca de foto) — ABORTED_RUN deixa de ser um erro mudo
@@ -3889,14 +3975,63 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       updateInlineVoiceUI();
     });
     inlineVoiceGender.addEventListener("change", () => populateVoiceSelectWithCloneLabel(inlineVoiceStyle, inlineVoiceGender.value));
-    inlineVoiceScript.addEventListener("input", (ev) => { if (ev && ev.isTrusted) { /* v8.7: edição HUMANA = roteiro manual imutável; cancela refinamento automático/assíncrono e reparos automáticos */ inlineVoiceScript.dataset.autoGen = "0"; inlineVoiceScript.dataset.nxManual = "1"; window.__nxManualScript = { text: inlineVoiceScript.value, at: Date.now() }; } savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; if (inlineVoiceScript.value.trim()) enableVideoVoiceover.checked = true; updateInlineVoiceUI(); });
+    [inlineVoiceGender,inlineVoiceStyle,inlineVoiceSpeed].forEach(el=>el?.addEventListener("change",()=>{
+      if(!savedVoiceBuf)return;
+      savedVoiceBuf=null;savedVoiceUrl="";savedVoiceScriptText="";savedWhisperChunks=null;mainCaptionBinding=null;savedVoiceMeta="";
+      document.getElementById("mainLocalCaptionStatus").textContent="Seleção de voz alterada. Use a narração correspondente; nenhuma síntese automática.";
+      updateInlineVoiceUI();
+    }));
+    inlineVoiceScript.addEventListener("input", (ev) => { if (ev && ev.isTrusted) { /* v8.7: edição HUMANA = roteiro manual imutável; cancela refinamento automático/assíncrono e reparos automáticos */ inlineVoiceScript.dataset.autoGen = "0"; inlineVoiceScript.dataset.nxManual = "1"; window.__nxManualScript = { text: inlineVoiceScript.value, at: Date.now() }; } savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null; if (inlineVoiceScript.value.trim()) enableVideoVoiceover.checked = true; updateInlineVoiceUI(); });
     btnAutoInlineScript.addEventListener("click", () => {
       const prod = (typeof requireProductNameForScript === "function" && requireProductNameForScript(inlineProductName, "inlineProdReqBox", "inlineProdErr")) || (inlineProductName && inlineProductName.value.trim());
       if (!prod) return;
-      savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
+      savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null;
       enableVideoVoiceover.checked = true;
       inlineVoiceScript.value = buildAidaScript(prod, Number(minDuration.value) || 10);
       updateInlineVoiceUI();
+    });
+
+    document.getElementById("btnMainPrepareVoice").addEventListener("click", () => {
+      studioVoiceScript.value = inlineVoiceScript.value.trim();
+      studioProductName.value = inlineProductName.value;
+      studioVoiceDuration.value = minDuration.value;
+      studioGender = inlineVoiceGender.value;
+      btnGenderMale.classList.toggle("active",studioGender==="male");
+      btnGenderFemale.classList.toggle("active",studioGender==="female");
+      populateVoiceSelectWithCloneLabel(studioVoiceStyle,studioGender);
+      studioVoiceStyle.value=inlineVoiceStyle.value;
+      if(!Array.from(studioVoiceSpeed.options).some(o=>o.value===inlineVoiceSpeed.value)){
+        const opt=new Option(inlineVoiceSpeed.selectedOptions[0]?.textContent||inlineVoiceSpeed.value,inlineVoiceSpeed.value);
+        studioVoiceSpeed.add(opt);
+      }
+      studioVoiceSpeed.value=inlineVoiceSpeed.value;
+      updateStudioVoiceUI();
+      setMode("voice");
+    });
+    document.getElementById("btnMainSyncLocal").addEventListener("click", async () => {
+      const buf=savedVoiceBuf, script=inlineVoiceScript.value.trim();
+      const status=document.getElementById("mainLocalCaptionStatus"), btn=document.getElementById("btnMainSyncLocal");
+      if(!buf||!script||script!==savedVoiceScriptText.trim()){status.textContent="Use a saída da narração atual para este roteiro.";return;}
+      if(preparedMainCaptions(buf,script)){status.textContent="Legendas locais já sincronizadas para esta voz.";return;}
+      btn.disabled=true;
+      let ac;
+      try {
+        status.textContent="Aguardando Faster-Whisper local...";
+        const blob=new Blob([buf],{type:"application/octet-stream"});
+        const language=(document.documentElement.lang||"pt").toLowerCase().split("-")[0];
+        // Abre a janela no clique, antes de qualquer await.
+        const AC=window.AudioContext||window.webkitAudioContext; ac=new AC();
+        const resumed=ac.state==="suspended"?ac.resume():Promise.resolve();
+        const promise=window.NX_LOCAL_CAPTION.request(blob,["en","es"].includes(language)?language:"pt");
+        const doc=await promise;
+        await resumed;
+        const validated=await window.NX_LOCAL_CAPTION.load(blob,doc,ac,true);
+        if(savedVoiceBuf!==buf||inlineVoiceScript.value.trim()!==script||savedVoiceScriptText.trim()!==script)throw Error("A voz ou o roteiro mudou; sincronize novamente.");
+        mainCaptionBinding={buf,text:script,chunks:validated.chunks};
+        savedWhisperChunks=validated.chunks;
+        status.textContent=validated.chunks.length+" palavras sincronizadas nesta voz. Nenhuma API de legenda.";
+      }catch(e){status.textContent=e.message;}
+      finally{if(ac)try{await ac.close();}catch{}btn.disabled=false;}
     });
 
     function setMode(mode) {
@@ -4235,13 +4370,29 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
             const c = document.createElement("canvas");
             c.width = w; c.height = h;
             c.getContext("2d").drawImage(img, 0, 0, w, h);
-            const out = c.toDataURL("image/jpeg", 0.92);
-            resolve({ dataUrl: out, base64: out.split(",")[1] || "", mime: "image/jpeg" });
+            const mime = file.type === "image/png" || file.type === "image/webp" ? "image/png" : "image/jpeg";
+            const out = c.toDataURL(mime, 0.92);
+            resolve({ dataUrl: out, base64: out.split(",")[1] || "", mime });
           };
           img.src = dataUrl;
         };
         r.readAsDataURL(file);
       });
+    }
+
+    async function detectActualAlpha(dataUrl) {
+      if (!/^data:image\/(png|webp);base64,/i.test(dataUrl)) return false;
+      let bmp;
+      try {
+        bmp=await createImageBitmap(await (await fetch(dataUrl)).blob());
+        if (bmp.width*bmp.height>12000000) return false;
+        const c=document.createElement("canvas");c.width=bmp.width;c.height=bmp.height;
+        const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(bmp,0,0);
+        const data=g.getImageData(0,0,c.width,c.height).data;
+        let transparent=false, visible=false;
+        for(let i=3;i<data.length;i+=4){if(data[i]<250)transparent=true;if(data[i]>0)visible=true;if(transparent&&visible)break;}
+        c.width=c.height=1;return transparent&&visible;
+      }catch{return false;}finally{bmp?.close();}
     }
 
     function detectWhiteCatalogBg(dataUrl) {
@@ -4311,7 +4462,80 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
 
     let uploadedDataUrl = "";
     let uploadedIsTransparent = false;
-    window.setUploadedProduct = setUploadedProduct; function setUploadedProduct(dataUrl, base64, mime, isTransparent = false, hasWhiteBg = false) {
+    const fidelityTracker = window.NX_LOCAL_FIDELITY?.createTracker();
+    const fidelityPanel = document.getElementById("nxFidelityPanel");
+    const fidelityStatus = document.getElementById("nxFidelityStatus");
+    const fidelityCheck = document.getElementById("btnFidelityCheck");
+    const fidelityRestore = document.getElementById("btnFidelityRestore");
+    const fidelityReview = document.getElementById("btnFidelityReview");
+    const fidelityInputs = ["nxFidelityBrand", "nxFidelityGrams", "nxFidelityComparable"].map(id => document.getElementById(id));
+    let fidelityError = "";
+    function refreshFidelity() {
+      if (!fidelityTracker || !fidelityPanel) return;
+      const pair = fidelityTracker.pair(), current = fidelityTracker.current();
+      const {report, pending, attempted, reviewed} = current;
+      fidelityPanel.hidden = !pair;
+      fidelityCheck.disabled = !pair || pending;
+      fidelityRestore.disabled = !pair || pending;
+      fidelityInputs.forEach(el => el.disabled = pending);
+      fidelityReview.hidden = !report || report.verdict === "alert" || pending || reviewed;
+      // Existing Hero/hand gate is independent; triage never marks the Hero as approved.
+      if (pending) fidelityStatus.textContent = "Compare as duas fotos na janela do motor local.";
+      else if (fidelityError) fidelityStatus.textContent = fidelityError;
+      else if (report) {
+        fidelityStatus.textContent = (report.verdict === "alert" ? "Bloqueado: " + report.alerts.join("; ") :
+          report.verdict === "review" ? "Revisão necessária." : "Nenhum alerta nos critérios examinados.") +
+          (report.review.length ? " " + report.review.join("; ") : "") +
+          (reviewed ? " Revisão visual confirmada; aprovação Hero ainda independente." : " Confira rótulo, bordas, unidades e mãos.");
+      } else fidelityStatus.textContent = attempted ? "Comparação não concluída; faça nova triagem ou restaure a referência." :
+        "Compare o resultado com a referência carregada, sem API paga. A verificação não certifica o Hero.";
+    }
+    function fidelityPreflight() {
+      if (!fidelityTracker?.blocked()) return true;
+      fidelityPanel.hidden = false;
+      fidelityPanel.open = true;
+      stage.textContent = "Fidelidade pendente ou alerta detectado. Revise ou restaure a referência antes da geração.";
+      return false;
+    }
+    fidelityInputs.forEach(el => el?.addEventListener("change", () => {
+      fidelityTracker?.invalidate(); fidelityError = ""; refreshFidelity();
+      if (!activeRunController && !window.__nxHeroGenPromise) setAllButtonsDisabled(false);
+    }));
+    fidelityCheck?.addEventListener("click", async () => {
+      if (!fidelityTracker || activeRunController || window.__nxHeroGenPromise) return;
+      const pair = fidelityTracker.pair();
+      if (!pair) return;
+      const ticket = fidelityTracker.begin();
+      fidelityError = ""; refreshFidelity(); setAllButtonsDisabled(false);
+      try {
+        const report = await window.NX_LOCAL_FIDELITY.request(pair, {
+          brand: fidelityInputs[0].value, grams: fidelityInputs[1].value, comparable: fidelityInputs[2].checked
+        });
+        if (!fidelityTracker.finish(ticket, report)) return;
+      } catch (e) {
+        if (fidelityTracker.finish(ticket, null)) fidelityError = e.message || "Triagem local não concluída.";
+      } finally {
+        refreshFidelity();
+        if (!activeRunController && !window.__nxHeroGenPromise) setAllButtonsDisabled(false);
+      }
+    });
+    fidelityReview?.addEventListener("click", () => {
+      if (window.confirm("Confirma que revisou visualmente o rótulo, bordas, unidade do produto e ausência de mãos? Isto não aprova o Hero.")) {
+        fidelityTracker?.confirm(); refreshFidelity();
+        if (!activeRunController && !window.__nxHeroGenPromise) setAllButtonsDisabled(false);
+      }
+    });
+    fidelityRestore?.addEventListener("click", async () => {
+      const pair = fidelityTracker?.pair();
+      if (!pair || activeRunController || window.__nxHeroGenPromise) return;
+      const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/i.exec(pair.reference);
+      if (!m) return;
+      const [alpha, white] = await Promise.all([detectActualAlpha(pair.reference), detectWhiteCatalogBg(pair.reference)]);
+      if (uploadedDataUrl !== pair.candidate || fidelityTracker.pair()?.reference !== pair.reference) return;
+      setUploadedProduct(pair.reference, m[2], m[1], alpha, white);
+      if (!activeRunController && !window.__nxHeroGenPromise) setAllButtonsDisabled(false);
+    });
+    window.setUploadedProduct = setUploadedProduct; function setUploadedProduct(dataUrl, base64, mime, isTransparent = false, hasWhiteBg = false, derived = false) {
       thumbPreview.src = dataUrl;
       thumbPreview.style.display = "block";
       thumbPreview.classList.toggle("checker-bg", isTransparent);
@@ -4319,9 +4543,18 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       uploadedBase64 = base64;
       uploadedMime = mime;
       uploadedIsTransparent = Boolean(isTransparent);
-      // v5.5.1: qualquer foto nova (upload, link, cofre, remoção de fundo) dispara a higienização automática (FLUX.2 Edit -> birefnet) antes de virar Hero PNG
+      if (fidelityTracker && fidelityTracker.current().candidate !== dataUrl) {
+        fidelityError = "";
+        if (!derived && dataUrl !== fidelityTracker.current().reference)
+          fidelityInputs.forEach(el => { if (el.type === "checkbox") el.checked = false; else el.value = ""; });
+      }
+      fidelityTracker?.set(dataUrl, derived);
+      refreshFidelity();
+      // Uma foto importada permanece pendente de aprovação do ativo, sem gerar por API.
       try { if (typeof window.NX_AUTO_CLEAN_TRIGGER === "function") window.NX_AUTO_CLEAN_TRIGGER(dataUrl); } catch {}
       btnQuickRemoveBg.disabled = false;
+      const enhanceBtn = document.getElementById("btnLocalEnhance");
+      if (enhanceBtn) enhanceBtn.disabled = !/^data:image\/(png|jpeg|webp);base64,/i.test(dataUrl);
       const saveBtn = document.getElementById("btnVaultSaveNow");
       if (saveBtn) saveBtn.disabled = !base64;
       if (isTransparent) {
@@ -4329,11 +4562,11 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         btnQuickRemoveBg.style.borderColor = "#22c55e";
         btnQuickRemoveBg.style.color = "#86efac";
       } else if (hasWhiteBg) {
-        btnQuickRemoveBg.textContent = "⚠️ Fundo Branco — Remover Fundo (PNG)";
+        btnQuickRemoveBg.textContent = "⚠️ Fundo branco — recortar localmente (PNG)";
         btnQuickRemoveBg.style.borderColor = "#f59e0b";
         btnQuickRemoveBg.style.color = "#fde047";
       } else {
-        btnQuickRemoveBg.textContent = "✂️ Remover Fundo (PNG)";
+        btnQuickRemoveBg.textContent = "✂️ Recortar localmente (PNG)";
         btnQuickRemoveBg.style.borderColor = "#2563eb";
         btnQuickRemoveBg.style.color = "#7dd3fc";
       }
@@ -4342,69 +4575,21 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     let autoDetectRunToken = 0;
     async function autoAnalyzeUploadedProduct(imgUrlOrDataUrl, forceOverwrite = false) {
       if (!imgUrlOrDataUrl) return;
-      const myToken = ++autoDetectRunToken;
+      ++autoDetectRunToken;
       const stEl = document.getElementById("nxAutoDetectStatus");
       if (stEl) {
-        stEl.style.color = "#fde047";
-        stEl.textContent = "🤖 IA analisando a foto do produto para preencher fidelidade 100% e escolher o nicho ideal...";
+        stEl.style.color = "#94a3b8";
+        stEl.textContent = "Foto carregada sem chamada de IA paga. Confira o nome e os detalhes do produto.";
       }
-      try {
-        const res = await describeProductAuto(imgUrlOrDataUrl, null);
-        if (myToken !== autoDetectRunToken) return;
-        if (inlineProductName && !inlineProductName.value.trim() && !(res && res.name) && window.NX_CAPTURE_NAME) {
-          inlineProductName.value = String(window.NX_CAPTURE_NAME);
-          inlineProductName.dataset.nxAuto = "1";
-          inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-        if (res && res.commercialName && window.NX_V5 && window.NX_V5.applyCommercialName) window.NX_V5.applyCommercialName(res.commercialName);
-        if (res && (res.name || res.desc || res.macro)) {
-          if (res.name && inlineProductName && !(res.commercialName && window.NX_COMMERCIAL_NAME) && (forceOverwrite || !inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
-            inlineProductName.value = res.name;
-            inlineProductName.dataset.nxAuto = "1";
-            inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
-            if (enableVideoVoiceover && enableVideoVoiceover.checked && inlineVoiceScript && !inlineVoiceScript.value.trim()) {
-              inlineVoiceScript.value = buildAidaScript(res.name, Number(minDuration?.value || 10) || 10);
-              inlineVoiceScript.dataset.autoGen = "1";
-              inlineVoiceScript.dispatchEvent(new Event("input", { bubbles: true }));
-            }
-          }
-          if (res.desc && productDetailHint && (forceOverwrite || !productDetailHint.value.trim() || productDetailHint.dataset.nxAuto === "1")) {
-            productDetailHint.value = res.desc;
-            productDetailHint.dataset.nxAuto = "1";
-            productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          if (res.macro && macroTarget && (forceOverwrite || !macroTarget.value.trim() || macroTarget.dataset.nxAuto === "1")) {
-            macroTarget.value = res.macro;
-            macroTarget.dataset.nxAuto = "1";
-            macroTarget.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          if (typeof window.__NEXORA_APPLY_NICHE__ === "function") {
-            window.__NEXORA_APPLY_NICHE__();
-          }
-          const prof = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
-          if (stEl) {
-            stEl.style.color = "#86efac";
-            stEl.textContent = `✅ IA identificou: ${res.name || "Produto analisado"} • Diretor IA adaptado (${prof ? prof.badge : "Fidelidade 100%"})`;
-          }
-          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") {
-            window.__NEXORA_VAULT_AUTOSAVE__("detecção IA");
-          }
-        } else if (stEl) {
-          stEl.style.color = "#94a3b8";
-          stEl.textContent = "💡 Foto carregada! Se quiser, você também pode editar os detalhes abaixo ou clicar em Gerar 6 Ângulos.";
-          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") {
-            window.__NEXORA_VAULT_AUTOSAVE__("foto enviada");
-          }
-        }
-      } catch {
-        if (stEl) {
-          stEl.style.color = "#94a3b8";
-          stEl.textContent = "💡 Foto carregada! Preencha o nome do produto ou faça login para detecção automática IA.";
-        }
+      if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") {
+        window.__NEXORA_VAULT_AUTOSAVE__("foto enviada");
       }
     }
 
     function resetWorkspaceForNewProductUpload() {
+      fidelityTracker?.set("");
+      fidelityInputs.forEach(el => { if(el.type === "checkbox") el.checked = false; else el.value = ""; });
+      fidelityError = ""; refreshFidelity();
       try { if (window.NX_HARD_RESET_PRODUCT) window.NX_HARD_RESET_PRODUCT(); } catch {}
       // 1) Cria novo registro na biblioteca permanente sem sobrescrever produtos anteriores
       if (typeof window.__NEXORA_VAULT_START_NEW_ID__ === "function") {
@@ -4451,12 +4636,12 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       }
       const a3St = document.getElementById("angles3Status");
       if (a3St) {
-        a3St.textContent = 'Analisando nova foto... depois clique em "✨ Gerar Imagem Hero PNG" (fica salvo permanente!)';
+        a3St.textContent = 'Foto carregada sem geração automática. Confira o produto antes de continuar.';
       }
       const stEl = document.getElementById("nxAutoDetectStatus");
       if (stEl) {
         stEl.style.color = "#fde047";
-        stEl.textContent = "🔄 Campos anteriores limpos! IA iniciando leitura completa da nova foto do produto...";
+        stEl.textContent = "Campos anteriores limpos. Preencha os dados do novo produto.";
       }
       if (typeof window.__NEXORA_REFRESH_SUMMARY__ === "function") {
         window.__NEXORA_REFRESH_SUMMARY__();
@@ -4474,8 +4659,36 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       }
       const opt = await optimizeUpload(f);
       const isWhiteBg = await detectWhiteCatalogBg(opt.dataUrl);
-      setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, f.type === "image/png" && !isWhiteBg, isWhiteBg);
+      setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, await detectActualAlpha(opt.dataUrl), isWhiteBg);
       if (!skipReset) autoAnalyzeUploadedProduct(opt.dataUrl, true);
+    });
+
+    document.getElementById("btnLocalEnhance")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btnLocalEnhance");
+      const source = uploadedDataUrl;
+      if (!/^data:image\/(png|jpeg|webp);base64,/i.test(source) || btn.disabled) return;
+      const status = document.getElementById("nxAutoDetectStatus");
+      btn.disabled = true;
+      let bitmap;
+      try {
+        const blob = await (await fetch(source)).blob(); // data: local, não é API
+        bitmap = await window.NX_LOCAL_IMAGE.open(blob);
+        const result = await window.NX_LOCAL_IMAGE.enhance(bitmap, 1, true);
+        if (result.blob.size > window.NX_LOCAL_IMAGE.MAX_FILE) throw Error("PNG maior que 5 MB; foto original preservada.");
+        if (uploadedDataUrl !== source) return;
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(result.blob);
+        });
+        if (uploadedDataUrl !== source) return;
+        // Preserva a referência original em productImg.files; nova imagem exige revisão do produto.
+        setUploadedProduct(dataUrl, dataUrl.split(",")[1], "image/png", uploadedIsTransparent, false, true);
+        if (status) status.textContent = "Nitidez local aplicada. Confira a fidelidade antes de continuar. Nenhuma chamada de IA.";
+      } catch (e) {
+        if (status) status.textContent = e.message || "Falha no tratamento local.";
+      } finally {
+        if (bitmap) bitmap.close();
+        btn.disabled = !/^data:image\/(png|jpeg|webp);base64,/i.test(uploadedDataUrl);
+      }
     });
 
     async function callApi(payload, timeoutMs = 26000, outerSignal = null) {
@@ -4584,55 +4797,32 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       throw new Error("Fila da IA demorou além do limite rápido");
     }
 
+    // Mesmo catálogo local do V5; nenhuma geração remota de trilha ou fallback pago.
     async function generateMusicWithTripleFallback(mKey, dna, durationSec, onStatus, signal) {
-      const prompt = buildUniqueMusicPrompt(mKey, dna);
-      let lastErr = "Falha na trilha.";
-      const modeSel = document.getElementById("nexoraMusicEngine2000")?.value || "tracks";
-      // Lyria 2 leva ~35-55s na fila GPU e roda 100% em paralelo com os 7 cortes 3D (= 0s extras de espera!)
-      // NUNCA abortar Lyria 2 em 30s para não deixar o vídeo final sem trilha sonora!
-      const engineTimeoutMs = (idx) => {
-        if (modeSel === "fast") return idx === 0 ? 40000 : 75000;
-        return idx === 0 ? 92000 : 48000;
-      };
-      for (let engIdx = 0; engIdx <= 2; engIdx++) {
-        if (signal && signal.aborted) return null;
-        const attemptCtrl = new AbortController();
-        const onOuterAbort = () => attemptCtrl.abort();
-        if (signal) signal.addEventListener("abort", onOuterAbort, { once: true });
-        const waitMs = engineTimeoutMs(engIdx);
-        let timedOutLocal = false;
-        const fastTimer = setTimeout(() => { timedOutLocal = true; attemptCtrl.abort(); }, waitMs);
-        try {
-          const firstLbl = modeSel === "fast" ? "enviando (Estúdio Rápido IA)..." : "enviando (Lyria 2 Pro)...";
-          if (onStatus) onStatus(engIdx === 0 ? firstLbl : `fallback motor ${engIdx + 1}...`);
-          const qm = await callApi({ task: "submit_music", engineIndex: engIdx, musicPrompt: prompt, musicNegativePrompt: MUSIC_CLEAN_NEGATIVE, duration: durationSec }, 26000, attemptCtrl.signal);
-          const engName = qm.engine || `Motor ${engIdx + 1}`;
-          // Se já voltou pronta (MP3 instantâneo ou Lyria 2 em cache), usa na hora sem consultar fila!
-          if (qm && qm.status === "COMPLETED" && (qm.audioUrl || qm.audio_url || qm.url)) {
-            const directAudioUrl = qm.audioUrl || qm.audio_url || qm.url;
-            if (onStatus) onStatus(`pronta ✓ (${engName})`);
-            return { audioUrl: directAudioUrl, engine: engName };
+      if (signal?.aborted) return null;
+      try {
+        if (onStatus) onStatus("Carregando trilha do catálogo local...");
+        if (typeof window.NX_LOCAL_MUSIC === "function") {
+          const response=await window.NX_LOCAL_MUSIC({duration:durationSec});
+          const result=await response.json();
+          if(signal?.aborted)return null;
+          if(response.ok && result.audioUrl && result.status==="COMPLETED"){
+            if(onStatus)onStatus("Trilha local pronta ✓");
+            return {audioUrl:result.audioUrl,engine:result.engine};
           }
-          if (onStatus) onStatus(`${engName}: gerando...`);
-          const rm = await pollFalJob(qm, (st) => { if (onStatus) onStatus(`${engName}: ${st}`); }, attemptCtrl.signal);
-          if (rm && (rm.audioUrl || rm.audio_url || rm.url)) {
-            const finalAudioUrl = rm.audioUrl || rm.audio_url || rm.url;
-            if (window.NEXORA_MUSIC_CACHE_SAVE) {
-              try { window.NEXORA_MUSIC_CACHE_SAVE(finalAudioUrl); } catch {}
-            }
-            if (onStatus) onStatus(`pronta ✓ (${engName})`);
-            return { audioUrl: finalAudioUrl, engine: engName };
-          }
-        } catch (err) {
-          if (signal && signal.aborted) return null;
-          lastErr = timedOutLocal ? "fila lenta (trocando motor)" : (err.message || "erro");
-        } finally {
-          clearTimeout(fastTimer);
-          if (signal) signal.removeEventListener("abort", onOuterAbort);
+          // Não trocar a faixa/preset manual do cliente por outro quando falhar.
+          const selected=document.getElementById("nxSelectFonteTrilha")?.value || "";
+          if(selected.startsWith("tracks/")||selected.startsWith("nxproc:"))throw Error("Trilha selecionada indisponível.");
         }
+        const rt = await window.NX_V5.resolveTrack({theme:window.NX_V5.theme(), preferred:(window.__nxTrackAnalysis?.file || window.__nxPreselectedTrack || "")});
+        if (signal?.aborted) return null;
+        if (!rt?.buf || !rt.url || rt.duration <= 0) throw Error("Trilha local indisponível.");
+        if (onStatus) onStatus("Trilha local pronta ✓");
+        return { audioUrl:rt.url, audioBuf:rt.buf, engine:"Biblioteca local", track:rt };
+      } catch (e) {
+        if (onStatus) onStatus("Trilha local indisponível; nenhuma API paga acionada.");
+        return {audioUrl:null,engine:"",error:e.message || "Trilha local indisponível."};
       }
-      if (onStatus) onStatus(`seguindo com Whoosh Sutil`);
-      return { audioUrl: null, engine: "", error: lastErr };
     }
 
     async function generateVoiceWithTripleFallback(text, gender, voiceId, speed, onStatus, signal) {
@@ -4663,18 +4853,24 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       return { audioUrl: null, engine: "", error: lastErr };
     }
 
-    async function transcribeWordsWithWhisper(audioUrl, onStatus, signal) {
-      if (!audioUrl) return null;
-      try {
-        if (onStatus) onStatus("sincronizando palavras (Whisper)...");
-        const qw = await callApi({ task: "transcribe_words", audioUrl }, 22000, signal);
-        const rw = await pollFalJob(qw, (st) => { if (onStatus) onStatus(`Whisper: ${st}`); }, signal);
-        if (rw && Array.isArray(rw.chunks) && rw.chunks.length > 0) {
-          if (onStatus) onStatus("palavras sincronizadas ✓");
-          return rw.chunks;
-        }
-      } catch {}
-      return null;
+    // Associação em memória: apenas a transcrição validada para estes bytes é reutilizável.
+    function preparedMainCaptions(buf, text) {
+      return buf && mainCaptionBinding?.buf === buf && mainCaptionBinding.text === String(text || "").trim()
+        ? mainCaptionBinding.chunks : null;
+    }
+    function mainCaptionsRequested() {
+      return enableVideoVoiceover.checked
+        && !(typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE())
+        && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
+    }
+    function mainCaptionPreflight() {
+      if (!mainCaptionsRequested()) return true;
+      const text=inlineVoiceScript.value.trim();
+      if (preparedMainCaptions(savedVoiceBuf,text)) return true;
+      const msg="Para usar legendas, prepare a voz atual e sincronize no motor local antes de gerar ou remontar o vídeo. Nenhuma API de legenda é usada.";
+      document.getElementById("mainLocalCaptionStatus").textContent=msg;
+      stage.textContent=msg;
+      return false;
     }
 
     function encodeMonoWavBuffer(audioBuffer, maxSec = 20, targetSr = 22050) {
@@ -6371,6 +6567,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
+      if (!voiceDecoded) { cleanupVid(); throw Error("Narração não decodificada. Vídeo sem voz não será exportado."); }
+      if (subStyle !== "none" && (!Array.isArray(whisperChunks) || !whisperChunks.length)) {
+        cleanupVid(); throw Error("Legendas exigem sincronização local válida.");
+      }
       let voiceTrimStart = 0;
       let speechSpan = 0;
       let labWhisperAligned = whisperChunks;
@@ -6445,7 +6645,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       try { rec = recProf.mimeType ? new MediaRecorder(stream, { mimeType: recProf.mimeType, videoBitsPerSecond: 12000000, audioBitsPerSecond: 192000 }) : new MediaRecorder(stream); }
       catch {
         try { rec = recProf.mimeType ? new MediaRecorder(stream, { mimeType: recProf.mimeType, videoBitsPerSecond: 8000000 }) : new MediaRecorder(stream); }
-        catch { rec = new MediaRecorder(canvasStream); }
+        catch { cleanupVid(); throw Error("O navegador não suporta exportar vídeo com áudio neste modo."); }
       }
 
       const chunks = [];
@@ -6974,11 +7174,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const items = (plan || []).filter((x) => x && x.act && x.act.v5Kind);
       const pa = window.NX_V5.auditPlan(sec, items), fa = window.NX_V5.frameAudit(), a = window.__nxV5Audio || null;
       const rows = pa.checks.map((c) => ({ ok: c.ok, t: c.id.replace(/_/g, " "), i: c.info }));
-      rows.push({ ok: !fa || !fa.pairs.some((x) => x.dist < 10), t: "quadros repetidos entre cenas", i: fa ? fa.pairs.length + " pares comparados (aHash ≥ 10/64)" : "não medido" });
+      const aq = window.NX_V5.actionQuality ? window.NX_V5.actionQuality() : null;
+      if (aq) {
+        const suspects = aq.pairs.filter(p => p.status !== "sem_indicio"), motionReview = aq.clips.filter(c => c.motion.status !== "indicio_movimento_independente");
+        rows.push({ ok: !aq.unavailable && aq.clips.length > 0 && !suspects.length && !(aq.activityDup || []).length, t: "sequências de ação repetidas (consultivo)", i: aq.unavailable ? "análise indisponível — revisão visual" : aq.pairs.length + " pares • " + suspects.length + " suspeitos/inconclusivos • " + (aq.activityDup || []).length + " atividades repetidas no plano; sem regeneração automática por este teste" });
+        rows.push({ ok: !aq.unavailable && aq.clips.length > 0 && !motionReview.length, t: "indício de movimento independente da câmera (consultivo)", i: aq.clips.length + " clipes • " + motionReview.length + " para revisão; não comprova movimento corporal real" });
+      } else rows.push({ ok: !fa || !fa.pairs.some((x) => x.dist < 10), t: "quadros repetidos entre cenas", i: fa ? fa.pairs.length + " pares comparados (aHash ≥ 10/64)" : "não medido" });
       rows.push({ ok: Boolean(a) && a.maxGap <= 0.4 && !a.overflow && !a.tooEarly && Math.abs(a.speechStart - 0.1) <= 0.06, t: "locução 0,10s → " + (sec - 1.4).toFixed(1) + "–" + (sec - 0.6).toFixed(1) + "s sem buracos mudos", i: a ? "fala " + a.speechStart.toFixed(2) + "–" + a.speechEnd.toFixed(2) + "s • maior pausa " + a.maxGap.toFixed(2) + "s • taxa " + a.rate.toFixed(2) + "x • pausas aparadas " + (a.trimmedPauses || 0).toFixed(2) + "s" : "sem locução medida" });
       // V5.3: movimento corporal real (fluxo óptico), variedade de whooshes e duração real do arquivo final
       const mo = window.NX_V5.motion ? window.NX_V5.motion() : {}, moK = Object.keys(mo);
-      if (moK.length) { const bad = moK.filter((k) => mo[k] && !mo[k].ok); rows.push({ ok: bad.length === 0, t: "movimento corporal real (fluxo óptico)", i: moK.length + " clipes analisados • resíduo médio " + (moK.reduce((s2, k) => s2 + (mo[k].residual || 0), 0) / moK.length).toFixed(2) + "px" + (bad.length ? " • reprovados: " + bad.map((k) => "#" + (Number(k) + 1)).join(",") : "") }); }
+      if (!aq && moK.length) { const bad = moK.filter((k) => mo[k] && !mo[k].ok); rows.push({ ok: bad.length === 0, t: "movimento corporal real (fluxo óptico)", i: moK.length + " clipes analisados • resíduo médio " + (moK.reduce((s2, k) => s2 + (mo[k].residual || 0), 0) / moK.length).toFixed(2) + "px" + (bad.length ? " • reprovados: " + bad.map((k) => "#" + (Number(k) + 1)).join(",") : "") }); }
       const wk = window.__nxV5WhooshKinds || {}, wkN = Object.keys(wk).length;
       rows.push({ ok: wkN >= 4, t: "whooshes variados", i: wkN + " timbres (" + Object.keys(wk).join(", ") + ")" });
       try {
@@ -7074,6 +7279,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
 
     async function renderHollywoodMaster(mediaItems, totalSec, dna, editMode, withSfx, audioCtx, soundtrackArrayBuf, voiceoverArrayBuf = null, allowLightBg = false, captionCfg = null) {
+      if(captionCfg && captionCfg.style !== "none" && (!voiceoverArrayBuf || !Array.isArray(captionCfg.whisperChunks)||!captionCfg.whisperChunks.length)) throw Error("Legendas sem tempos reais não serão exportadas.");
       const cleanVideoModeEarly = !captionCfg && typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE(); // v141: bypass mudo só quando o áudio está explicitamente mudo
       const singleRawVeoClip = Array.isArray(mediaItems) && mediaItems.length === 1 && mediaItems[0] && mediaItems[0].type === "video" && mediaItems[0].blob;
       if (cleanVideoModeEarly && singleRawVeoClip) {
@@ -7367,6 +7573,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       });
 
       let captionBlocks = [];
+      if(captionCfg && captionCfg.style !== "none" && (!voiceMixedOk || !alignedWhisperChunks?.length)) throw Error("Não foi possível aplicar a voz e as legendas sincronizadas.");
       if (captionCfg && captionCfg.style && captionCfg.style !== "none" && captionCfg.text && voiceMixedOk) {
         let cleanCaptionText = window.NEXORA_AUDIO_STUDIO && window.NEXORA_AUDIO_STUDIO.fixPtAccents
           ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(captionCfg.text)
@@ -8482,6 +8689,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
 
     window.NX_ARE_DUAL_ANGLES_READY = function () {
+      if (fidelityTracker?.blocked()) return false;
       if (window.__nxHeroGenPromise) return false;
       if (window.NX_NEEDS_FRONT_PHOTO) return false; // v185: só havia foto de verso/tabela nutricional — aguarda a foto frontal
       const kit = Array.isArray(window.nexora3Angles) ? window.nexora3Angles.filter((a) => a && (a.dataUrl || a.url)) : [];
@@ -8494,7 +8702,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       btnOnlyImg.disabled = disabled;
       const waitingDualAngles = Boolean(uploadedBase64) && !window.NX_ARE_DUAL_ANGLES_READY();
       btnBuild.disabled = disabled || waitingDualAngles;
-      btnBuild.title = !waitingDualAngles ? "" : window.__nxHandCleanState === "failed"
+      btnBuild.title = fidelityTracker?.blocked() ? "Fidelidade pendente ou alerta detectado" : !waitingDualAngles ? "" : window.__nxHandCleanState === "failed"
         ? "🚫 Higienização reprovada (mão/dedos ou rótulo comprometido) — envie outra foto frontal ou tente novamente"
         : window.__nxHandCleanState === "running"
           ? "Higienizando embalagem e removendo mãos... aguarde"
@@ -8578,7 +8786,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         });
       });
       document.getElementById("btnNewVideoSameProd")?.addEventListener("click", () => {
-        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
+        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null;
         updateInlineVoiceUI();
         const panel = document.getElementById("nxSmartPromptPanel") || document.getElementById("productSection");
         panel?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -8591,6 +8799,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function remixLastSession() {
+      if (!mainCaptionPreflight()) return;
       if (!lastMasterSession) return;
       const mKey = musicPreset.value;
       if (mKey === "custom" && !customAudioBuf) {
@@ -8618,9 +8827,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (mRes && mRes.audioUrl) {
             newMusicUrl = mRes.audioUrl;
             newEngine = mRes.engine;
-            soundtrackBuf = await (await fetchMediaBlob(newMusicUrl)).arrayBuffer();
+            soundtrackBuf = mRes.audioBuf || await (await fetchMediaBlob(newMusicUrl)).arrayBuffer();
           } else {
-            warn = `Aviso trilha: ${mRes?.error || "indisponível"}`;
+            throw Error(mRes?.error || "Trilha local indisponível. Nenhuma API paga acionada.");
           }
         }
 
@@ -8636,6 +8845,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               newVoiceUrl = vRes.audioUrl;
               voiceBuf = await (await fetchMediaBlob(newVoiceUrl)).arrayBuffer();
               savedVoiceBuf = voiceBuf;
+              savedVoiceScriptText = inlineVoiceScript.value.trim();
+              savedVoiceUrl = newVoiceUrl;
+              savedWhisperChunks=null;mainCaptionBinding=null;
               savedVoiceMeta = `${inlineVoiceGender.value === "male" ? "Masc" : "Fem"} • ${vRes.engine}`;
               updateInlineVoiceUI();
             } else {
@@ -8646,13 +8858,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         stage.innerHTML = `<div class="status-msg"><strong>Re-mixando MP4 (<span id="renderProgressSec">0.0s / ${lastMasterSession.targetSec}.0s</span>)...</strong></div><div class="progress-bar-wrap"><div class="progress-bar-fill" id="renderProgressFill" style="width:12%"></div></div>`;
         lastMasterSession.dna = remixDna;
-        let remixWhisper = savedWhisperChunks;
+        const remixWhisper = preparedMainCaptions(voiceBuf,inlineVoiceScript.value.trim());
         const isCleanRemixNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
         const wantsRemixSubs = !isCleanRemixNow && enableVideoVoiceover.checked && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
-        if (wantsRemixSubs && newVoiceUrl && !remixWhisper) {
-          remixWhisper = await transcribeWordsWithWhisper(newVoiceUrl, null, null);
-          savedWhisperChunks = remixWhisper;
-        }
+        if (wantsRemixSubs && !remixWhisper) throw Error("Sincronize as legendas locais com a voz atual.");
         const remixCaptionCfg = wantsRemixSubs
           ? { style: inlineSubtitleStyle.value, pos: inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: inlineVoiceScript.value.trim(), whisperChunks: remixWhisper }
           : null;
@@ -8710,7 +8919,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const isCleanRetryNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
         const isMuteRetryNow = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
         const wantsRetrySubs = !isCleanRetryNow && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
+        const retryAudio=s.voiceBuf||s.preloadedVoiceBuf||null;
         const effectiveRetryCaptionCfg = wantsRetrySubs ? (s.captionCfg || null) : null;
+        if(wantsRetrySubs && retryAudio && !effectiveRetryCaptionCfg?.whisperChunks?.length) throw Error("Esta montagem ainda não possui legenda sincronizada; use a sincronização local antes de remontar.");
         window.__nxV5Active = Boolean(s.nxV5On);
         const out = await renderHollywoodMaster(
           s.mediaItems,
@@ -8778,54 +8989,36 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function executeRemoveBackground() {
+      if (!uploadedDataUrl) { stage.textContent = "Envie a foto do produto primeiro."; return; }
+      const original = uploadedDataUrl;
       const mlContext=window.NX_ML_CONTEXT?.();
-      if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
-      activeRunController = new AbortController();
+      const ctrl = new AbortController();
+      activeRunController = ctrl;
       setAllButtonsDisabled(true);
-      let uiClock = null, stTxt = "iniciando recorte...";
-      const t0 = performance.now();
       try {
-        stage.innerHTML = `<div class="status-msg"><strong>Removendo fundo da imagem...</strong><br/>Gerando PNG transparente em alta definição</div><div class="status-log" id="bgLog">iniciando... (0s)</div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:50%"></div></div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>`;
-        document.getElementById("btnCancelNow")?.addEventListener("click", () => activeRunController?.abort());
-        uiClock = setInterval(() => { const el = document.getElementById("bgLog"); if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`; }, 1000);
-
-        const res = await removeBgWithTripleFallback(uploadedBase64, uploadedMime, (s) => { stTxt = s; }, activeRunController.signal);
-        clearInterval(uiClock); uiClock = null;
-
-        if (!res || !res.imageUrl) throw new Error(res?.error || "Não foi possível remover o fundo.");
-        const pngBlob = await fetchMediaBlob(res.imageUrl);
-        const pngDataUrl = await blobToDataUrl(pngBlob);
-        const pngBase64 = pngDataUrl.split(",")[1] || "";
-        window.NX_ML_MARK?.(pngDataUrl,mlContext,"image","Remover Fundo",mlContext?.context.name||"PNG sem fundo");
-
-        stage.innerHTML = `
-          <img class="preview-png checker-bg" src="${pngDataUrl}" alt="PNG Sem Fundo" />
-          <div class="dl-box">
-            <div class="dl-title">✂️ Fundo Removido com Sucesso • PNG Transparente (${res.engine})</div>
-            <div class="dl-grid">
-              <button type="button" id="btnDlPng" class="dl-btn main">⬇️ Baixar PNG Transparente</button>
-              <button type="button" id="btnApplyPng" class="dl-btn remix">✅ Usar esta imagem sem fundo nos Vídeos e Imagens</button>
-            </div>
-          </div>
-        `;
-        document.getElementById("btnDlPng")?.addEventListener("click", () => downloadBlob(pngBlob, `nexora-sem-fundo-${Date.now()}.png`));
+        stage.innerHTML = '<div class="status-msg"><strong>Recorte BiRefNet local</strong><br/>Confira a janela do motor no notebook e envie o PNG para este Studio.</div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button><a href="/pilot-background.html" target="_blank" rel="noopener noreferrer">Configurar motor local</a></div>';
+        document.getElementById("btnCancelNow")?.addEventListener("click", () => ctrl.abort());
+        const result = await window.NX_LOCAL_CUT.request(original, ctrl.signal);
+        if (ctrl.signal.aborted || original !== uploadedDataUrl) throw Error("ABORTED_RUN");
+        const pngBlob = result.blob, pngDataUrl = await blobToDataUrl(pngBlob);
+        if (ctrl.signal.aborted || original !== uploadedDataUrl) throw Error("ABORTED_RUN");
+        stage.innerHTML = '<img class="preview-png checker-bg" alt="PNG recortado"><div class="dl-box"><div class="dl-title">Recorte local concluído. Confira bordas, vazados e fidelidade.</div><div class="dl-grid"><button type="button" id="btnDlPng" class="dl-btn main">Baixar PNG</button><button type="button" id="btnApplyPng" class="dl-btn remix">Usar recorte como referência</button></div></div>';
+        stage.querySelector(".preview-png").src=pngDataUrl;
+        document.getElementById("btnDlPng")?.addEventListener("click", () => downloadBlob(pngBlob, "nexora-sem-fundo.png"));
         document.getElementById("btnApplyPng")?.addEventListener("click", () => {
-          setUploadedProduct(pngDataUrl, pngBase64, "image/png", true);
+          if (original !== uploadedDataUrl) { stage.textContent="O produto foi alterado; o recorte anterior não foi aplicado.";return; }
+          setUploadedProduct(pngDataUrl,pngDataUrl.split(",")[1]||"","image/png",true,false,true);
+          // Alpha is verified, not a commercial Hero/hand approval.
+          window.NX_ML_MARK?.(pngDataUrl,mlContext,"image","Recorte local",mlContext?.context.name||"PNG sem fundo");
+          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("PNG local sem fundo");
           if (activeMode === "removebg") setMode("video");
-          const btn = document.getElementById("btnApplyPng");
-          if (btn) btn.textContent = "✓ Aplicado e salvo permanentemente (0 cr p/ reutilizar)!";
-          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") {
-            window.__NEXORA_VAULT_AUTOSAVE__("PNG sem fundo");
-          }
-          if (res.imageUrl && (!productDetailHint?.value.trim() || !macroTarget?.value.trim())) {
-            autoAnalyzeUploadedProduct(res.imageUrl, false);
-          }
+          const button=document.getElementById("btnApplyPng");
+          if(button){button.textContent="Referência aplicada";button.disabled=true;}
         });
-      } catch (err) {
-        stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Recorte cancelado." : err.message}</div>`;
+      } catch(err){
+        stage.textContent=err.message==="ABORTED_RUN"?"Recorte cancelado. Foto original preservada.":err.message;
       } finally {
-        if (uiClock) clearInterval(uiClock);
-        activeRunController = null;
+        if(activeRunController===ctrl)activeRunController=null;
         setAllButtonsDisabled(false);
       }
     }
@@ -8867,15 +9060,28 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             <div class="dl-grid">
               <button type="button" id="btnDlVoice" class="dl-btn main">⬇️ Baixar Narração (.MP3)</button>
               <button type="button" id="btnUseVoiceInVideo" class="dl-btn remix">🎬 Usar esta Narração no meu Vídeo (${sec}s)</button>
+              <button type="button" id="btnUseVoiceInImportedVideo" class="dl-btn remix">Usar esta mesma voz no vídeo importado</button>
             </div>
           </div>
         `;
         document.getElementById("voicePreviewPlayer")?.play().catch(() => {});
         document.getElementById("btnDlVoice")?.addEventListener("click", () => downloadBlob(audioBlob, `nexora-narracao-${studioGender}-${sec}s.mp3`));
+        document.getElementById("btnUseVoiceInImportedVideo")?.addEventListener("click", () => {
+          labStudioVoice = {file:audioBlob, text, engine:res.engine, label:genderLabel};
+          labLocalCaptionDoc = null;
+          document.getElementById("labLocalVoiceFile").value = "";
+          document.getElementById("labLocalCaptionFile").value = "";
+          labVoiceScript.value = text;
+          document.getElementById("labVoiceReady").textContent = "Narração atual recebida do Studio: " + genderLabel + " • " + res.engine;
+          document.getElementById("labSyncLocalStatus").textContent = "Sincronize esta voz no motor local, sem nova síntese.";
+          updateLabCharUI();
+          setMode("videolab");
+        });
         document.getElementById("btnUseVoiceInVideo")?.addEventListener("click", () => {
           savedVoiceBuf = audioArrayBuf;
           savedVoiceUrl = res.audioUrl || "";
           savedVoiceScriptText = text;
+          mainCaptionBinding = null;
           savedWhisperChunks = null;
           savedVoiceMeta = `${genderLabel} • ${sec}s • ${res.engine}`;
           minDuration.value = String(sec);
@@ -8884,7 +9090,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           inlineVoiceGender.value = studioGender;
           populateVoiceSelectWithCloneLabel(inlineVoiceStyle, studioGender);
           inlineVoiceStyle.value = voiceId;
+          if(!Array.from(inlineVoiceSpeed.options).some(o=>o.value===String(speed)))inlineVoiceSpeed.add(new Option(String(speed)+"x",String(speed)));
+          inlineVoiceSpeed.value=String(speed);
           inlineVoiceScript.value = text;
+          inlineVoiceScript.dataset.autoGen="0";
+          inlineVoiceScript.dataset.nxManual="1";
+          document.getElementById("mainLocalCaptionStatus").textContent="Voz original recebida. Sincronize as legendas localmente.";
+          updateInlineVoiceUI();
           refreshBtn();
           setMode("video");
         });
@@ -8899,35 +9111,36 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     btnOnlyImg.addEventListener("click", async () => {
       const mlContext=window.NX_ML_CONTEXT?.();
-      if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
-      const dna = generateUniqueDNA();
-      activeRunController = new AbortController();
-      setAllButtonsDisabled(true);
-      let uiClock = null, stTxt = "enviando...";
-      const t0 = performance.now();
-      try {
-        stage.innerHTML = `<div class="status-msg">Gerando imagem 9:16 Cinema (<strong>${dna.id}</strong>)<br/>${selectedImgModel.name}</div><div class="status-log" id="imgLog">enviando... (0s)</div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:45%"></div></div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>`;
-        document.getElementById("btnCancelNow")?.addEventListener("click", () => activeRunController?.abort());
-        uiClock = setInterval(() => { const el = document.getElementById("imgLog"); if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`; }, 1000);
-        const q = await callApi({ task: "submit_scene", aspectRatio: "9:16", imageBase64: uploadedBase64, mimeType: uploadedMime, imagePrompt: buildStandaloneImagePrompt(selectedImgModel, dna) }, 30000, activeRunController.signal);
-        const r = await pollFalJob(q, (s) => { stTxt = s; }, activeRunController.signal);
-        clearInterval(uiClock);
-        window.NX_ML_MARK?.(r.imageUrl,mlContext,"image","Superprodução",mlContext?.context.name||"Imagem 9:16");
-        stage.innerHTML = `
-          <img class="preview-916" src="${r.imageUrl}" alt="Imagem 9:16" />
-          <div class="dl-box">
-            <div class="dl-title">${selectedImgModel.name} • Cinema 9:16 HD</div>
-            <div class="dl-dna">🛡️ ${dna.id} • Luz: ${dna.light.tag}</div>
-            <div class="dl-grid"><a class="dl-btn main" href="${r.imageUrl}" target="_blank" rel="noopener noreferrer" download="nexora-${dna.id.toLowerCase()}.jpg">Abrir / Baixar Imagem 9:16</a></div>
-          </div>
-        `;
-      } catch (err) {
-        stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Cancelado." : err.message}</div>`;
-      } finally {
-        if (uiClock) clearInterval(uiClock);
-        activeRunController = null;
-        setAllButtonsDisabled(false);
+      const source = uploadedDataUrl;
+      if (!source || !uploadedIsTransparent || !source.startsWith("data:image/png;")) {
+        stage.textContent = "Use o PNG transparente já aprovado da biblioteca ou recorte localmente. O motor não modifica o produto.";
+        return;
       }
+      if (fidelityTracker?.blocked()) { stage.textContent = "Resolva a triagem de fidelidade antes de gerar."; return; }
+      if (activeRunController) return;
+      const dna = generateUniqueDNA();
+      const prompt = ("Luxury editorial product photography setting, realistic materials, high-end studio lighting, vertical 9:16, open space for a product in the center, clean foreground, subtle depth of field. Light: " + dna.light.text + ". Setting style: " + selectedImgModel.genre + ". Lighting: " + selectedImgModel.lighting + ". Surface: " + dna.surfaceNuance + ". No product, people or branding.").slice(0,1500);
+      activeRunController = new AbortController();
+      const signal = activeRunController.signal;
+      setAllButtonsDisabled(true);
+      stage.replaceChildren();
+      const status = document.createElement("p"); status.className="status-msg"; status.textContent="Criação de cenário FLUX.1 Schnell no notebook. Confira a janela local.";
+      const cancel = document.createElement("button");cancel.className="btn-cancel";cancel.textContent="Cancelar";cancel.onclick=()=>activeRunController?.abort();
+      stage.append(status,cancel);
+      try {
+        const bg = await window.NX_LOCAL_FLUX.request(prompt,signal);
+        if(signal.aborted || uploadedDataUrl!==source) throw Error("Referência alterada; resultado não aplicado.");
+        const png = await window.NX_LOCAL_FLUX.compose(source,bg);
+        if(signal.aborted || uploadedDataUrl!==source) throw Error("Referência alterada; resultado não aplicado.");
+        const url=URL.createObjectURL(png);
+        const img=document.createElement("img");img.className="preview-916";img.alt="Composição com o produto original";img.src=url;
+        const title=document.createElement("p");title.textContent="PNG 1080×1920 — cenário FLUX local (576×1024 ampliado) + produto original. Revise antes de publicar.";
+        const dl=document.createElement("button");dl.className="dl-btn main";dl.textContent="Baixar PNG 9:16";dl.onclick=()=>downloadBlob(png,"nexora-flux-"+dna.id.toLowerCase()+".png");
+        stage.replaceChildren(img,title,dl);
+        window.NX_ML_MARK?.(url,mlContext,"image","Imagens 9:16",mlContext?.context.name||"Imagem 9:16");
+        const cleanup=new MutationObserver(()=>{if(!stage.contains(img)){URL.revokeObjectURL(url);cleanup.disconnect();}});cleanup.observe(stage,{childList:true});
+      } catch(err) { stage.textContent=err.message || "Falha local. Nenhuma API paga foi utilizada."; }
+      finally { activeRunController=null;setAllButtonsDisabled(false); }
     });
 
     // ===========================================================================
@@ -9263,6 +9476,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     btnBuild.addEventListener("click", async () => {
+      if (!fidelityPreflight()) return;
+      if (!mainCaptionPreflight()) return; // antes do Hero e de qualquer chamada paga
       if (window.__nxHeroGenPromise) {
         stage.innerHTML = `<div class="err-msg">⏳ Aguarde o Hero PNG limpo de 1 única unidade terminar antes de gerar o vídeo.</div>`;
         return;
@@ -9338,7 +9553,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const limitSec = nxV5On ? Math.max(900, limitSecBase) : limitSecBase; // v5.6.2: teto de 900s no Comercial V5
       window.__nxV5Active = nxV5On;
       // V5.5 FONTE ÚNICA DE VERDADE: finalSpokenScript = a string EXATA enviada ao TTS e a mesma que gera a legenda do Canvas 2D (sincronizada pelos timestamps reais do áudio)
-      if (nxV5On && window.NX_DIRECTOR && voiceScriptText && inlineVoiceScript.dataset.autoGen === "nx") {
+      if (nxV5On && !savedVoiceBuf && window.NX_DIRECTOR && voiceScriptText && inlineVoiceScript.dataset.autoGen === "nx") {
         try { // v6.6: roteiro automático passa pelo diretor antes da locução; texto digitado pelo usuário nunca é alterado
           const dIn = { title: ((document.getElementById("inlineProductName") || {}).value || ""), description: ((document.getElementById("productDetailHint") || {}).value || "") };
           if (window.NX_DIRECTOR.classify(dIn).status === "ok") {
@@ -9348,7 +9563,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         } catch (e) {}
       }
-      if (nxV5On && window.NX_V5 && typeof window.NX_V5.finalSpokenScript === "function" && voiceScriptText) {
+      if (nxV5On && !savedVoiceBuf && window.NX_V5 && typeof window.NX_V5.finalSpokenScript === "function" && voiceScriptText) {
         voiceScriptText = window.NX_V5.finalSpokenScript(voiceScriptText);
         try { // V5.8: coerência semântica produto × argumento — frases de outra categoria/genéricas/alegações sem respaldo são removidas ANTES do TTS (abertura e CTA preservadas)
           const nxPt = ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "") + " " + (window.NX_COMMERCIAL_NAME || "");
@@ -9363,7 +9578,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (nxAuto && typeof window.NX_V5.repairScript === "function") {
               const rr = window.NX_V5.repairScript(voiceScriptText, { nome: window.NX_COMMERCIAL_NAME || rIn.title, productText: rIn.title + " " + rIn.description + " " + (window.NX_COMMERCIAL_NAME || ""), sec: targetSec, input: rIn, seed: window.__nxVariationSeed || String(Date.now()) });
               window.__nxScriptRepair = rr;
-              if (rr.alterado) { console.info("[v7.6] roteiro corrigido automaticamente:", rr.passos.join(" | "), "| antes:", rr.inicial); voiceScriptText = rr.text; try { inlineVoiceScript.value = rr.text; } catch (e) {} if (window.__nxApprovedScript) window.__nxApprovedScript.texto = rr.text; savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; /* v7.6: texto mudou ⇒ nunca reutilizar a narração/legenda do texto antigo */ }
+              if (rr.alterado) { console.info("[v7.6] roteiro corrigido automaticamente:", rr.passos.join(" | "), "| antes:", rr.inicial); voiceScriptText = rr.text; try { inlineVoiceScript.value = rr.text; } catch (e) {} if (window.__nxApprovedScript) window.__nxApprovedScript.texto = rr.text; savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null; /* v7.6: texto mudou ⇒ nunca reutilizar a narração/legenda do texto antigo */ }
               if (!rr.ok) { window.__nxScriptPreBlock = rr.restantes; console.warn("[v7.6] roteiro ainda reprovado após correção automática:", rr.restantes); }
             }
           } catch (e) { console.warn("[v7.6] reparo do roteiro indisponível:", e && e.message || e); }
@@ -9374,6 +9589,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         try { window.__nxV5ScriptAudit = window.NX_V5.auditScript(voiceScriptText, window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "", ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "")); } catch (e) {}
       }
 
+      if(savedVoiceBuf && wantsVoice) {
+        if(savedVoiceScriptText.trim()!==voiceScriptText) {stage.textContent="O roteiro foi alterado após a gravação. Selecione a voz correspondente antes de gerar.";return;}
+        if(window.NX_DIRECTOR?.claimIssues && window.NX_DIRECTOR.claimIssues(voiceScriptText).length && !window.confirm("O roteiro gravado contém alegações que precisam de comprovação. Confirma que possui comprovação para o anúncio?")) return;
+        window.__nxFinalSpokenScript=voiceScriptText;
+      }
+      if (mainCaptionsRequested() && !preparedMainCaptions(savedVoiceBuf,voiceScriptText)) {
+        stage.textContent="O roteiro aprovado difere da voz preparada. Revise o roteiro antes de gerar; não foi solicitada nova síntese.";
+        return;
+      }
       const dna = retryState ? retryState.dna : generateUniqueDNA();
       if (!retryState) window.__nxVariationSeed = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
       if (!retryState && typeof window.__NEXORA_ROLL_UNIQUE_RUN__ === "function") {
@@ -9491,10 +9715,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let noteMsg = "";
       let preloadedMusicBuf = retryState?.preloadedMusicBuf || null;
       let preloadedVoiceBuf = retryState?.preloadedVoiceBuf || null;
-      let parallelWhisperChunks = retryState?.parallelWhisperChunks || savedWhisperChunks || null;
+      let parallelWhisperChunks = preparedMainCaptions(savedVoiceBuf,voiceScriptText);
       const isCleanBuildStart = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
       const isMuteBuildStart = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
-      const wantsCaptionsEarly = !isCleanBuildStart && wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
       let aiMusicStatus = isMuteBuildStart ? "mudo (Modo Limpo 100% Puro)" : (preloadedMusicBuf || aiMusicUrl ? `pronta ✓ (reaproveitada 0 cr)` : (mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando...")));
       let aiVoiceStatus = isMuteBuildStart ? "desativada (Modo Limpo 100% Puro)" : (preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando...")));
 
@@ -9506,7 +9729,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (res && res.audioUrl) {
             aiMusicUrl = res.audioUrl;
             aiMusicEngine = res.engine;
-            try { preloadedMusicBuf = await (await fetchMediaBlob(aiMusicUrl)).arrayBuffer(); } catch {}
+            try { preloadedMusicBuf = res.audioBuf || await (await fetchMediaBlob(aiMusicUrl)).arrayBuffer(); } catch {}
           }
           return aiMusicUrl;
         })();
@@ -9548,24 +9771,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (res && res.audioUrl) {
             aiVoiceUrl = res.audioUrl;
             aiVoiceEngine = res.engine;
-            const [vBufRes, wRes] = await Promise.all([
-              nxLoopBuf ? Promise.resolve(nxLoopBuf) : fetchMediaBlob(aiVoiceUrl).then((b) => b.arrayBuffer()).catch(() => null),
-              wantsCaptionsEarly ? transcribeWordsWithWhisper(aiVoiceUrl, (st) => { aiVoiceStatus = `voz ✓ | ${st}`; }, runSignal) : Promise.resolve(null)
-            ]);
-            if (vBufRes) preloadedVoiceBuf = vBufRes;
-            if (wRes) { parallelWhisperChunks = wRes; savedWhisperChunks = wRes; }
+            const vBufRes = nxLoopBuf || await fetchMediaBlob(aiVoiceUrl).then((b) => b.arrayBuffer()).catch(() => null);
+            if (vBufRes) {
+              preloadedVoiceBuf = vBufRes;
+              // Reaproveite o resultado da síntese original, inclusive no remix futuro.
+              if(inlineVoiceScript.value.trim()===voiceScriptText.trim()){
+                savedVoiceBuf=vBufRes;savedVoiceScriptText=voiceScriptText;savedVoiceUrl=aiVoiceUrl;
+                savedVoiceMeta=aiVoiceEngine;savedWhisperChunks=null;mainCaptionBinding=null;
+                updateInlineVoiceUI();
+              }
+            }
             aiVoiceStatus = `pronta ✓ (${aiVoiceEngine}${parallelWhisperChunks ? " + Sync 0.00s" : ""})`;
           } else if (res && res.error) {
             noteMsg += ` | Aviso voz: ${res.error}`;
           }
           nxEndVoz();
           return aiVoiceUrl;
-        })();
-      } else if (!isCleanBuildStart && wantsCaptionsEarly && (savedVoiceUrl || aiVoiceUrl) && !parallelWhisperChunks) {
-        voicePromise = (async () => {
-          const wRes = await transcribeWordsWithWhisper(savedVoiceUrl || aiVoiceUrl, (st) => { aiVoiceStatus = `pronta ✓ | ${st}`; }, runSignal);
-          if (wRes) { parallelWhisperChunks = wRes; savedWhisperChunks = wRes; }
-          return savedVoiceUrl || aiVoiceUrl;
         })();
       }
 
@@ -10472,8 +10693,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // V5.2b: trilha local ENERGÉTICA coerente com o nicho (URL absoluta + buffer validado com duração > 0). Nunca renderiza sem trilha por falha de caminho.
         window.__nxV5Track = null;
-        const nxV5Sport = nxV5On && window.NX_V5 && typeof window.NX_V5.theme === "function" && window.NX_V5.theme() === "sport";
-        if (nxV5On && !isCleanExportNow && mKey !== "custom" && mKey !== "mute" && (!soundtrackBuf || nxV5Sport) && window.NX_V5 && typeof window.NX_V5.resolveTrack === "function") {
+        if (nxV5On && !isCleanExportNow && mKey !== "custom" && mKey !== "mute" && !soundtrackBuf && window.NX_V5 && typeof window.NX_V5.resolveTrack === "function") {
           try {
             const rt = await window.NX_V5.resolveTrack({ theme: window.NX_V5.theme(), preferred: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || window.__nxPreselectedTrack || "" });
             if (rt && rt.buf) { soundtrackBuf = rt.buf; window.__nxV5Track = { file: rt.file, duration: rt.duration, bpm: rt.bpm, title: rt.title }; console.info("[V5.2b] trilha local carregada:", window.__nxV5Track); }
@@ -10481,6 +10701,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           } catch (trErr) { console.warn("[V5.2b] resolveTrack falhou:", trErr && trErr.message); }
         } else if (nxV5On && soundtrackBuf) { window.__nxV5Track = { file: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || "trilha selecionada", duration: 0, bpm: 0, title: "" }; }
 
+        if(!isCleanExportNow && mKey!=="mute" && !soundtrackBuf) throw Error("Trilha solicitada indisponível. Nenhuma API paga foi usada para música.");
         let nativeAudioUsed = false;
         if (!isCleanExportNow && isVeoNative && mKey !== "custom" && mKey !== "mute") {
           const nb = await nxVeoNativeSoundtrack(mediaItems.map((m) => m.blob), targetSec);
@@ -10496,14 +10717,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
+        if(wantsVoice && !isCleanExportNow && !voiceBuf) throw Error("Narração solicitada indisponível. Não será exportado vídeo sem a voz.");
         const totalElapsedSec = Math.round((performance.now() - globalStart) / 1000) + targetSec;
 
-        let buildWhisper = parallelWhisperChunks || savedWhisperChunks;
+        const buildWhisper = preparedMainCaptions(voiceBuf,voiceScriptText);
         const wantsCaptions = !isCleanExportNow && wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
-        if (wantsCaptions && (aiVoiceUrl || savedVoiceUrl) && !buildWhisper) {
-          buildWhisper = await transcribeWordsWithWhisper(aiVoiceUrl || savedVoiceUrl, null, runSignal);
-          savedWhisperChunks = buildWhisper;
-        }
+        if (wantsCaptions && !buildWhisper) throw Error("Legendas locais ainda não vinculadas à voz desta montagem.");
         const buildCaptionCfg = wantsCaptions
           ? { style: inlineSubtitleStyle.value, pos: nxV5On ? "safe_tiktok" : inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: (typeof window.NX_V48_CAPTION_TEXT === "function" ? window.NX_V48_CAPTION_TEXT(voiceScriptText) : voiceScriptText), whisperChunks: buildWhisper }
           : null;
@@ -10658,6 +10877,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     });
 
     function renderLabResultStage(out, session) {
+      window.NX_ML_MARK?.(out.videoUrl,session?.mlContext,"video","Importar Vídeo",session?.mlContext?.context.name||"Vídeo legendado");
       const fname = `nexora-legendado-${Math.round(out.sec)}s.${out.ext}`;
       const styleNames = {
         viral_yellow: "Viral TikTok Shop (Amarelo Ouro)",
@@ -10724,7 +10944,43 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       });
     }
 
+    let labStudioVoice = null, labLocalCaptionDoc = null;
+    const labVoiceFileInput = document.getElementById("labLocalVoiceFile");
+    const labCaptionFileInput = document.getElementById("labLocalCaptionFile");
+    const labSyncStatus = document.getElementById("labSyncLocalStatus");
+    function getLabVoiceSource() {
+      if (labVoiceFileInput.files[0]) return labVoiceFileInput.files[0];
+      if (labStudioVoice && labVoiceScript.value.trim() === labStudioVoice.text.trim()) return labStudioVoice.file;
+      return null;
+    }
+    document.getElementById("btnLabOpenVoice")?.addEventListener("click", () => {
+      // Reuse the existing V5 paid narration module (no provider call here).
+      if (labVoiceScript.value.trim()) studioVoiceScript.value = labVoiceScript.value.trim();
+      setMode("voice");
+    });
+    labVoiceFileInput.addEventListener("change", () => {
+      labStudioVoice=null;labLocalCaptionDoc=null;labCaptionFileInput.value="";
+      document.getElementById("labVoiceReady").textContent=labVoiceFileInput.files[0]?"Narração selecionada.":"Nenhuma narração selecionada.";
+      labSyncStatus.textContent="Sincronize as legendas para esta narração.";
+    });
+    labVoiceScript.addEventListener("input", () => {labLocalCaptionDoc=null;});
+    document.getElementById("btnLabSyncLocal")?.addEventListener("click",async () => {
+      const source=getLabVoiceSource();
+      if(!source){labSyncStatus.textContent="Use a narração gerada pelo catálogo atual da NEXORA primeiro.";return;}
+      const btn=document.getElementById("btnLabSyncLocal");
+      btn.disabled=true;labLocalCaptionDoc=null;
+      labSyncStatus.textContent="Aguardando o motor Faster-Whisper local...";
+      try {
+        const language = (document.documentElement.lang || "pt").toLowerCase().split("-")[0];
+        const doc=await window.NX_LOCAL_CAPTION.request(source,["en","es"].includes(language)?language:"pt");
+        if(source!==getLabVoiceSource())throw Error("A narração mudou. Sincronize novamente.");
+        labLocalCaptionDoc=doc;labCaptionFileInput.value="";
+        labSyncStatus.textContent=doc.chunks.length+" palavras sincronizadas. Nenhuma API de legenda.";
+      } catch(e){labSyncStatus.textContent=e.message;}
+      finally{btn.disabled=false;}
+    });
     btnRunVideoLab.addEventListener("click", async () => {
+      const mlContext=window.NX_ML_CONTEXT?.();
       if (!importedLabFile || !importedLabArrayBuf) {
         stage.innerHTML = `<div class="err-msg">Primeiro importe um vídeo .MP4/.WEBM que você já gerou no campo acima.</div>`;
         return;
@@ -10735,10 +10991,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return;
       }
 
-      const gender = labVoiceGender.value;
-      const voiceId = labVoiceStyle.value;
-      const voiceLabel = labVoiceStyle.options[labVoiceStyle.selectedIndex]?.text || voiceId;
-      const speed = Number(labVoiceSpeed.value) || 1.14;
+      const voiceLabel = labStudioVoice ? labStudioVoice.label : "Narração original importada";
       const subStyle = labSubtitleStyle.value;
       const subPos = labSubtitlePos.value;
       const subSize = labSubtitleSize.value;
@@ -10749,7 +11002,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       activeRunController = new AbortController();
       setAllButtonsDisabled(true);
-      let uiClock = null, stTxt = "gerando narração PT-BR...";
+      let uiClock = null, stTxt = "validando narração existente...";
       const t0 = performance.now();
 
       try {
@@ -10765,22 +11018,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`;
         }, 800);
 
-        // 1) Generate PT-BR Voiceover (Adam / Natasha / Clone / Others)
-        const vRes = await generateVoiceWithTripleFallback(scriptText, gender, voiceId, speed, (s) => { stTxt = `🎙️ Voz: ${s}`; }, activeRunController.signal);
-        if (!vRes || !vRes.audioUrl) throw new Error(vRes?.error || "Falha ao gerar narração PT-BR.");
-
-        const barEl = document.getElementById("labBar");
-        if (barEl) barEl.style.width = "55%";
-
-        // 2) Download voice + run Whisper word-level sync in parallel (if captions enabled)
-        stTxt = subStyle !== "none" ? "⬇️ Baixando áudio + sincronizando legendas (Whisper)..." : "⬇️ Baixando áudio da narração...";
-        const [voiceBlob, whisperChunks] = await Promise.all([
-          fetchMediaBlob(vRes.audioUrl),
-          subStyle !== "none"
-            ? transcribeWordsWithWhisper(vRes.audioUrl, (s) => { stTxt = `📝 Legenda: ${s}`; }, activeRunController.signal)
-            : Promise.resolve(null)
-        ]);
-        const voiceArrayBuf = await voiceBlob.arrayBuffer();
+        stTxt = "Validando áudio e legendas locais...";
+        const local = await window.NX_LOCAL_CAPTION.load(
+          getLabVoiceSource(),
+          labCaptionFileInput.files[0] || labLocalCaptionDoc,
+          audioCtx, subStyle !== "none"
+        );
+        if (activeRunController.signal.aborted) throw Error("ABORTED_RUN");
+        if (local.duration > importedLabDurationSec + 0.05) throw Error("Use uma narração que caiba no vídeo original.");
+        const voiceArrayBuf = local.bytes;
+        const whisperChunks = local.chunks;
 
         clearInterval(uiClock); uiClock = null;
 
@@ -10807,11 +11054,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         );
 
         lastLabSession = {
+          mlContext,
           videoFile: importedLabFile,
           videoArrayBuf: importedLabArrayBuf,
           voiceArrayBuf,
-          voiceUrl: vRes.audioUrl,
-          voiceEngine: vRes.engine,
+          voiceUrl: "",
+          voiceEngine: labStudioVoice ? labStudioVoice.engine + " + sincronização local" : "Áudio existente + sincronização local",
           voiceLabel,
           scriptText,
           whisperChunks,
@@ -11292,6 +11540,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function generateSingleHeroPng(opts = {}) {
+      if (!fidelityPreflight()) return null;
       if (window.__NX_DISABLE_AUTO_6ANGLES__) return null;
       const nxPrevFlight = window.__nxHeroGenPromise, nxPrevFlightSig = window.__nxHeroGenSig;
       if (opts && opts.forceFresh) window.__nxHeroGenPromise = null;
@@ -11644,7 +11893,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const b64_1 = transparent916DataUrl.split(",")[1] || "";
 
           // 6) Carrega 1 Única Imagem Hero Frontal PNG no #thumbPreview e no estado oficial do vídeo
-          setUploadedProduct(transparent916DataUrl, b64_1, "image/png", true, false);
+          setUploadedProduct(transparent916DataUrl, b64_1, "image/png", true, false, true);
           const heroEntry = {
             key: "frontal",
             angle: "frontal",
@@ -11859,30 +12108,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return runTask;
     }
     window.NX_GENERATE_HERO_PNG = generateSingleHeroPng;
-    // v5.5.1: disparo AUTOMÁTICO da higienização ao subir/importar qualquer foto (sem botão e sem etapa extra para o usuário)
-    let nxAutoCleanTimer = null, nxAutoCleanSig = "";
+    // Importação é gratuita: limpeza paga somente por ação explícita autorizada.
+    let nxAutoCleanSource = null;
     window.NX_AUTO_CLEAN_TRIGGER = function (dataUrl) {
       if (window.__nxHookSkip || window.__NX_DISABLE_AUTO_6ANGLES__ || !dataUrl) return;
-      /* v8.5.3: higienização automática SÓ após gesto confiável recente e sem produção interrompida pendente; recarga/restauração de foto nunca gasta (a higienização roda como etapa da produção autorizada em Gerar) */
-      let nxRecPend = false; try { nxRecPend = Boolean(window.__nxV5ResumeRun || localStorage.getItem("nxV5ResumePersist")); } catch {}
-      if (nxRecPend || !(window.NX_PAID && window.NX_PAID.recent(90000))) { window.__nxAutoCleanDeferred = dataUrl; return; }
-      if (dataUrl === window.__nxHeroPngDataUrl || dataUrl === window.__nxHandCleanedSource) return; // já é o ativo higienizado
-      const sig = String(dataUrl.length) + ":" + String(dataUrl).slice(-48);
-      if (sig === nxAutoCleanSig && (window.__nxHandCleanState === "running" || window.__nxHandCleanState === "ok")) return; // mesma imagem (importação de link dispara várias vezes)
-      if (window.__nxHeroGenPromise && window.__nxHeroGenSig === sig) return;
-      nxAutoCleanSig = sig;
-      // nova foto: derruba o ativo anterior e qualquer cache que possa conter mão; o botão de gerar fica bloqueado até a limpeza terminar
-      try { window.NX_V5 && window.NX_V5.purgeHandCaches && window.NX_V5.purgeHandCaches(); } catch {}
-      window.__nxCleanAsset = null; window.__nxHeroCleanOk = false; window.__nxHandCleanState = "running"; window.NX_COMMERCIAL_NAME = ""; // foto nova = produto novo: descarta o nome comercial anterior
+      if (dataUrl === window.__nxHeroPngDataUrl || dataUrl === window.__nxHandCleanedSource || dataUrl === nxAutoCleanSource) return;
+      nxAutoCleanSource = dataUrl;
+      try { if (window.__nxCleanFlight?.ctl) window.__nxCleanFlight.ctl.abort(); } catch {}
+      try { if (activeRunController) nxAbortRun("foto do produto trocada"); } catch {}
+      try { window.NX_V5?.purgeHandCaches?.(); } catch {}
+      window.__nxHeroGenPromise = null;
+      window.__nxCleanAsset = null;
+      window.__nxHandCleanedSource = "";
+      window.__nxHeroCleanOk = false;
+      window.__nxHandCleanState = "pending";
+      window.__nxAutoCleanDeferred = dataUrl;
+      window.NX_COMMERCIAL_NAME = "";
       try { setAllButtonsDisabled(false); } catch {}
-      clearTimeout(nxAutoCleanTimer);
-      nxAutoCleanTimer = setTimeout(() => {
-        // só chega aqui para uma foto DIFERENTE da que está em andamento: a execução antiga é cancelada de forma silenciosa (nxIsCurrentRun)
-        try { if (window.__nxCleanFlight && window.__nxCleanFlight.sig !== sig && window.__nxCleanFlight.ctl) window.__nxCleanFlight.ctl.abort(); } catch {}
-        try { if (activeRunController) nxAbortRun("foto do produto trocada durante a execução"); } catch {}
-        window.__nxHeroGenPromise = null;
-        generateSingleHeroPng({ forceFresh: true, auto: true });
-      }, 450);
     };
 
     btnGen3Angles?.addEventListener("click", (ev) => {
@@ -12177,7 +12419,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
-        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
+        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null;
         updateInlineVoiceUI();
 
         if (angles3Status) {
@@ -12221,7 +12463,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (productDetailHint) { productDetailHint.value = ""; productDetailHint.dispatchEvent(new Event("input", { bubbles: true })); }
         if (macroTarget) { macroTarget.value = ""; macroTarget.dispatchEvent(new Event("input", { bubbles: true })); }
         if (inlineVoiceScript) { inlineVoiceScript.value = ""; }
-        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
+        savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null;
         reset3AnglesUI('Envie a foto de um novo produto acima (ou clique num produto salvo)');
         const stEl = document.getElementById("nxAutoDetectStatus");
         if (stEl) {
@@ -15020,7 +15262,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const optsHtml = AGENCY_TRACKS.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
           panel.innerHTML =
             '<div class="nx-music-head">' +
-            '  <span>🎵 Estúdio Musical Agência (Lyria 2 Corrigido + Biblioteca MP3 tracks/ + Ducking Real)</span>' +
+            '  <span>🎵 Estúdio Musical Agência (Biblioteca de Trilhas + Ducking Real)</span>' +
             '  <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#e9d5ff;cursor:pointer;margin:0;text-transform:none;">' +
             '    <input type="checkbox" id="chkMusicPro2000" checked style="width:15px;height:15px;accent-color:#a855f7;cursor:pointer;">' +
             '    <span>Ativo</span>' +
@@ -15030,8 +15272,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             `  <select id="nexoraTrackSelect2000">${optsHtml}</select>` +
             '  <select id="nexoraMusicEngine2000">' +
             '    <option value="tracks" selected>★ Automático por Nicho • Trilhas HD</option>' +
-            '    <option value="lyria2">🏆 Google Lyria 2 Pro (IA Exclusiva • Paralelo no Vídeo)</option>' +
-            '    <option value="fast">⚡ IA Rápida Estúdio (Stable Audio • ~12s • Batida Pesada)</option>' +
             '  </select>' +
             '</div>' +
             '<div class="nx-music-actions">' +
@@ -15066,15 +15306,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             stopMusicPrev();
             const tr = getSelectedAgencyTrack();
             const mode = getSelectedMusicSourceMode();
-            if (statusEl) {
-              if (mode === "tracks") {
-                statusEl.textContent = `Arquivo no GitHub: ${tr.mp3File.replace("./", "")} (0 créditos • fallback automático Lyria 2)`;
-              } else if (musicTrackCache.has(`lyria_${tr.id}`)) {
-                statusEl.textContent = `✓ Trilha Lyria 2 em cache (entra grátis no vídeo!)`;
-              } else {
-                statusEl.textContent = `Pronta: ${tr.name}`;
-              }
-            }
+            if (statusEl) statusEl.textContent="Biblioteca local por nicho; sem geração paga.";
           }
 
           trackSel?.addEventListener("change", refreshMusicHint);
@@ -15128,65 +15360,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
               if (musicPreset.value === "custom" && musicTrackCache.has("custom_upload_preview")) {
                 playable = musicTrackCache.get("custom_upload_preview");
-              } else if (mode === "tracks") {
-                btnPrev.textContent = "⏳ Carregando MP3...";
-                const res = await rawFetch(tr.mp3File);
-                const ct = String(res.headers.get("content-type") || "").toLowerCase();
-                if (!res.ok || ct.includes("text/html")) {
-                  throw new Error(`Suba o arquivo "${tr.mp3File.replace("./", "")}" na pasta tracks/ do GitHub (ou mude para Lyria 2).`);
-                }
-                const blob = await res.blob();
-                playable = URL.createObjectURL(blob);
-                musicTrackCache.set(`tracks_${tr.id}`, playable);
               } else {
-                const cKey = `lyria_${tr.id}`;
-                playable = musicTrackCache.get(cKey) || "";
-                if (!playable) {
-                  const tStartM = Date.now();
-                  let musicStLbl = "iniciando";
-                  const mTick = setInterval(() => {
-                    const s = Math.round((Date.now() - tStartM) / 1000);
-                    if (statusEl) statusEl.textContent = `${musicStLbl} (${s}s)... Dica: MP3 próprio / tracks/ toca em 0s!`;
-                  }, 1000);
-                  let rawUrl = "";
-                  try {
-                    // No generate.js atual: engineIndex 0 = Google Lyria 2 Pro | engineIndex 1 = Stable Audio Rápido
-                    const orderEngines = mode === "fast" ? [1, 0] : [0, 1];
-                    for (const tryEng of orderEngines) {
-                      const engTitle = tryEng === 0 ? "Lyria 2 Pro" : "Estúdio Rápido";
-                      btnPrev.textContent = `⏳ ${engTitle}...`;
-                      musicStLbl = `${engTitle}: enviando`;
-                      const mCtrl = new AbortController();
-                      let mTimedOut = false;
-                      const mTimer = setTimeout(() => { mTimedOut = true; mCtrl.abort(); }, tryEng === 0 ? 82000 : 42000);
-                      try {
-                        const q = await callApi({
-                          task: "submit_music",
-                          __isMusicPreviewDirect: true,
-                          engineIndex: tryEng,
-                          duration: 14,
-                          musicPrompt: tr.lyriaPrompt,
-                          musicNegativePrompt: MUSIC_NEG_STRICT
-                        }, 26000, mCtrl.signal);
-                        const r = await pollFalJob(q, (st) => { musicStLbl = `${engTitle}: ${st}`; }, mCtrl.signal);
-                        rawUrl = r?.audioUrl || r?.audio_url || r?.url || "";
-                        if (rawUrl) break;
-                      } catch (eTry) {
-                        const msg = String(eTry?.message || "");
-                        if (/exhausted balance|user is locked|top up|401|402|403/i.test(msg)) throw eTry;
-                        if (!mTimedOut && tryEng === orderEngines[orderEngines.length - 1]) throw eTry;
-                      } finally {
-                        clearTimeout(mTimer);
-                      }
-                    }
-                  } finally {
-                    clearInterval(mTick);
-                  }
-                  if (!rawUrl) throw new Error("Servidor de música ocupado. Tente de novo ou suba um MP3 (0 créditos!).");
-                  const blob = await fetchMediaBlob(rawUrl);
-                  playable = URL.createObjectURL(blob);
-                  musicTrackCache.set(cKey, playable);
-                }
+                btnPrev.textContent="Carregando trilha local...";
+                const rt=await window.NX_V5.resolveTrack({theme:window.NX_V5.theme(),preferred:tr.mp3File});
+                if(!rt?.buf||!rt.url)throw Error("Trilha local indisponível; nenhuma API paga acionada.");
+                playable=rt.url;
               }
 
               stopMusicPrev();
@@ -15699,82 +15877,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             }
 
             else if (act === "submit_music" || act === "music") {
-              if (payload.__isMusicPreviewDirect) {
-                delete payload.__isMusicPreviewDirect;
-                init = { ...init, body: JSON.stringify(payload) };
-                return rawFetch(input, init);
-              }
-
-              const proMusicOn = !document.getElementById("chkMusicPro2000") || document.getElementById("chkMusicPro2000").checked;
-              if (proMusicOn) {
-                const tr = getSelectedAgencyTrack();
-                const mode = getSelectedMusicSourceMode();
-
-                if (mode === "tracks") {
-                  let localUrl = musicTrackCache.get(`tracks_${tr.id}`) || "";
-                  let usedTrackLabel = tr.id;
-                  if (!localUrl) {
-                    const candidates = [
-                      { id: tr.id, file: tr.mp3File },
-                      { id: "trap_pesado", file: "./tracks/trap-pesado.mp3" }
-                    ];
-                    for (const cand of candidates) {
-                      try {
-                        const rMp3 = await rawFetch(cand.file);
-                        const ct = String(rMp3.headers.get("content-type") || "").toLowerCase();
-                        if (rMp3.ok && !ct.includes("text/html")) {
-                          localUrl = URL.createObjectURL(await rMp3.blob());
-                          usedTrackLabel = cand.id;
-                          musicTrackCache.set(`tracks_${tr.id}`, localUrl);
-                          break;
-                        }
-                      } catch {}
-                    }
-                  }
-                  if (localUrl) {
-                    const jobId = `mp3_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                    virtualMusicJobs.set(jobId, localUrl);
-                    return new Response(JSON.stringify({
-                      status: "COMPLETED",
-                      engine: `Trilha HD (${usedTrackLabel})`,
-                      statusUrl: `https://queue.fal.run/nexora-v14-music/${jobId}/status`,
-                      responseUrl: `https://queue.fal.run/nexora-v14-music/${jobId}`,
-                      audioUrl: localUrl,
-                      charged: 0
-                    }), { status: 200, headers: { "Content-Type": "application/json" } });
-                  }
-                }
-
-                if (musicTrackCache.has(`lyria_${tr.id}`)) {
-                  const cachedUrl = musicTrackCache.get(`lyria_${tr.id}`);
-                  const jobId = `lyc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                  virtualMusicJobs.set(jobId, cachedUrl);
-                  return new Response(JSON.stringify({
-                    status: "COMPLETED",
-                    engine: "Lyria 2 (Cache Grátis)",
-                    statusUrl: `https://queue.fal.run/nexora-v14-music/${jobId}/status`,
-                    responseUrl: `https://queue.fal.run/nexora-v14-music/${jobId}`,
-                    audioUrl: cachedUrl,
-                    charged: 0
-                  }), { status: 200, headers: { "Content-Type": "application/json" } });
-                }
-
-                // No generate.js atual: engineIndex 0 = Google Lyria 2 Pro | engineIndex 1 = Stable Audio Rápido
-                if (mode === "fast" && payload.engineIndex === 0) {
-                  payload.engineIndex = 1;
-                } else if (mode !== "fast" && payload.engineIndex === 1 && !payload.useMusicDatabase) {
-                  payload.engineIndex = 1; // fallback Stable Audio
-                }
-                // Preserva a trilha sob medida escolhida pelo Diretor IA por Nicho (nexora-cinema-ui.js)!
-                const alreadyHasNichePrompt = Boolean(payload.trilhaPreferida && typeof payload.musicPrompt === "string" && payload.musicPrompt.length > 40);
-                if (!payload.useMusicDatabase && !alreadyHasNichePrompt) {
-                  payload.musicPrompt = tr.lyriaPrompt;
-                  payload.prompt = tr.lyriaPrompt;
-                }
-                payload.musicNegativePrompt = payload.musicNegativePrompt || MUSIC_NEG_STRICT;
-                init = { ...init, body: JSON.stringify(payload) };
-              }
+              try {
+                if(typeof window.NX_LOCAL_MUSIC==="function") return await window.NX_LOCAL_MUSIC(payload);
+              } catch {}
+              return new Response(JSON.stringify({status:"FAILED",error:"Trilha local indisponível.",charged:0}),{status:503,headers:{"Content-Type":"application/json"}});
             }
+
           } catch {}
         }
 
@@ -17775,7 +17883,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const myToken = ++scriptToken;
     backendScriptOff = false; // sem "cache preso": cada clique tenta a IA de novo
     const origTxt = "✨ Gerar Narração Persuasiva";
-    try { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; } catch {}
+    try { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; mainCaptionBinding = null; } catch {}
     const chk = $("enableVideoVoiceover");
     if (chk) { chk.checked = true; chk.dispatchEvent(new Event("change", { bubbles: true })); }
     applyNicheAuto("narração");
@@ -17973,24 +18081,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   // ---------------------------------------------------------------------
   // 8) FETCH: cenas/clipes/trilha alinhados ao generate.js (camada externa)
   // ---------------------------------------------------------------------
-  const trackOk = new Map();
-  let autoSwitchedEngine = false;
   async function ensureTrackSelection(n, nextFetch) {
     const ts = $("nexoraTrackSelect2000");
     if (ts && [...ts.options].some((o) => o.value === n.track)) ts.value = n.track;
     const eng = $("nexoraMusicEngine2000");
-    if (!eng) return;
-    if (eng.value !== "tracks" && !autoSwitchedEngine) return;
-    if (!trackOk.has(n.track)) {
-      let ok = false;
-      try {
-        const r = await nextFetch(`./tracks/${n.track.replace(/_/g, "-")}.mp3`, { method: "HEAD" });
-        ok = r.ok && !String(r.headers.get("content-type") || "").includes("text/html");
-      } catch {}
-      trackOk.set(n.track, ok);
-    }
-    if (trackOk.get(n.track)) { eng.value = "tracks"; autoSwitchedEngine = false; }
-    else { eng.value = "lyria2"; autoSwitchedEngine = true; }
+    if (eng) eng.value = "tracks";
   }
 
   const isProductRole = (r) => /^product_/.test(r);
@@ -19347,17 +19442,23 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js?v=40"></script>
+<script src="./nexora-saas.js?v=41"></script>
   <script src="./nexora-cinema-ui.js?v=38"></script>
   <script src="./creative-intelligence-bridge.js?v=36"></script>
   <script src="./creative-intelligence-embed.js?v=40"></script>
-  <script src="./social-publisher.js?v=41"></script>
+  <script src="./social-publisher.js?v=42"></script>
   <script src="./media-library.js?v=40"></script>
   <script src="./nexora-director.js?v=36"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
+  <script src="./nexora-local-image.js?v=1"></script>
+  <script src="./nexora-local-flux.js?v=1"></script>
+  <script src="./nexora-local-caption.js?v=1"></script>
+  <script src="./nexora-local-cut.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
-  <script src="./nexora-v5-commercial.js?v=36"></script>
+  <script src="./nexora-action-audit.js?v=1"></script>
+  <script src="./nexora-smart-cache.js?v=1"></script>
+  <script src="./nexora-v5-commercial.js?v=38"></script>
   <script src="./nexora-homologacao.js?v=36"></script>
 
 <script>
@@ -19650,8 +19751,10 @@ window.NEXORA_FIVE_CUT_CONFIG = {
   });
 })();
 </script>
-<script src="./nexora-cinema-skin.js?v=72"></script>
+<script src="./nexora-cinema-skin.js?v=74"></script>
 <script src="./nexora-landing-premium.js?v=67"></script>
-<script src="./i18n.js?v=44"></script>
+<script src="./i18n.js?v=45"></script>
+
+<script src="./nexora-site-glow.js?v=2" defer></script>
 </body>
 </html>

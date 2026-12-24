@@ -1,0 +1,40 @@
+# Força-tarefa de lançamento — 23/12/2026
+**NO-GO comercial.** Base main V41 7905b838ba37d2eff32a08099111482a00ae2d19 preservada. Candidato anterior 073f8648fdebfc6f58c85f4629a9b6c397abc4d1, PR #2 draft, mergeable. 544 blobs do HEAD conferidos por SHA. A página pública da prévia abriu e ACESSAR STUDIO exibiu o login; sessão autenticada/produção/deploy do próximo commit não verificados.
+
+## Correção P0 (candidato, não produção)
+- Checkout Stripe + webhook: valida assinatura, modo da sessão, conta, plano, preço/moeda e pagamento; não retorna mensagens de banco/fragmentos de chaves. O webhook chama uma única RPC. SQL novo usa transação, lock da sessão, PK, atualização incremental e ledger conjuntamente; replay da sessão não aumenta saldo. Sem fallback anônimo nem resolução de conta por e-mail. Não criar sessão se RPC de readiness estiver ausente ou falhar; sandbox exclusivo e checkout live fechado por padrão. **Não aplicar SQL na produção nem ativar flags agora.**
+- Consulta de jobs: nova autorização assinada por usuário e par de URLs; retomada V5 antiga somente com registro do servidor da conta. Poll somente leitura no job, sem fallback pago ou estorno baseado em parâmetros do cliente. Falha exige conciliação e o V5 não reenvia automaticamente esses jobs. A correção não automatiza estorno idempotente de jobs (próximo P0), não torna fal.media privado nem resolve rotas alternativas. Consultas antigas sem ticket ou registro de vídeo V5 serão recusadas; preservar arquivos entregues e recuperar jobs pelo suporte. Não aumentar orçamento.
+- Testes: regressão atual 523 passou, zero falhou, 1 skip por PGlite ausente; 12 verificações pagamento/poll e 14 release gate com rede simulada. Biblioteca privada 8 e social 19 testes locais aprovados; não são testes de duas contas no Supabase. SQL novo tem teste PGlite dedicado ainda bloqueado por dependência ausente. Nenhum fornecedor real foi acionado. Nenhuma voz, layout ou qualidade de motor alterada.
+
+## Matriz de prontidão (evidência estática + escopo observado)
+| Prioridade / área | Evidência | Estado | Próxima correção/validação |
+|---|---|---|---|
+| P0 base | PR #2; functions/_middleware.js | candidato isolado; produção não verificada | conferir deploy/commit e configs sem segredos; rollback/backup |
+| P0 contas | nexora-saas.js, /api/me, supabase migrations | login modal observado; isolamento não verificado | sessão, recuperação, refresh/logout, duas contas, RPC/RLS/roles e rate limit |
+| P0 gastos | /api/generate, hidden-video/narration, creative-intelligence, BudgetGuard | estrito apenas na geração V5; outras rotas bloqueadas no piloto, não no live | aplicar reserva/idempotência a todas rotas que gastam e impedir retries sem controle |
+| P0 cobrança | /api/checkout + /api/webhook + stripe_purchase_atomic.sql | correção local; banco real e Stripe sandbox pendentes | schema, transação, concorrência/test keys, webhook, recarga e estorno; reconciliar sessões anteriores (ledger antigo pode estar incompleto) |
+| P0 jobs | /api/generate, nx_v5_jobs.sql | consulta corrigida; estorno/retry e job mark não homologados | ledger confiável, RCA de falha, recuperação, idempotência, estorno confirmado |
+| P0 fluxo central | index.html, nexora-v5-commercial.js, creative-intelligence.js | código existe; piloto bloqueia uploads tarifados, narração/creative e geração | produto/importação sem custo, reutilização, biblioteca, caminho integral com teto específico autorizado |
+| P0 produto final | tools/montar-*.cjs, media-library.js | regressões offline; sem prova de vídeo/imagem comercial completos | 1 criativo + comercial, watermark/arquivo final, metadados, sincronismo e fidelidade |
+| P0 biblioteca | /api/media-library, library-storage, media_library.sql | storage assinado e filtros no código; 8 testes mocks; rota bloqueada piloto | liberar escopo gratuito autorizado e testar 2 contas, fal/media URLs, download reuso |
+| P1 checkout exterior | checkout.js | BRL somente | validar preços reais, moeda e localidade EUA/Europa, estornos; nada de cobrança real |
+| P1 redes | /api/social, tiktok-callback, social-publisher.sql | 19 verificações locais; sem autorização real | reconectar redes oficiais, sandbox/rascunhos, evitar postagem duplicada; desativar redes não homologadas |
+| P1 UX | landing, i18n.js, termos/privacidade | apresentação e modal carregam; textos prometem recursos ainda não validados | revisar promessas de estorno/publicação; notebook, mobile, PT/EN/ES e demo existente; sem redesign |
+| P2 motores locais | docs/local-*-homologacao* | pilotos já aprovados parcialmente | aproveitar Enhance/recorte/Caption/Sound, validar licença e integração sem exigir Python no SaaS |
+
+## Próxima intervenção
+1. Conferir preview do commit, sem liberar gasto. Aplicar SQL somente em nexora-v101-staging depois de confirmar schema (profiles.id etc, credit_ledger.delta/balance_after/reference_id). Teste SQL real com rollback, permissões e concorrência entre conexões. Reconciliar sessões antigas sem ledger antes de abrir comercialmente.
+2. Configurar chaves Stripe de teste e segredo próprio do webhook de teste no Preview, somente após aplicação e teste da transação; `NEXORA_STRIPE_SANDBOX=1` habilita apenas checkout do proprietário e webhook assinado no host piloto com chave teste. Live requer `NEXORA_STRIPE_CHECKOUT_APPROVED=1` além do modo e host live. Essas flags NÃO foram alteradas.
+3. Com sandbox e conta isolada, executar recarga fictícia e repetir webhook, verificar saldo e ledger, sem dinheiro real. Em paralelo com revisão estática, liberar caminho gratuito do Studio, verificar biblioteca e isolamento. Não promover main até homologação geral e autorização do proprietário.
+
+## Retomada: gratuito primeiro, preço apenas após o comercial
+- Decisão do proprietário: suspender configuração de preço/checkout até medir custo e homologar qualidade do comercial completo de 10 s. Preservar correção SQL já executada e vozes atuais; não retomar Kokoro/Qwen.
+- Correção candidata: upload/link não invocam mais a análise de imagem paga pelo helper automático; higienização também fica pendente, sem iniciar API ao importar. Não se aprova Hero automaticamente. Reaproveita motor de nitidez local diretamente na foto carregada e deixa atalho para o recorte local já testado; recorte ainda exige executor local, não é SaaS. PNG conserva alfa na redução.
+- Lab de vídeo existente: recebe gravação original de voz + JSON do Faster-Whisper offline, verificando SHA-256 e duração, sem gerar outra voz ou chamar transcrição comercial. Falha se áudio não decodificar ou se legendas solicitadas não estiverem presentes. Outros fluxos V5 permanecem bloqueados por gate pago; não afirmar que a geração de V5 já é gratuita. A exportação browser ainda precisa de homologação real de duração, FPS, qualidade, marca-d'água e biblioteca.
+- CLI interno `tools/caption-local.py`: executado com pesos já homologados; não exportou legenda falsa para o SoundLab original 1080x1920/30 FPS/10,000 s sem fala reconhecida. A suíte contratual valida o formato e a ausência de chamadas pagas no caminho de importação. Para transcrever a locução aprovada isolada, usar `python tools/caption-local.py voz.mp3 --model DIRETORIO_MODELO_LOCAL --output voz.json --language pt` (FFmpeg e Faster-Whisper instalados, pesos locais).
+- Não foi encontrado áudio isolado das vozes atuais neste workspace; não substituir por controles reprovados. Nenhuma chamada externa de IA efetuada. A geração de clipes inéditos com movimento real, gratuitos, ainda não foi comprovada: ambiente CPU sem GPU NVIDIA. Custo de computação/salvamento/transferência e direitos de trilha devem ser computados mesmo quando o custo por chamada do motor for zero. Não há custo unitário comercial validado nem preço aprovado.
+
+## Checkpoint obrigatório da retomada
+O registro operacional atualizado está em [CONTINUIDADE.md](CONTINUIDADE.md).
+A ordem de precificação/checkout anterior está superada. A próxima etapa começa
+pela prévia real e integração gratuita, com os bloqueadores separados de protótipos.

@@ -9,7 +9,7 @@ const instrumented=source.replace(boot, `  loadStatus = function(){return Promis
   window.testUI = {state,readSlots,submit,toggleSchedule,addSlot,localDateTime};`);
 function fixture() {
  const elements=new Map(),calls=[],dialogs=[];
- let answer=false;
+ let answer=false,uncertain=false;const storage=new Map();
  function el(tag="div",id=""){
   let txt="";
   return {tag,id,children:[],value:"",hidden:false,disabled:false,checked:false,attrs:{},
@@ -25,17 +25,17 @@ function fixture() {
  elements.get("spSchedule").hidden=true;elements.get("spChk_youtube").checked=true;elements.get("spChk_tiktok").checked=true;
  elements.get("spCaption").value="Descrição";
  const user="aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",token="x."+btoa(JSON.stringify({sub:user}))+".x";
- const window={confirm:s=>{dialogs.push(s);return answer;}};
- const localStorage={"auth-token":"",getItem:()=>JSON.stringify({access_token:token})};
+ const window={NexoraSaas:{librarySession:()=>({owner:user,token,epoch:1})},confirm:s=>{dialogs.push(s);return answer;}};
+ const localStorage={getItem:()=>{throw Error("unsafe token lookup");}};
  const ctx={window,document:{getElementById:id=>elements.get(id),createElement:tag=>el(tag),createTextNode:s=>s},
-  localStorage,Date,Intl,atob,console,fetch:async(url,init)=>{
+  localStorage,sessionStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},crypto:globalThis.crypto,TextEncoder,Date,Intl,atob,console,fetch:async(url,init)=>{
    assert.equal(url,"/api/social");const b=JSON.parse(init.body);calls.push(b);
-   const d=b.action==="schedule-batch"?{ok:true,scheduled:true,results:b.scheduledForList.flatMap(t=>b.platforms.map(p=>({platform:p,status:"pending",postId:p+"-"+t,scheduledFor:t})))}:{ok:true,scheduled:false,results:[{platform:"youtube",status:"published"}]};
+   const d=b.action==="schedule-batch"?{ok:true,scheduled:true,results:b.scheduledForList.flatMap(t=>b.platforms.map(p=>({platform:p,status:"pending",postId:p+"-"+t,scheduledFor:t})))}:{ok:true,scheduled:false,results:b.platforms.map(p=>({platform:p,status:uncertain?"uncertain":"published",postId:p+"-post"}))};
    return {ok:true,json:async()=>d};
   }};
  vm.runInNewContext(instrumented,ctx);
- const ui=window.testUI;ui.state.media={type:"video",libraryId:"bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",owner:user,source:"Teste"};
- return {ui,elements,calls,dialogs,accept(v=true){answer=v;}};
+ const ui=window.testUI;ui.state.media={type:"video",libraryId:"bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",owner:user,epoch:1,source:"Teste"};
+ return {ui,elements,calls,dialogs,accept(v=true){answer=v;},uncertain(v=true){uncertain=v;}};
 }
 async function idle(ui){for(let i=0;i<50&&ui.state.busy;i++)await new Promise(r=>setTimeout(r,0));assert.equal(ui.state.busy,false);}
 test("separate buttons wired to schedule and now, no old selector",()=>{
@@ -69,7 +69,7 @@ test("publish now is separate and requires explicit confirmation",async()=>{
  const {ui,calls,dialogs,accept}=fixture();ui.submit(false);
  assert.equal(dialogs.length,1);assert.equal(calls.length,0);
  accept();ui.submit(false);await idle(ui);assert.equal(calls.length,1);
- assert.equal(calls[0].action,"publish-or-schedule");assert.equal(calls[0].scheduledFor,"now");assert.equal(calls[0].scheduledForList,undefined);
+ assert.equal(calls[0].action,"publish-or-schedule");assert.equal(calls[0].scheduledFor,"now");assert.equal(calls[0].scheduledForList,undefined);assert.match(calls[0].operationId,/^[0-9a-f-]{36}$/);
 });
 
 test("compact responsive layout lets buttons wrap based on available panel width",()=>{
@@ -79,4 +79,10 @@ test("compact responsive layout lets buttons wrap based on available panel width
  assert.match(source,/\.sp-schedule\{box-sizing:border-box;width:100%;max-width:720px;min-width:0/);
  assert.match(source,/#spSlots\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,320px\),1fr\)\)/);
  assert.match(source,/@media \(max-width:640px\),\(pointer:coarse\)\{[^}]*min-height:44px/);
+});
+
+test("uncertain immediate submission reuses the same operation ID",async()=>{
+ const {ui,calls,accept,uncertain}=fixture();accept();uncertain();
+ ui.submit(false);await idle(ui);ui.submit(false);await idle(ui);
+ assert.equal(calls.length,2);assert.equal(calls[0].operationId,calls[1].operationId);
 });

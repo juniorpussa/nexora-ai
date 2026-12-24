@@ -50,7 +50,7 @@ test.before(()=>{global.fetch=async(url,options={})=>{
 test.after(()=>{global.fetch=realFetch;});
 async function post(body,paid=true,extra={},auth=true){
   const {onRequestPost}=await import("../functions/api/creative-intelligence.js");
-  const response=await onRequestPost({request:new Request("https://app.example/api/creative-intelligence",{method:"POST",headers:{"content-type":"application/json",...(auth?{authorization:"Bearer test"}:{}),...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)}),env:{...env,...extra}});
+  const response=await onRequestPost({request:new Request("https://app.example/api/creative-intelligence",{method:"POST",headers:{"content-type":"application/json",...(auth?{authorization:"Bearer test"}:{}),...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)}),env:{...env,ADMIN_USER_IDS:admin?UID:"",...extra}});
   return {status:response.status,data:await response.json()};
 }
 test("exact export sizes, price presets and a text-free scene prompt with the exact reference",async()=>{

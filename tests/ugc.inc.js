@@ -54,7 +54,12 @@ section("UGC superprodução — visual modular, 10 arquétipos, Risco Zero, voz
   const chkG = (f) => { const x = cpu.spawnSync(process.execPath, [T, "gate", f, "--json"], { encoding: "utf8" }); let j = null; try { j = JSON.parse(x.stdout); } catch (e) {} return { code: x.status, j: j || { criticos: ["json_invalido"] } }; };
   const man = (f) => fsu.copyFileSync(out + ".nx.json", f + ".nx.json");
   const hz = path.join(dir, "h.mp4"); sh(["-i", out, "-vf", "scale=1280:720", "-c:a", "copy", hz]); man(hz); ok("gate BLOQUEIA vídeo fora de 1080×1920", chkG(hz).j.criticos.includes("resolucao_1080x1920_9:16"));
-  const frz = path.join(dir, "frz.mp4"); sh(["-i", out, "-vf", "trim=end=10.2,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=1.8", "-af", "anull", "-t", "12", frz]); man(frz); ok("gate BLOQUEIA quadro congelado no encerramento", chkG(frz).j.criticos.includes("sem_quadro_congelado_no_encerramento"), JSON.stringify(chkG(frz).j.criticos));
+  // Use contagem explícita de frames + timestamps recalculados: tpad stop_duration após trim
+  // pode encurtar/dropar os frames clonados no FFmpeg 7. Não aceitar fixture fora de 12 s.
+  const frz = path.join(dir, "frz.mp4"), fr = sh(["-i", out, "-vf", "trim=end_frame=306,tpad=stop_mode=clone:stop=54,setpts=N/(30*TB)", "-r", "30", "-c:a", "copy", "-t", "12", frz]); man(frz);
+  const frGate = chkG(frz), frFreeze = frGate.j.congelamentos, frSync = frGate.j.achados && frGate.j.achados.find(a => a.id === "sincronia_audio_video");
+  ok("fixture de congelamento: 360 quadros/12 s e áudio sincronizado", fr.status === 0 && frFreeze && frFreeze.quadros === 360 && frSync && frSync.ok, JSON.stringify(frGate.j.criticos));
+  ok("gate BLOQUEIA quadro congelado no encerramento", frGate.j.criticos.includes("sem_quadro_congelado_no_encerramento") && frGate.j.criticos.includes("sem_quadros_congelados") && frFreeze.intervalos.some(i => i.ateUltimoQuadro && i.duracaoS > 1.5), JSON.stringify(frGate.j.criticos));
   const mute = path.join(dir, "m.mp4"); sh(["-i", out, "-an", "-c:v", "copy", mute]); man(mute); ok("gate BLOQUEIA vídeo sem áudio", chkG(mute).j.criticos.includes("faixa_de_audio"));
   const nw = path.join(dir, "nw.mp4"); sh(["-i", out, "-f", "lavfi", "-i", "sine=f=300:d=12", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", nw]); man(nw); ok("gate BLOQUEIA áudio sem whoosh nos cortes", chkG(nw).j.criticos.includes("whoosh_nos_cortes"), JSON.stringify(chkG(nw).j.criticos));
   const sm = path.join(dir, "sm.mp4"); fsu.copyFileSync(out, sm); ok("gate BLOQUEIA MP4 sem manifesto da montagem", chkG(sm).j.criticos.includes("manifesto_da_montagem"));

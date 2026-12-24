@@ -16,7 +16,7 @@ const SCOPES = {
   tiktok: "user.info.basic,video.publish,video.upload",
 };
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STATE_TTL_MS = 10 * 60 * 1000, CLAIM_TTL_MS = 15 * 60 * 1000, MAX_VIDEO_BYTES = 100 * 1024 * 1024, IG_POLL_MS = 3000;
+const STATE_TTL_MS = 10 * 60 * 1000, MAX_VIDEO_BYTES = 100 * 1024 * 1024, IG_POLL_MS = 3000;
 const enc = new TextEncoder();
 
 const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...h } });
@@ -332,6 +332,7 @@ async function pubTiktok(env, conn, post) {
   if (!up || !(up.status === 200 || up.status === 201 || up.status === 206)) throw fe("REDE_RECUSOU", "O TikTok recusou o envio do arquivo" + (up ? " (HTTP " + up.status + ")." : "."));
   return publishId;
 }
+const UNCERTAIN = "Resultado não confirmado. Confira a rede antes de tentar novamente; não haverá reenvio automático.";
 const MANUAL = "Pacote pronto: baixe a mídia, copie a legenda com hashtags e publique manualmente na rede.";
 // Resultado: {status, external_post_id?, error_message?}. Nunca lança.
 async function dispatchPost(env, post) {
@@ -359,8 +360,9 @@ async function dispatchPost(env, post) {
   try {
     const fn = { youtube: pubYoutube, instagram: pubInstagram, facebook: pubFacebook, tiktok: pubTiktok }[post.platform];
     const id = await fn(env, conn, post);
-    return { status: "published", external_post_id: id || null, error_message: null };
-  } catch (e) { return { status: "failed", error_message: redact(e?.message || "Falha ao publicar.").replace(/([?&]token=)[^&\s"']+/gi,"$1***").slice(0, 300) }; }
+    if (!id || post.platform === "tiktok") return { status: "uncertain", external_post_id: id || null, error_message: UNCERTAIN };
+    return { status: "published", external_post_id: id, error_message: null };
+  } catch (_) { return { status: "uncertain", error_message: UNCERTAIN }; }
 }
 function isPublicHttps(v) {
   try {
@@ -369,17 +371,51 @@ function isPublicHttps(v) {
     return u.protocol === "https:" && !u.username && !u.password && !u.port && h.includes(".") && !/^(localhost|.*\.local|.*\.internal)$/.test(h) && !/^[\d.]+$/.test(h) && !h.startsWith("[");
   } catch (_) { return false; }
 }
-async function finishPost(env, id, uid, res) {
-  await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&user_id=eq.${uid}`), { method: "PATCH", headers: sbH(env), body: JSON.stringify({ status: res.status, external_post_id: res.external_post_id ?? null, error_message: res.error_message ?? null }) }).catch(() => {});
+// pending + claimed_at is an irreversible dispatch reservation. An uncertain
+// outcome stays in this quarantine; no expired reservation is ever reclaimed.
+function sameClaim(a,b) {
+  return !!a && !!b && Number.isFinite(Date.parse(a)) && Date.parse(a) === Date.parse(b);
 }
-
+async function finishPost(env, post, res) {
+  const status = res.status === "uncertain" ? "pending" : res.status;
+  const patch = {status, external_post_id:res.external_post_id ?? null,error_message:res.error_message ?? null};
+  const r = await fetch(sbUrl(env, `scheduled_posts?id=eq.${encodeURIComponent(post.id)}&user_id=eq.${encodeURIComponent(post.user_id)}&status=eq.pending&claimed_at=eq.${encodeURIComponent(post.claimed_at)}`), {
+    method:"PATCH",headers:sbH(env,{Prefer:"return=representation"}),body:JSON.stringify(patch)
+  }).catch(()=>null);
+  const rows = r?.ok ? await r.json().catch(()=>null) : null;
+  const saved=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+  if (!saved || saved.id!==post.id || saved.user_id!==post.user_id || !sameClaim(saved.claimed_at,post.claimed_at) ||
+      saved.status!==status || (saved.external_post_id??null)!==patch.external_post_id || (saved.error_message??null)!==patch.error_message)
+    return {status:"uncertain",external_post_id:res.external_post_id??null,error_message:UNCERTAIN};
+  return res;
+}
+async function dispatchOnce(env,post) {
+  let res;
+  try { res=await dispatchPost(env,post); }
+  catch (_) { res={status:"uncertain",error_message:UNCERTAIN}; }
+  return finishPost(env,post,res);
+}
+async function operationPostId(uid,operation,platform) {
+  const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(JSON.stringify([uid,operation,platform]))));
+  bytes[6]=(bytes[6]&15)|128; bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes.slice(0,16),x=>x.toString(16).padStart(2,"0")).join("");
+  return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20,32);
+}
+function sameImmediatePayload(old,row) {
+  return old && old.id===row.id && old.user_id===row.user_id && old.platform===row.platform &&
+    old.media_type===row.media_type && (old.media_url??null)===(row.media_url??null) &&
+    old.caption===row.caption && (old.title??null)===(row.title??null) &&
+    JSON.stringify(old.keywords||[])===JSON.stringify(row.keywords||[]) &&
+    JSON.stringify(old.hashtags||[])===JSON.stringify(row.hashtags||[]);
+}
 // ---------- ações ----------
 async function actStatus(env, user) {
   const [c, q] = await Promise.all([
     fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&select=platform,account_name,status,expires_at`), { headers: sbH(env) }).catch(() => null),
     fetch(sbUrl(env, `scheduled_posts?user_id=eq.${user.id}&select=id,platform,media_type,caption,hashtags,scheduled_for,status,claimed_at,external_post_id,error_message,created_at&order=created_at.desc,id.desc&limit=200`), { headers: sbH(env) }).catch(() => null),
   ]);
-  const connections = c?.ok ? await c.json().catch(() => []) : [], queue = q?.ok ? await q.json().catch(() => []) : [];
+  const connections = c?.ok ? await c.json().catch(() => null) : null, queue = q?.ok ? await q.json().catch(() => null) : null;
+  if (!Array.isArray(connections) || !Array.isArray(queue)) return fail("STATUS_INDISPONIVEL",503);
   return json({ ok: true, configured: Object.fromEntries(PLATFORMS.map((p) => [p, configured(env, p)])), connections, queue, cronConfigured: !!env.CRON_SECRET });
 }
 // Cancela somente agendamentos próprios, pendentes e ainda não reivindicados.
@@ -530,6 +566,7 @@ async function actPublish(env, user, body) {
   const hashtags = cleanHashtags(body.hashtags);
   const sf = body.scheduledFor;
   const immediate = !batch && (sf == null || sf === "" || sf === "now");
+  if (immediate && (typeof body.operationId !== "string" || !UUID_RX.test(body.operationId))) return fail("OPERACAO_INVALIDA",400);
   let when = null;
   if (!immediate) {
     when = batch ? times[0] : Date.parse(String(sf));
@@ -550,9 +587,10 @@ async function actPublish(env, user, body) {
   const results = [];
   for (const platform of platforms) {
     const row = { user_id: user.id, platform, media_type: mediaType, media_url: mediaUrl, caption, title: title || null, keywords, hashtags, scheduled_for: immediate ? new Date().toISOString() : new Date(when).toISOString(), status: "pending", claimed_at: immediate ? new Date().toISOString() : null };
+    if (immediate) row.id=await operationPostId(user.id,body.operationId.toLowerCase(),platform);
     let ins = await fetch(sbUrl(env, "scheduled_posts"), { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify(row) }).catch((e) => ({ ok: false, status: 0, _err: e }));
     let degraded = false;
-    if (ins && !ins.ok && !ins._err) {
+    if (!immediate && ins && !ins.ok && !ins._err) {
       // Banco sem as colunas title/keywords (migration ainda não aplicada): regrava sem elas, sem perder a publicação imediata.
       const raw = await ins.clone().text().catch(() => "");
       if (/PGRST204|42703|\b(title|keywords)\b/.test(raw)) {
@@ -563,6 +601,19 @@ async function actPublish(env, user, body) {
     }
     const insBody = ins?.ok ? await ins.json().catch(() => []) : null;
     let saved = Array.isArray(insBody) ? insBody[0] : null;
+    if (immediate && (!sameImmediatePayload(saved,row) || !sameClaim(saved?.claimed_at,row.claimed_at) || saved?.status!=="pending")) {
+      // A lost response or a repeated operation may already have inserted a post.
+      // Never dispatch a row read back after an ambiguous insert.
+      const prev=await fetch(sbUrl(env,`scheduled_posts?id=eq.${row.id}&user_id=eq.${encodeURIComponent(user.id)}&select=*`),{headers:sbH(env)}).catch(()=>null);
+      const prior=prev?.ok?await prev.json().catch(()=>null):null;
+      const old=Array.isArray(prior)&&prior.length===1?prior[0]:null;
+      if (sameImmediatePayload(old,row)) {
+        results.push({platform,status:old.status==="pending"?"uncertain":old.status,postId:old.id,externalPostId:old.external_post_id??null,message:old.status==="pending"?UNCERTAIN:old.error_message??null});
+      } else {
+        results.push({platform,status:"uncertain",postId:row.id,message:UNCERTAIN});
+      }
+      continue;
+    }
     if (!saved?.id) {
       // Nunca mascarar: expõe o motivo real devolvido pelo Supabase (código PostgREST/Postgres, mensagem, hint), sem segredos.
       let detail = "";
@@ -576,37 +627,39 @@ async function actPublish(env, user, body) {
     saved = { ...saved, title: title || null, keywords }; // garante SEO completo no despacho imediato mesmo sem as colunas
     const warn = degraded ? "Título/palavras-chave não foram salvos no banco: aplique o SQL supabase/migrations/social_publisher.sql." : null;
     if (!immediate) { results.push({ platform, status: "pending", postId: saved.id, scheduledFor: row.scheduled_for, ...(warn ? { message: warn } : {}) }); continue; }
-    const res = await dispatchPost(env, saved);
-    await finishPost(env, saved.id, user.id, res);
+    const res = await dispatchOnce(env, saved);
     results.push({ platform, status: res.status, postId: saved.id, externalPostId: res.external_post_id || null, message: res.error_message || warn });
   }
   return json({ ok: true, scheduled: !immediate, results });
 }
 // Processa posts vencidos (opcionalmente só de um usuário). Reivindicação atômica evita publicação em duplicidade.
 async function runDue(env, userId) {
-  const now = new Date().toISOString(), stale = new Date(Date.now() - CLAIM_TTL_MS).toISOString();
+  const now = new Date().toISOString();
   const own = userId ? `&user_id=eq.${encodeURIComponent(userId)}` : "";
-  const r = await fetch(sbUrl(env, `scheduled_posts?status=eq.pending&scheduled_for=lte.${encodeURIComponent(now)}${own}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})&select=id&order=scheduled_for.asc&limit=20`), { headers: sbH(env) }).catch(() => null);
-  const due = r?.ok ? await r.json().catch(() => []) : [];
-  let published = 0, failed = 0, manual = 0, skipped = 0;
-  for (const { id } of Array.isArray(due) ? due : []) {
-    const c = await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&status=eq.pending${own}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})`), { method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ claimed_at: new Date().toISOString() }) }).catch(() => null);
-    const post = c?.ok ? (await c.json().catch(() => []))?.[0] : null;
-    if (!post) { skipped++; continue; }
-    const res = await dispatchPost(env, post);
-    await finishPost(env, post.id, post.user_id, res);
-    if (res.status === "published") published++; else if (res.status === "failed") failed++; else manual++;
+  const r = await fetch(sbUrl(env, `scheduled_posts?status=eq.pending&scheduled_for=lte.${encodeURIComponent(now)}${own}&claimed_at=is.null&select=id&order=scheduled_for.asc&limit=20`), { headers: sbH(env) }).catch(() => null);
+  const due = r?.ok ? await r.json().catch(() => null) : null;
+  if (!Array.isArray(due)) return {ok:false,code:"FILA_INDISPONIVEL"};
+  let published = 0, failed = 0, manual = 0, skipped = 0, uncertain=0;
+  for (const { id } of due) {
+    if (typeof id!=="string" || !UUID_RX.test(id)) {skipped++;continue;}
+    const stamp=new Date().toISOString();
+    const c = await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&status=eq.pending${own}&claimed_at=is.null&scheduled_for=lte.${encodeURIComponent(now)}`), { method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ claimed_at: stamp }) }).catch(() => null);
+    const rows=c?.ok?await c.json().catch(()=>null):null;
+    const post=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+    if (!post || post.id!==id || !UUID_RX.test(post.user_id||"") || (userId&&post.user_id!==userId) || post.status!=="pending" || !sameClaim(post.claimed_at,stamp)) { skipped++; continue; }
+    const res=await dispatchOnce(env,post);
+    if (res.status === "published") published++; else if (res.status === "failed") failed++; else if(res.status==="ready_manual") manual++; else uncertain++;
   }
-  return { ok: true, processed: published + failed + manual, published, failed, readyManual: manual, skipped };
+  return { ok: true, processed: published + failed + manual + uncertain, published, failed, readyManual: manual, uncertain, skipped };
 }
 // Cron externo (cron-job.org etc.): GET/POST /api/social?action=run-scheduled (alias: cron-dispatch) com CRON_SECRET em
-// x-cron-secret, Authorization: Bearer ou ?secret= . Sem CRON_SECRET configurado o endpoint fica desligado (503); comparação em tempo constante.
+// x-cron-secret ou Authorization: Bearer (nunca query string). Sem CRON_SECRET configurado o endpoint fica desligado (503); comparação em tempo constante.
 async function actCron(env, request) {
   const secret = String(env.CRON_SECRET || "");
   if (!secret) return fail("CRON_NAO_CONFIGURADO", 503);
-  const given = String(request.headers.get("x-cron-secret") || request.headers.get("authorization") || new URL(request.url).searchParams.get("secret") || "").replace(/^Bearer\s+/i, "");
+  const given = String(request.headers.get("x-cron-secret") || request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!safeEqual(given, secret)) return fail("NAO_AUTORIZADO", 401);
-  return json(await runDue(env, null));
+  const result=await runDue(env,null);return json(result,result.ok?200:503);
 }
 
 export async function onRequestOptions() { return new Response(null, { status: 204 }); }
@@ -620,6 +673,7 @@ async function handle({ request, env }) {
     return fail("ACAO_INVALIDA", 400);
   }
   if (request.method !== "POST") return fail("METODO_INVALIDO", 405);
+  if (["cron-dispatch","run-scheduled"].includes(url.searchParams.get("action"))) return actCron(env,request);
   if (url.searchParams.get("action") === "upload-media") {
     try {
       const user = await authUser(env, request);
@@ -635,7 +689,7 @@ async function handle({ request, env }) {
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
-    if (action === "run-due") return json(await runDue(env, user.id)); // só os vencidos do próprio usuário autenticado
+    if (action === "run-due") { const result=await runDue(env,user.id);return json(result,result.ok?200:503); } // só os vencidos do próprio usuário autenticado
     if (action === "status") return await actStatus(env, user);
     if (action === "oauth-start") return await actOauthStart(env, user, body);
     if (action === "disconnect") return await actDisconnect(env, user, body);

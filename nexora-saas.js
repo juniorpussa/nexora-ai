@@ -393,8 +393,8 @@
     }
 
     document.getElementById("nxExecBtnAuth").onclick = () => {
-      if (state.session) handleLogout();
-      else openAuthModal("login");
+      if (state.session) return handleLogout();
+      else return openAuthModal("login");
     };
     document.getElementById("nxExecBtnPlans").onclick = openPlansModal;
     document.getElementById("nxExecBtnLedger").onclick = openLedgerModal;
@@ -437,8 +437,8 @@
       planText.textContent = "Estúdio Comercial 9:16";
       creditsPill.textContent = "✦ Entre para ver seu saldo";
       emailEl.textContent = "";
-      authBtn.textContent = "Entrar / Criar Conta";
-      authBtn.className = "nx-nav-btn nx-nav-btn-primary";
+      authBtn.textContent = state.session ? "Sair" : "Entrar / Criar Conta";
+      authBtn.className = state.session ? "nx-nav-btn" : "nx-nav-btn nx-nav-btn-primary";
       adminBtn.style.display = "none";
     }
   }
@@ -467,28 +467,99 @@
     return state.sb;
   }
 
+  // Dados privados pertencem a uma sessão específica, nunca à próxima conta.
+  let sessionVersion = 0;
+  let libraryEpoch = 0; // refresh do token não troca a identidade
+  let profileRequest = 0;
+  let logoutInProgress = false;
+  let explicitLogout = false;
+  let loginInProgress = false;
+
+  function clearAccountProfile() {
+    state.user = null;
+    state.credits = null;
+    state.planName = "";
+    state.isAdmin = false;
+    state.ledger = [];
+    state.adminUsers = [];
+  }
+
+  function applySession(next) {
+    const previous = state.session;
+    next = next?.access_token && next?.user?.id ? next : null;
+    const changed = previous?.access_token !== next?.access_token || previous?.user?.id !== next?.user?.id;
+    if (changed) sessionVersion++;
+    const identityChanged = (previous?.user?.id || '') !== (next?.user?.id || '');
+    if (identityChanged) libraryEpoch++;
+    if (!next || previous?.user?.id !== next.user.id) {
+      clearAccountProfile();
+      if (previous) {
+        closeModal();
+        document.getElementById("nxExecModalCard")?.replaceChildren();
+      }
+    }
+    state.session = next;
+    if (identityChanged) {
+      try { window.__nxMediaLibrary?.onSessionChanged(); } catch (_) {}
+      try { window.__nxSocialPublisher?.onSessionChanged(); } catch (_) {}
+    }
+    renderTopBar();
+  }
+
+  function currentSession(version, token) {
+    return sessionVersion === version && (state.session?.access_token || "") === token;
+  }
+
   async function refreshProfileFromServer() {
-    if (!state.session?.access_token) return null;
-    const res = await fetch("/api/me", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${state.session.access_token}` },
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 401) {
-        state.session = null;
-        state.user = null;
-        state.credits = null;
+    const token = state.session?.access_token;
+    if (!token) return null;
+    const version = sessionVersion;
+    const requestId = ++profileRequest;
+    const userId = state.session.user.id;
+    let res, data;
+    try {
+      res = await fetch("/api/me", {
+        method: "GET",
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      data = await res.json().catch(() => ({}));
+    } catch (_) {
+      if (currentSession(version, token) && profileRequest === requestId) {
+        clearAccountProfile();
+        if (!document.getElementById("nxExecOverlay")?.classList.contains("nx-auth-full")) {
+          closeModal();
+          document.getElementById("nxExecModalCard")?.replaceChildren();
+        }
         renderTopBar();
       }
       return null;
     }
-    state.user = data.user || null;
+    if (!currentSession(version, token) || profileRequest !== requestId) return null;
+    if (!res.ok || data.user?.id !== userId) {
+      if (res.status === 401 || res.ok) {
+        applySession(null);
+      } else {
+        // Falha transitória não encerra a sessão, mas não mantém privilégios antigos.
+        clearAccountProfile();
+        if (!document.getElementById("nxExecOverlay")?.classList.contains("nx-auth-full")) {
+          closeModal();
+          document.getElementById("nxExecModalCard")?.replaceChildren();
+        }
+        renderTopBar();
+      }
+      return null;
+    }
+    if (state.isAdmin && !data.user.is_admin && document.getElementById("nxExecAdminSave")) {
+      closeModal();
+      document.getElementById("nxExecModalCard")?.replaceChildren();
+    }
+    state.user = data.user;
     state.credits = Number(data.user?.credits ?? 0);
     state.planName = data.user?.plan_name || "Conta Ativa";
     state.isAdmin = Boolean(data.user?.is_admin);
     state.ledger = Array.isArray(data.ledger) ? data.ledger : [];
-    state.adminUsers = Array.isArray(data.adminUsers) ? data.adminUsers : [];
+    state.adminUsers = state.isAdmin && Array.isArray(data.adminUsers) ? data.adminUsers : [];
     if (data.publicConfig) state.publicConfig = data.publicConfig;
     renderTopBar();
     return data;
@@ -659,6 +730,7 @@
     setTimeout(() => { const em = document.getElementById("nxExecEmail"); if (em && !em.value) { try { em.focus({ preventScroll: true }); } catch (_) {} } }, 60);
 
     document.getElementById("nxExecAuthSubmit").onclick = async () => {
+      if (loginInProgress || logoutInProgress) return;
       const fb = document.getElementById("nxExecAuthFb");
       const email = (document.getElementById("nxExecEmail")?.value || "").trim();
       const password = document.getElementById("nxExecPass")?.value || "";
@@ -669,6 +741,7 @@
         return;
       }
 
+      loginInProgress = true;
       fb.innerHTML = `<div class="nx-alert-ok">Autenticando com segurança...</div>`;
       try {
         const sb = await initSupabaseClient();
@@ -676,6 +749,8 @@
           fb.innerHTML = `<div class="nx-alert-err">Servidor de acesso indisponível no momento.</div>`;
           return;
         }
+        if (logoutInProgress) return;
+        explicitLogout = false;
         const authResp = isRegister
           ? await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
           : await sb.auth.signInWithPassword({ email, password });
@@ -684,12 +759,19 @@
           fb.innerHTML = `<div class="nx-alert-err">${authResp.error.message}</div>`;
           return;
         }
-        state.session = authResp.data.session;
+        if (logoutInProgress || explicitLogout) return;
+        applySession(authResp.data.session);
+        if (!state.session) {
+          fb.textContent = isRegister ? "Confira seu e-mail para confirmar o cadastro." : "Sessão não confirmada.";
+          return;
+        }
+        const loginUserId = state.session.user.id;
         await refreshProfileFromServer();
-        closeModal();
+        if (state.session?.user?.id === loginUserId && state.user?.id === loginUserId) closeModal();
+        else if (!logoutInProgress && !explicitLogout) fb.textContent = "Não foi possível confirmar a conta. Tente novamente.";
       } catch (err) {
         fb.innerHTML = `<div class="nx-alert-err">${err?.message || "Erro ao acessar conta."}</div>`;
-      }
+      } finally { loginInProgress = false; }
     };
   }
 
@@ -700,19 +782,19 @@
   }
 
   async function handleLogout() {
+    if (logoutInProgress) return;
+    logoutInProgress = true;
+    explicitLogout = true;
+    applySession(null); // invalida imediatamente respostas e dados da conta anterior
     try {
-      const sb = state.sb || (await initSupabaseClient()); // o cliente pode ainda não ter inicializado quando o usuário clica em Sair
+      const sb = state.sb || (await initSupabaseClient());
       if (sb) await sb.auth.signOut();
     } catch (_) {}
-    purgeStoredSession(); // mesmo que o signOut falhe (rede/401), a sessão local é encerrada
-    state.session = null;
-    state.user = null;
-    state.credits = null;
-    state.isAdmin = false;
-    state.ledger = [];
-    state.adminUsers = [];
-    renderTopBar();
-    // SAIR = ação explícita do usuário: abre o login premium (data-nx-keep o isenta da proteção contra abertura automática); FECHAR volta à apresentação como visitante
+    finally {
+      purgeStoredSession();
+      logoutInProgress = false;
+    }
+    // SAIR = ação explícita do usuário: abre o login premium.
     try { ensureUi(); document.getElementById("nxExecOverlay").setAttribute("data-nx-keep", "1"); openAuthModal("login"); } catch (_) {}
   }
 
@@ -769,7 +851,9 @@
       openAuthModal("login");
       return;
     }
-    await refreshProfileFromServer();
+    const version = sessionVersion, token = state.session.access_token;
+    const profile = await refreshProfileFromServer();
+    if (!profile || !currentSession(version, token)) return;
     const items = state.ledger.length
       ? state.ledger
           .map((item) => {
@@ -801,9 +885,13 @@
 
   async function openAdminModal() {
     if (!state.session || !state.isAdmin) return;
-    await refreshProfileFromServer();
+    const version = sessionVersion, token = state.session.access_token;
+    const profile = await refreshProfileFromServer();
+    if (!profile || !currentSession(version, token) || !state.isAdmin) return;
+    const escapeOption=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
     const opts = state.adminUsers
-      .map((u) => `<option value="${u.id}">${u.email} — ${u.credits ?? 0} créditos (${u.plan_name || "Plano"})</option>`)
+      .filter(u=>/^[0-9a-f-]{36}$/i.test(u.id))
+      .map((u) => `<option value="${escapeOption(u.id)}">${escapeOption(u.email)} — ${escapeOption(u.credits ?? 0)} créditos (${escapeOption(u.plan_name || "Plano")})</option>`)
       .join("");
 
     openModal(`
@@ -821,33 +909,38 @@
       </button>
     `);
 
-    document.getElementById("nxExecAdminSave").onclick = async () => {
-      const fb = document.getElementById("nxExecAdminFb");
-      const targetUserId = document.getElementById("nxExecAdminUser")?.value;
-      const amount = parseInt(document.getElementById("nxExecAdminAmt")?.value || "0", 10);
-      const planName = (document.getElementById("nxExecAdminPlan")?.value || "").trim();
-
-      if (!targetUserId || !amount) {
-        fb.innerHTML = `<div class="nx-alert-err">Selecione o cliente e informe a quantidade.</div>`;
-        return;
+    const btn=document.getElementById("nxExecAdminSave");
+    btn.onclick = async () => {
+      if (btn.disabled || !currentSession(version, token) || !state.isAdmin) return;
+      const fb=document.getElementById("nxExecAdminFb");
+      const targetUserId=document.getElementById("nxExecAdminUser")?.value;
+      const amount=Number(document.getElementById("nxExecAdminAmt")?.value||0);
+      const planName=(document.getElementById("nxExecAdminPlan")?.value||"").trim();
+      const description="Liberação pelo Painel Administrativo";
+      if (!targetUserId||!Number.isInteger(amount)||!amount||Math.abs(amount)>100000||planName.length>80) {
+        fb.textContent="Selecione o cliente e informe uma quantidade inteira válida.";return;
       }
-
-      fb.innerHTML = `<div class="nx-alert-ok">Atualizando saldo...</div>`;
-      const res = await fetch("/api/me", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${state.session.access_token}`,
-        },
-        body: JSON.stringify({ targetUserId, amount, planName, description: "Liberação pelo Painel Administrativo" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        fb.innerHTML = `<div class="nx-alert-err">${data.error || "Erro ao salvar."}</div>`;
-        return;
-      }
-      await refreshProfileFromServer();
-      fb.innerHTML = `<div class="nx-alert-ok">Atualizado com sucesso! Novo saldo: ${data.newBalance} créditos.</div>`;
+      btn.disabled=true;
+      fb.textContent="Atualizando saldo...";
+      try {
+        const payload={targetUserId,amount,planName,description};
+        const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([state.session.user.id,payload]))));
+        const key="nxAdminPending:"+Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("");
+        const operationId=sessionStorage.getItem(key)||crypto.randomUUID();
+        sessionStorage.setItem(key,operationId);
+        if(!currentSession(version,token)||!state.isAdmin)return;
+        const res=await fetch("/api/me",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},
+          body:JSON.stringify({...payload,operationId})});
+        const data=await res.json().catch(()=>null);
+        if(!currentSession(version,token))return;
+        if(!res.ok||data?.ok!==true||data.operationId!==operationId||!Number.isInteger(data.newBalance))throw Error("Não confirmado");
+        sessionStorage.removeItem(key);
+        await refreshProfileFromServer();
+        if(!currentSession(version,token)||!state.isAdmin)return;
+        fb.textContent=`Ajuste confirmado! Saldo registrado na operação: ${data.newBalance} créditos.`;
+      } catch (_) {
+        if(currentSession(version,token))fb.textContent="Ajuste não confirmado. Repita com os mesmos dados para evitar duplicidade.";
+      } finally {btn.disabled=false;}
     };
   }
 
@@ -857,28 +950,35 @@
     const origFetch = window.fetch.bind(window);
 
     window.fetch = async function (input, init = {}) {
-      const urlStr = typeof input === "string" ? input : input?.url || "";
-      const isGen = urlStr.includes("/api/generate");
-      const isMe = urlStr.includes("/api/me");
-      const isCheckout = urlStr.includes("/api/checkout");
-
-      if ((isGen || isMe || isCheckout) && state.session?.access_token) {
-        const headers = new Headers(init.headers || {});
-        if (!headers.has("Authorization")) {
-          headers.set("Authorization", `Bearer ${state.session.access_token}`);
-        }
+      // O token só é anexado às três rotas exatas, na própria origem.
+      let route = "";
+      try {
+        const url = new URL(typeof input === "string" || input instanceof URL ? input : input?.url || "", window.location.href);
+        if (url.origin === window.location.origin) route = url.pathname;
+      } catch (_) {}
+      const isGen = route === "/api/generate";
+      const isMe = route === "/api/me";
+      const isCheckout = route === "/api/checkout";
+      const token = state.session?.access_token || "";
+      const version = sessionVersion;
+      let responseForCurrentAccount = false;
+      if (isGen || isMe || isCheckout) {
+        const headers = new Headers(init.headers ?? input?.headers ?? {});
+        if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
+        responseForCurrentAccount = !!token && headers.get("Authorization") === `Bearer ${token}`;
         init = { ...init, headers };
       }
 
       const resp = await origFetch(input, init);
       if (isGen) {
         resp.clone().json().then((payload) => {
-          if (payload && typeof payload.credits === "number") {
+          if (!currentSession(version, token)) return;
+          if (responseForCurrentAccount && payload && typeof payload.credits === "number") {
             state.credits = payload.credits;
             renderTopBar();
           }
-          if (resp.status === 401) openAuthModal("login");
-          // Modal "Planos e Recarga de Créditos" NUNCA abre automaticamente — apenas quando o usuário clicar em #nxExecBtnPlans!
+          if (resp.status === 401 && (responseForCurrentAccount || !token)) openAuthModal("login");
+          // Modal "Planos e Recarga de Créditos" NUNCA abre automaticamente.
         }).catch(() => {});
       }
       return resp;
@@ -893,20 +993,18 @@
       const sb = await initSupabaseClient();
       if (sb) {
         const { data } = await sb.auth.getSession();
-        if (data?.session) {
-          state.session = data.session;
+        if (data?.session && !explicitLogout) {
+          applySession(data.session);
           await refreshProfileFromServer();
         }
-        sb.auth.onAuthStateChange(async (_evt, newSess) => {
-          state.session = newSess || null;
-          if (state.session) await refreshProfileFromServer();
-          else {
-            if (_evt === "SIGNED_OUT") purgeStoredSession();
-            state.user = null;
-            state.credits = null;
-            state.isAdmin = false;
-            renderTopBar();
-          }
+        sb.auth.onAuthStateChange((_evt, newSess) => {
+          if (explicitLogout || logoutInProgress) return;
+          applySession(newSess || null);
+          if (_evt === "SIGNED_OUT") purgeStoredSession();
+          // Não aguardar requisições dentro do callback do SDK de autenticação.
+          if (state.session && !loginInProgress) setTimeout(() => {
+            if (!loginInProgress && !explicitLogout) refreshProfileFromServer().catch(() => {});
+          }, 0);
         });
       }
     } catch (_) {}
@@ -926,6 +1024,7 @@
     openAdminModal,
     closeModal,
     refreshProfileFromServer,
+    librarySession: () => ({owner: state.session?.user?.id || '', token: state.session?.access_token || '', epoch: libraryEpoch}),
   };
 
   if (document.readyState === "loading") {

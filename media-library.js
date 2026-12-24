@@ -16,37 +16,49 @@
     (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return e;
   }
-  function token() {
-    try { var k = Object.keys(localStorage).find(function (x) { return x.indexOf("auth-token") >= 0; }); if (k) return JSON.parse(localStorage.getItem(k)).access_token || ""; } catch (e) {}
-    return "";
+  // A sessão oficial é a única autoridade no cliente; nunca escolher um token arbitrário do storage.
+  function session() { return window.NexoraSaas?.librarySession?.() || {owner:"",token:"",epoch:-1}; }
+  function current(s) {
+    var now=session(); return !!(s&&s.owner&&now.token&&s.owner===now.owner&&s.epoch===now.epoch);
   }
-  function owner(t) {
-    try { var p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"); return JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,"="))).sub || ""; } catch (_) { return ""; }
+  var listVersion=0;
+  function syncIdentity() {
+    var now=session();
+    if(state.owner===now.owner&&state.epoch===now.epoch) return false;
+    state.owner=now.owner; state.epoch=now.epoch; state.items=[]; state.total=0;
+    state.errors=[]; state.loading=false; state.q=""; listVersion++;
+    contextBySrc.clear(); seen={}; queue=Promise.resolve();
+    window.NX_ML_ORIGIN=null;
+    var search=$("mlSearch"); if(search) search.value="";
+    toast(""); banner(); render();
+    return true;
   }
   var contextBySrc = new Map();
   function field(id) { return String(($(id)||{}).value||"").trim(); }
   function snapshot() {
-    var uid=owner(token()), origin=window.NX_ML_ORIGIN && window.NX_ML_ORIGIN.owner===uid ? window.NX_ML_ORIGIN : {}, sp=window.NX_PRODUCT_SPECS||{};
-    return { owner:uid, context:{name:field("inlineProductName")||origin.name||"", description:origin.description||field("productDetailHint"), visual:field("productDetailHint"), macro:field("macroTarget"), specsSummary:sp.specsSummary||origin.specsSummary||"", restrictions:sp.restrictions||origin.restrictions||[], sourceUrl:origin.sourceUrl||"", imageUrls:origin.imageUrls||[]} };
+    var auth=session(), uid=auth.owner, origin=current(window.NX_ML_ORIGIN) ? window.NX_ML_ORIGIN : {}, sp=window.NX_PRODUCT_SPECS||{};
+    return { owner:uid, epoch:auth.epoch, context:{name:field("inlineProductName")||origin.name||"", description:origin.description||field("productDetailHint"), visual:field("productDetailHint"), macro:field("macroTarget"), specsSummary:sp.specsSummary||origin.specsSummary||"", restrictions:sp.restrictions||origin.restrictions||[], sourceUrl:origin.sourceUrl||"", imageUrls:origin.imageUrls||[]} };
   }
-  window.NX_ML_SET_ORIGIN=function(p) { window.NX_ML_ORIGIN=Object.assign({}, p||{}, {owner:owner(token())}); };
+  window.NX_ML_SET_ORIGIN=function(p) { var auth=session(); window.NX_ML_ORIGIN=Object.assign({}, p||{}, {owner:auth.owner,epoch:auth.epoch}); };
   window.NX_ML_CONTEXT=snapshot;
   window.NX_ML_MARK=function(src, snap, kind, source, title) {
-    if(!src||!snap||!snap.owner) return;
-    contextBySrc.set(src,snap);
+    syncIdentity();
+    if(!src||!current(snap)) return;
+    contextBySrc.set(src,Object.assign({},snap,{kind:kind,source:source,title:title}));
     if(contextBySrc.size>40) contextBySrc.delete(contextBySrc.keys().next().value);
-    if(kind && snap.owner===owner(token())) enqueue({kind:kind,src:src,source:source||"Superprodução",title:title||snap.context.name||"Mídia",owner:snap.owner,context:snap.context});
+    if(kind) enqueue({kind:kind,src:src,source:source||"Superprodução",title:title||snap.context.name||"Mídia",owner:snap.owner,epoch:snap.epoch,context:snap.context});
     schedule(100);
   };
-  window.NX_ML_CONTEXT_FOR=function(src) { var s=contextBySrc.get(src); return s&&s.owner===owner(token())?s.context:null; };
+  window.NX_ML_CONTEXT_FOR=function(src) { var s=contextBySrc.get(src); return current(s)?s.context:null; };
   function call(method, qs, opts) {
-    var t = token();
+    var auth = session(), t = auth.token;
     if (!t) return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar a biblioteca."), { code: "NAO_AUTENTICADO" }));
     opts = opts || {};
-    if (opts.owner && owner(t)!==opts.owner) return Promise.reject(new Error("Sessao alterada"));
+    if (opts.binding && !current(opts.binding)) return Promise.reject(new Error("Sessão alterada"));
     var headers = Object.assign({ Authorization: "Bearer " + t }, opts.headers || {});
     return fetch("/api/media-library" + (qs ? "?" + qs : ""), { method: method, headers: headers, body: opts.body }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!current(auth)) throw new Error("Sessão alterada.");
         if (!r.ok || !d.ok) throw Object.assign(new Error(d.message || d.code || "Falha HTTP " + r.status), { code: d.code });
         return d;
       });
@@ -76,7 +88,8 @@
     var hero = window.__nxHeroPngDataUrl; if (typeof hero === "string" && /^data:image\//.test(hero)) out.push({ kind: "image", src: hero, source: "Superprodução", title: nm ? nm + " (Hero Frontal)" : "Hero Frontal" });
     var v = $("outPlayer"), vs = v && v.getAttribute("src") || "";
     if (/^(blob:|https:)/.test(vs)) out.push({ kind: "video", src: vs, source: "Superprodução", title: nm || "Vídeo Superprodução", w: v.videoWidth, h: v.videoHeight });
-    return out.map(function(c){ var s=contextBySrc.get(c.src); c.owner=s?s.owner:owner(token()); if(s&&s.owner===owner(token())) c.context=s.context; return c; }).filter(function(c){return c.owner&&c.owner===owner(token());});
+    // A presença de um resultado no DOM não prova a origem. Nunca atribuir mídia sem marca à conta atual.
+    return out.flatMap(function(c){ var s=contextBySrc.get(c.src); return current(s)?[Object.assign(c,{owner:s.owner,epoch:s.epoch,context:s.context,source:s.source||c.source,title:s.title||c.title})]:[]; });
   }
   function problem(text) {
     state.errors = (state.errors || []).concat([text]).slice(-3);
@@ -100,49 +113,52 @@
     if (meta.h) headers["x-height"] = String(meta.h);
     var body=blob;
     if(meta.context){ body=new FormData(); body.append("file",new Blob([blob],{type:type}),"media"); body.append("productContext",JSON.stringify(meta.context)); delete headers["Content-Type"]; }
-    return call("POST", "", { headers: headers, body: body, owner:meta.owner });
+    return call("POST", "", { headers: headers, body: body, binding:meta });
   }
   // Salva o binário; não registra URLs externas como se fossem mídias privadas.
   function saveCandidate(c) {
-    if(!c.owner||owner(token())!==c.owner) return Promise.reject(new Error("Sessao alterada"));
+    if(!current(c)) return Promise.reject(new Error("Sessão alterada"));
     return fetch(c.src).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); }).then(function (b) {
-      return (c.kind === "image" && !c.w ? dims(c.src) : Promise.resolve({ w: c.w, h: c.h })).then(function (d) { return upload(b, { kind: c.kind, source: c.source, title: c.title, w: c.w || d.w, h: c.h || d.h, context:c.context, owner:c.owner }); });
+      return (c.kind === "image" && !c.w ? dims(c.src) : Promise.resolve({ w: c.w, h: c.h })).then(function (d) { return upload(b, { kind: c.kind, source: c.source, title: c.title, w: c.w || d.w, h: c.h || d.h, context:c.context, owner:c.owner, epoch:c.epoch }); });
     }, function (readErr) {
       throw new Error("Não foi possível obter o arquivo para o armazenamento privado. Baixe a mídia original e importe novamente, se disponível.");
     });
   }
-  function keyOf(c) { return c.owner + ":" + c.kind + ":" + c.source + ":" + c.src.length + ":" + c.src.slice(-60); }
+  function keyOf(c) { return c.owner + ":" + c.epoch + ":" + c.kind + ":" + c.source + ":" + c.src.length + ":" + c.src.slice(-60); }
   // Fila sequencial automática: uma captura por vez; falha nunca bloqueia a geração e SEMPRE aparece no banner da Biblioteca.
   function enqueue(c) {
+    if(!current(c)) return;
     var k = keyOf(c), st = seen[k];
     if (st && (st.ok || Date.now() - st.t < 60000)) return;
     seen[k] = { t: Date.now(), ok: false };
-    queue = queue.then(function () { return saveCandidate(c); }).then(function () { seen[k] = { t: Date.now(), ok: true }; if (state.opened) load(); })
-      .catch(function (e) { seen[k] = { t: Date.now(), ok: false }; problem((c.title || c.kind) + ": " + (e && e.message || e)); });
+    queue = queue.then(function () { return saveCandidate(c); }).then(function () { if(!current(c)) return; seen[k] = { t: Date.now(), ok: true }; if (state.opened) load(); })
+      .catch(function (e) { if(!current(c)) return; seen[k] = { t: Date.now(), ok: false }; problem((c.title || c.kind) + ": " + (e && e.message || e)); });
   }
   function scan() {
     scanTimer = null;
-    try { if(state.owner!==owner(token()) && state.items.length){state.items=[];state.total=0;render();} if (!token()) return; candidates().forEach(enqueue); } catch (e) { problem("leitura da tela: " + (e && e.message || e)); }
+    try { syncIdentity(); if (!session().token) return; candidates().forEach(enqueue); } catch (e) { problem("leitura da tela: " + (e && e.message || e)); }
   }
   function schedule(delay) { if (!scanTimer) scanTimer = setTimeout(scan, delay || 2000); }
   // Botão manual: força a captura do que está na tela AGORA (ignora o histórico de capturas) e informa o resultado.
   function saveCurrent() {
+    syncIdentity(); var auth=session();
     var btn = $("mlSaveNow"); if (btn) btn.disabled = true;
     toast("Procurando mídias na tela…");
     var list = candidates();
     return Promise.resolve().then(function () {
       var uniq = {}; list = list.filter(function (c) { var k = keyOf(c); if (uniq[k]) return false; uniq[k] = 1; return true; });
-      if (!list.length) { toast("Nenhuma imagem ou vídeo gerado foi encontrado na tela agora. Gere/abra a mídia e tente de novo.", "err"); return null; }
+      if (!list.length) { toast("Nenhuma mídia vinculada à sua sessão foi encontrada. Gere ou abra uma mídia da sua biblioteca.", "err"); return null; }
       var ok = 0, dup = 0, errs = [];
       return list.reduce(function (p, c) {
         return p.then(function () { return saveCandidate(c); }).then(function (d) { if (d && d.duplicate) dup++; else ok++; seen[keyOf(c)] = { t: Date.now(), ok: true }; })
           .catch(function (e) { errs.push((c.title || c.kind) + ": " + (e && e.message || e)); });
       }, Promise.resolve()).then(function () {
+        if(!current(auth)) return;
         if (errs.length) problem(errs[0]);
         var resumo = ok + " salva(s), " + dup + " já estava(m) na biblioteca" + (errs.length ? ", " + errs.length + " com erro (veja o aviso acima)" : "") + ".";
-        return load().then(function () { toast(resumo, errs.length ? "err" : "ok"); }); // load() limpa a mensagem; o resumo é exibido depois
+        return load().then(function () { if(current(auth)) toast(resumo, errs.length ? "err" : "ok"); }); // load() limpa a mensagem; o resumo é exibido depois
       });
-    }).catch(function (e) { problem(e && e.message || e); toast("Não foi possível salvar: " + (e && e.message || e), "err"); })
+    }).catch(function (e) { if(current(auth)){problem(e && e.message || e); toast("Não foi possível salvar: " + (e && e.message || e), "err");} })
       .then(function () { if (btn) btn.disabled = false; });
   }
   function startCapture() {
@@ -169,23 +185,23 @@
   function itemLabel(it) { return it.title || (it.media_type === "video" ? "Vídeo" : "Imagem"); }
   function toast(text, kind) { var m = $("mlMsg"); if (!m) return; m.textContent = text || ""; m.className = "ml-msg" + (kind ? " " + kind : ""); m.hidden = !text; }
   function freshItem(it) {
-    var uid=owner(token());
-    if(!uid||it.__owner!==uid) return Promise.reject(new Error("Sessão alterada. Atualize a biblioteca."));
-    return call("GET","id="+encodeURIComponent(it.id)+"&limit=1",{owner:uid}).then(function(d){
-      if(owner(token())!==uid) throw new Error("Sessão alterada.");
+    var auth=session();
+    if(!current({owner:it.__owner,epoch:it.__epoch})) return Promise.reject(new Error("Sessão alterada. Atualize a biblioteca."));
+    return call("GET","id="+encodeURIComponent(it.id)+"&limit=1",{binding:auth}).then(function(d){
+      if(!current(auth)) throw new Error("Sessão alterada.");
       var row=d.items&&d.items[0];
       if(!row||!row.file_url) throw new Error("Mídia indisponível. Atualize a biblioteca.");
       return row;
     });
   }
   function useInVideo(it) {
-    var uid=owner(token());
+    var auth=session();
     toast("Carregando imagem…");
     freshItem(it).then(function(row){return fetch(row.file_url);}).then(function (r) { if(!r.ok)throw new Error("HTTP "+r.status); return r.blob(); }).then(function (b) {
       return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(b); }).then(function (dataUrl) { return { dataUrl: dataUrl, mime: b.type || it.mime_type || "image/png", blob: b }; });
     }).then(function (o) {
       if (typeof window.setUploadedProduct !== "function") throw new Error("Superprodução indisponível nesta página.");
-      if(!uid||owner(token())!==uid) throw new Error("Sessao alterada");
+      if(!current(auth)) throw new Error("Sessao alterada");
       var p=it.product_context||{};
       if(typeof window.NX_HARD_RESET_PRODUCT==="function") window.NX_HARD_RESET_PRODUCT();
       window.NX_ML_SET_ORIGIN(p);
@@ -207,36 +223,39 @@
       window.NX_ML_MARK(o.dataUrl,snapshot());
       close();
       var b = document.querySelector('.mode-btn[data-mode="video"]'); if (b) b.click();
-    }).catch(function (e) { toast("Não foi possível usar a imagem: " + (e.message || e), "err"); });
+    }).catch(function (e) { if(current(auth))toast("Não foi possível usar a imagem: " + (e.message || e), "err"); });
   }
   function publish(it) {
-    var api = window.__nxSocialPublisher;
+    var auth=session(), api = window.__nxSocialPublisher;
     if (!api || typeof api.useMedia !== "function") { toast("O módulo Publicar & Agendar não está disponível.", "err"); return; }
     freshItem(it).then(function(row){
+      if(!current(auth)) return;
       close();
-      if (!api.useMedia({ url: row.file_url, libraryId:row.id, type: row.media_type, title: row.title || "", source: "Minha Biblioteca" })) throw new Error("Mídia indisponível.");
-    }).catch(function(e){toast(e.message,"err");});
+      if (!api.useMedia({ url: row.file_url, libraryId:row.id, type: row.media_type, title: row.title || "", source: "Minha Biblioteca", binding:{owner:auth.owner,epoch:auth.epoch}, context:row.product_context||{} })) throw new Error("Mídia indisponível.");
+    }).catch(function(e){if(current(auth))toast(e.message,"err");});
   }
   function download(it) {
     var ext = it.media_type === "video" ? "mp4" : (/jpe?g/.test(it.mime_type || "") ? "jpg" : /webp/.test(it.mime_type || "") ? "webp" : "png");
     var name = (itemLabel(it).replace(/[^\w\-]+/g, "-").slice(0, 50) || "nexora") + "." + ext;
-    var uid=owner(token());
+    var auth=session();
     freshItem(it).then(function(row){return fetch(row.file_url);}).then(function (r) { if(!r.ok)throw new Error("HTTP "+r.status); return r.blob(); }).then(function (b) {
-      if(owner(token())!==uid) throw new Error("Sessão alterada.");
+      if(!current(auth)) throw new Error("Sessão alterada.");
       var u = URL.createObjectURL(b), a = h("a", { href: u, download: name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
-    }).catch(function(e) { toast("Não foi possível baixar: "+e.message,"err"); });
+    }).catch(function(e) { if(current(auth))toast("Não foi possível baixar: "+e.message,"err"); });
   }
   function remove(it) {
     if (!window.confirm("Excluir \"" + itemLabel(it) + "\" da biblioteca? Esta ação apaga o arquivo.")) return;
-    if(it.__owner!==owner(token())) {toast("Sessão alterada. Atualize a biblioteca.","err");return;}
-    call("DELETE", "id=" + encodeURIComponent(it.id),{owner:it.__owner}).then(function () {
+    var auth=session();
+    if(!current({owner:it.__owner,epoch:it.__epoch})) {toast("Sessão alterada. Atualize a biblioteca.","err");return;}
+    call("DELETE", "id=" + encodeURIComponent(it.id),{binding:auth}).then(function () {
+      if(!current(auth)) return;
       state.items = state.items.filter(function (x) { return x.id !== it.id; }); state.total = Math.max(0, state.total - 1); render(); toast("Item excluído.", "ok");
-    }).catch(function (e) { toast("Não foi possível excluir: " + e.message, "err"); });
+    }).catch(function (e) { if(current(auth))toast("Não foi possível excluir: " + e.message, "err"); });
   }
 
   // ---------- interface ----------
   function visible() {
-    if(state.owner!==owner(token())) return [];
+    if(!current(state)) return [];
     var q = state.q.toLowerCase();
     return state.items.filter(function (it) { return !q || (String(it.title || "") + " " + String(it.source_module || "")).toLowerCase().indexOf(q) >= 0; });
   }
@@ -269,8 +288,11 @@
     });
   }
   function load(manual) {
+    syncIdentity(); var auth=session();
     var btn = manual === true ? $("mlRefresh") : null;
     if (btn && btn.disabled) return Promise.resolve();
+    var requestId=++listVersion;
+    var stillCurrent=function(){return current(auth)&&requestId===listVersion;};
 
     var lang = (window.nxI18n && window.nxI18n.lang) || "pt";
     var labels = {
@@ -291,17 +313,17 @@
     state.loading = true;
     render();
 
-    var uid=owner(token());
-    if(state.owner!==uid){state.items=[];state.total=0;state.owner=uid;render();}
-    return call("GET", "type=" + state.type + "&limit=100",{owner:uid})
+    if(!auth.token){state.loading=false;render();toast("Entre na sua conta NEXORA para usar a biblioteca.","err");if(btn){btn.disabled=false;btn.removeAttribute("aria-busy");btn.textContent=original;}return Promise.resolve();}
+    return call("GET", "type=" + state.type + "&limit=100",{binding:auth})
       .then(function (d) {
-        if(owner(token())!==uid) throw new Error("Sessão alterada.");
-        state.items = (d.items || []).map(function(it){return Object.assign(it,{__owner:uid});});
+        if(!stillCurrent()) return;
+        state.items = (d.items || []).map(function(it){return Object.assign(it,{__owner:auth.owner,__epoch:auth.epoch});});
         state.total = d.total || state.items.length;
         state.loading = false;
         toast(btn ? labels[1] : "", btn ? "ok" : undefined);
         render();
       }).catch(function (e) {
+        if(!stillCurrent()) return;
         state.loading = false;
         render();
         toast(e.code === "NAO_AUTENTICADO" ? e.message : "Não foi possível carregar a biblioteca: " + e.message, "err");
@@ -361,7 +383,8 @@
     $("mlSearch").addEventListener("input", function () { state.q = this.value.trim(); render(); });
     // Qualquer outra aba apenas fecha este painel; o handler original dela continua intacto.
     nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && state.opened) close(); }, true);
-    window.__nxMediaLibrary = { open: open, close: close, refresh: load };
+    window.__nxMediaLibrary = { open: open, close: close, refresh: load, onSessionChanged: function(){if(syncIdentity()&&state.opened) load();} };
+    syncIdentity();
     startCapture();
   }
   function open() {
@@ -373,6 +396,6 @@
     if (!state.opened) return; state.opened = false;
     document.body.classList.remove("nx-ml-open"); panel.hidden = true; tab.classList.remove("active");
   }
-  window.__nxMlInternals = { candidates: candidates, saveCandidate: saveCandidate, enqueue: enqueue, saveCurrent: saveCurrent, state: state, whenIdle: function () { return queue; } }; // usado nos testes locais
+  window.__nxMlInternals = { candidates: candidates, saveCandidate: saveCandidate, enqueue: enqueue, saveCurrent: saveCurrent, state: state, syncIdentity:syncIdentity, load:load, whenIdle: function () { return queue; } }; // usado nos testes locais
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
 })();

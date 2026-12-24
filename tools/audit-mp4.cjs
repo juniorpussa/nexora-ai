@@ -4,6 +4,7 @@
  * cortes de cena (detector de cenas) e, para CADA corte, o transiente sonoro mais próximo (whoosh/impacto) => defasagem em ms e em quadros,
  * congelamentos (freezedetect) e trechos pretos. Não mede qualidade artística: serve como evidência técnica complementar à revisão humana. */
 const cp = require("child_process"), fs = require("fs");
+const { auditFreeze, describeFreeze } = require("./lib-freeze.cjs");
 const file = process.argv[2], asJson = process.argv.includes("--json");
 if (!file || !fs.existsSync(file)) { console.error("uso: node tools/audit-mp4.cjs arquivo.mp4"); process.exit(2); }
 const run = (cmd, args, opt) => cp.spawnSync(cmd, args, Object.assign({ encoding: "utf8", maxBuffer: 1 << 28 }, opt || {}));
@@ -64,8 +65,8 @@ if (pcm && pcm.length > 3200) {
 } else chk("whoosh_analise", false, "áudio indisponível");
 
 // ---- congelamento e preto
-const fz = run("ffmpeg", ["-hide_banner", "-i", file, "-vf", "freezedetect=n=-60dB:d=0.4", "-an", "-f", "null", "-"]).stderr || "", freezes = [...fz.matchAll(/freeze_duration: ([\d.]+)/g)].map((m) => Number(m[1]));
-chk("sem_congelamento_>0,4s", freezes.length === 0, freezes.length ? freezes.length + " trecho(s) parado(s): " + freezes.map((x) => x.toFixed(2) + "s").join(", ") : "nenhum", true);
+const fz = auditFreeze(file); R.congelamentos = fz;
+chk("sem_congelamento_>0,4s", fz.verificado && fz.intervalos.length === 0, describeFreeze(fz), true);
 const bk = run("ffmpeg", ["-hide_banner", "-i", file, "-vf", "blackdetect=d=0.15:pix_th=0.06", "-an", "-f", "null", "-"]).stderr || "";
 chk("sem_tela_preta", !/black_start/.test(bk), /black_start/.test(bk) ? "trecho preto detectado" : "nenhum", true);
 

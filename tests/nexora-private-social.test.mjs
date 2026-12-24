@@ -53,9 +53,9 @@ test("schedule stores only reference and dispatch generates fresh capability",as
   const u=new URL(url),method=init?.method||"GET";
   if(u.pathname==="/auth/v1/user")return J({id:A});
   if(u.pathname==="/storage/v1/object/sign/"+PRIVATE_BUCKET){const b=JSON.parse(init.body);ttls.push(b.expiresIn);assert.deepEqual(b.paths,[path]);return J([{path,signedURL:"/object/sign/"+PRIVATE_BUCKET+"/"+path+"?token=test-"+b.expiresIn}]);}
-  if(u.pathname==="/rest/v1/scheduled_posts"&&method==="POST"){stored={...JSON.parse(init.body),id:"job"};assert.equal(stored.media_url,ref);return J([stored]);}
+  if(u.pathname==="/rest/v1/scheduled_posts"&&method==="POST"){stored={...JSON.parse(init.body),id:I};assert.equal(stored.media_url,ref);return J([stored]);}
   if(u.pathname==="/rest/v1/scheduled_posts"&&method==="GET"){assert.equal(u.searchParams.get("user_id"),"eq."+A);return J([{id:stored.id}]);}
-  if(u.pathname==="/rest/v1/scheduled_posts"&&method==="PATCH"){const b=JSON.parse(init.body);if(b.claimed_at)return J([stored]);assert.equal(b.status,"published");assert.ok(!JSON.stringify(b).includes("token="));return J({});}
+  if(u.pathname==="/rest/v1/scheduled_posts"&&method==="PATCH"){const b=JSON.parse(init.body);if(b.claimed_at){stored={...stored,...b};return J([stored]);}assert.equal(b.status,"published");assert.ok(!JSON.stringify(b).includes("token="));stored={...stored,...b};return J([stored]);}
   if(u.pathname==="/rest/v1/social_connections")return J([{status:"connected",platform:"facebook",account_id:"fake",access_token:"fake-token"}]);
   if(u.hostname==="graph.facebook.com"){assert.match(init.body.get("url"),/token=test-3600$/);sent=true;return J({id:"fake-post"});}
   assert.fail("unexpected "+url);
