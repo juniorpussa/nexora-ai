@@ -4,7 +4,7 @@ import { strictV5Budget, strictBudgetConfig, strictStepCost, ttsPilotRequest } f
 const deny=(code="NX_RELEASE_LOCKED",status=423)=>new Response(JSON.stringify({ok:false,error:"Ambiente de homologação bloqueado para esta operação.",code,charged:0}),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const exactHost=(url,host)=>Boolean(host)&&url.protocol==="https:"&&url.host===String(host).trim().toLowerCase();
 const localTasks=new Set(["get_options","sanitize_script","select_prompt"]);
-const pilotTasks=new Set(["v5_start","v5_step","v5_budget","v5_jobs","v5_runs","v5_manifest","v5_job_mark","poll"]);
+const pilotTasks=new Set(["v5_start","v5_step","v5_budget","v5_jobs","v5_runs","v5_manifest","v5_job_mark","poll","tts_pilot_status"]);
 async function pilotOwner(request,env,transport=fetch){
   const token=request.headers.get("Authorization")||"";
   const userId=String(env.NEXORA_PILOT_USER_ID||"");

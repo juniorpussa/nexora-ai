@@ -15,7 +15,7 @@
   sortearCombinacaoVeo31,
   detectarProtecaoFisicaProduto,
 } from "./prompts-database.js";
-import { strictV5Budget, strictV5Reserve, strictV5Snapshot, claimTtsPilot } from "../_lib/v5-budget-guard.js";
+import { strictV5Budget, strictV5Reserve, strictV5Snapshot, claimTtsPilot, ttsPilotReadiness } from "../_lib/v5-budget-guard.js";
 import { isConfiguredAdmin } from "../_lib/admin-auth.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
@@ -6386,6 +6386,24 @@ export async function onRequestPost(context) {
         defaultClipModel: DEFAULT_CLIP_MODEL,
         selecao,
       });
+    }
+
+    // Owner-only status from the test panel. No provider request, no reservation or debit.
+    if(action==="tts_pilot_status"){
+      const token=getBearerToken(request);
+      const u=new URL(request.url);
+      if(env.NEXORA_RELEASE_MODE!=="pilot-v5"||u.protocol!=="https:"||u.host!==String(env.NEXORA_PILOT_HOST||"").trim().toLowerCase()||!env.NEXORA_PILOT_USER_ID||!env.SUPABASE_URL||!env.SUPABASE_ANON_KEY||!env.SUPABASE_SERVICE_ROLE_KEY)
+        return jsonResponse({ok:false,error:"Verificação exclusiva do painel de testes.",charged:0},423);
+      const user=await getAuthenticatedUser(env,token);
+      if(!user||user.id!==env.NEXORA_PILOT_USER_ID)return jsonResponse({ok:false,error:"Acesso restrito ao proprietário.",charged:0},403);
+      const {text}=ttsPilotText(body);
+      const result=await ttsPilotReadiness(env,request,user,body,text);
+      if(result.ready){
+        if(!String(env.FAL_KEY||"").trim())return jsonResponse({ok:true,ready:false,reason:"provider",charged:0});
+        const credits=await readUserCredits(env,user.id);
+        if(!Number.isFinite(credits)||credits<1)return jsonResponse({ok:true,ready:false,reason:"credits",charged:0});
+      }
+      return jsonResponse({ok:true,...result,charged:0});
     }
 
     const OPENROUTER_ONLY_ACTIONS = new Set([

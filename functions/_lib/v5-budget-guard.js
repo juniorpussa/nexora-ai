@@ -70,23 +70,41 @@ export function ttsPilotConfig(env, now=Date.now()) {
      !cfg || quote===null || quote>3 || cfg.pool<3 || cfg.run<3) return null;
   return {run,hash,pool:cfg.pool,cost:3};
 }
-export function ttsPilotRequest(request, env, body) {
-  const c=ttsPilotConfig(env), u=new URL(request.url);
-  if(!c||u.protocol!=="https:"||u.host!==String(env.NEXORA_PILOT_HOST||"").trim().toLowerCase() ||
-     request.headers.get("x-nx-intent")!=="user" ||
+const ttsPilotFields = body => !(
      Number(body?.engineIndex)!==0 || body?.voiceId!=="m01_roger_viral" ||
      body?.gender!=="male" || Number(body?.speed)!==1.14 ||
      body?.economicTts===true || body?.customVoiceId ||
      String(body?.ttsMode||"").toLowerCase()==="economic" ||
      String(body?.lang||body?.nx_lang_ui||"pt").toLowerCase().slice(0,2)!=="pt" ||
-     typeof body?.text!=="string" || body.text.length>300 || !body.text.trim()) return null;
+     typeof body?.text!=="string" || body.text.length>300 || !body.text.trim());
+function ttsPilotHost(request,env){
+  const u=new URL(request.url);
+  return u.protocol==="https:"&&u.host===String(env.NEXORA_PILOT_HOST||"").trim().toLowerCase();
+}
+async function ttsPilotTextMatches(c,text){
+  if(!text||new TextEncoder().encode(text).length>300)return false;
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),x=>x.toString(16).padStart(2,"0")).join("");
+  return hash===c.hash;
+}
+export function ttsPilotRequest(request, env, body) {
+  const c=ttsPilotConfig(env);
+  if(!c||!ttsPilotHost(request,env)||request.headers.get("x-nx-intent")!=="user"||!ttsPilotFields(body))return null;
   return c;
+}
+// Read-only preview. Never reserves, deducts, returns credentials, or contacts the model.
+// The actual atomic claim remains mandatory, even when this preflight passes.
+export async function ttsPilotReadiness(env,request,user,body,text,transport=fetch){
+  const c=ttsPilotConfig(env);
+  if(!c||!ttsPilotHost(request,env)||user?.id!==env.NEXORA_PILOT_USER_ID)return {ready:false,reason:"config"};
+  if(!ttsPilotFields(body)||!await ttsPilotTextMatches(c,text))return {ready:false,reason:"text"};
+  const snap=await rpcV5(env,"nx_v5_budget_snapshot",{p_user:user.id,p_run:c.run},transport);
+  if(!snap||snap.unparsed!==0||!validAmount(snap.pool_cents)||!validAmount(snap.run_cents))return {ready:false,reason:"ledger"};
+  if(snap.run_cents!==0||snap.pool_cents+c.cost>c.pool)return {ready:false,reason:"budget"};
+  return {ready:true,reason:"ready"};
 }
 export async function claimTtsPilot(env, request, user, body, text, transport=fetch) {
   const c=ttsPilotRequest(request,env,body);
-  if(!c||user?.id!==env.NEXORA_PILOT_USER_ID||!text||new TextEncoder().encode(text).length>300) return false;
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),x=>x.toString(16).padStart(2,"0")).join("");
-  if(hash!==c.hash)return false;
+  if(!c||user?.id!==env.NEXORA_PILOT_USER_ID||!await ttsPilotTextMatches(c,text))return false;
   const key="u"+c.run+"|tts_pilot|"+c.run+"|3";
   const r=await rpcV5(env,"nx_v5_budget_reserve",{p_user:user.id,p_run:c.run,p_key:key,p_cost:3,p_pool:c.pool,p_run_cap:3},transport);
   return Boolean(r?.ok===true && validAmount(r.pool_cents) && r.pool_cents<=c.pool && r.run_cents===3);

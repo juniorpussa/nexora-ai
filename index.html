@@ -2038,6 +2038,10 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <input type="file" id="labVideoFile" accept="video/mp4,video/webm,video/*" />
               <video id="labVideoPreview" class="lab-mini-video" muted playsinline controls></video>
             </label>
+            <div class="req-box">
+              <button type="button" class="btn-rand" id="btnLabTestBase10" disabled>Validar e exportar vídeo-base 10s (grátis)</button>
+              <div id="labBase10Status" role="status" class="char-meta">Importe um vídeo de 10 segundos em 9:16. Este teste preserva o áudio original, não gera narração e não consome créditos.</div>
+            </div>
 
             <div class="grid-3">
               <div>
@@ -2217,6 +2221,10 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
                 <span id="studioCharInfo">0 caracteres • Ideal para 10s: 185 a 215 caracteres (alvo 200)</span>
                 <span style="color:#7dd3fc;">ElevenLabs Multilingual v2 + MiniMax Speech-02 HD</span>
               </div>
+            </div>
+            <div id="studioPilotVoiceCheck" class="req-box" hidden>
+              <button type="button" class="btn-rand" id="btnCheckPilotVoice">Verificar liberação da narração (sem cobrança)</button>
+              <div id="studioPilotVoiceStatus" role="status" class="char-meta">Verifica autorização, orçamento e disponibilidade do piloto Roger sem gerar áudio.</div>
             </div>
             <details class="adv-panel">
               <summary>🧬 Opcional: Clonar Voz Própria (MiniMax)</summary>
@@ -6589,9 +6597,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // Existing WebCodecs / mp4-muxer path applied directly to a 10-second imported clip.
     // No real-time recording, clip loop, regenerated voice, or artificial filler.
-    async function renderImported10sMp4(vid, duration, voice, original, origVol, script, captions, style, size) {
+    async function renderImported10sMp4(vid, duration, voice, original, origVol, script, captions, style, size, baseOnly=false) {
       const q=window.NX_IMPORT_10S;
-      q.assertInput(duration,voice.duration,origVol>0.01,Boolean(original));
+      q.assertInput(duration,voice?.duration,origVol>0.01,Boolean(original),baseOnly);
+      if(baseOnly===true && (style!=="none" || Math.abs(vid.videoWidth/vid.videoHeight-9/16)>0.005))throw Error("O teste de base requer vídeo vertical 9:16, sem nova legenda.");
       if(origVol>0.01 && original.duration<9.95)throw Error("O áudio original não cobre os 10 segundos; revise o arquivo de origem.");
       let blocks=[];
       if(style!=="none"){
@@ -6615,10 +6624,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       comp.threshold.value=-8;comp.knee.value=12;comp.ratio.value=4;comp.connect(off.destination);
       function add(buffer,gain){
         const src=off.createBufferSource(),g=off.createGain();src.buffer=buffer;g.gain.value=gain;
-        src.connect(g);g.connect(comp);src.start(0); // no loop or replacement material
+        src.connect(g);g.connect(baseOnly===true?off.destination:comp);src.start(0); // no loop or replacement material
       }
       if(original&&origVol>0.01)add(original,origVol);
-      add(voice,1.16);
+      if(voice)add(voice,1.16);
       const mixed=await off.startRendering();
       const target=new lib.ArrayBufferTarget();
       const muxer=new lib.Muxer({target,video:{codec:"avc",width:q.WIDTH,height:q.HEIGHT},audio:{codec:"aac",sampleRate:q.SR,numberOfChannels:2},fastStart:"in-memory",firstTimestampBehavior:"offset"});
@@ -6684,7 +6693,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }finally{try{if(ve&&ve.state!=="closed")ve.close();}catch{}try{if(ae&&ae.state!=="closed")ae.close();}catch{}}
     }
 
-    async function renderImportedVideoWithVoiceAndCaptions(videoFile, videoArrayBuf, voiceArrayBuf, scriptText, whisperChunks, subStyle, subPos, subSize, origVolScale, audioCtx) {
+    async function renderImportedVideoWithVoiceAndCaptions(videoFile, videoArrayBuf, voiceArrayBuf, scriptText, whisperChunks, subStyle, subPos, subSize, origVolScale, audioCtx, baseOnly=false) {
       await ensureCaptionFontsLoaded();
       if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
 
@@ -6740,12 +6749,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
-      if (!voiceDecoded) { cleanupVid(); throw Error("Narração não decodificada. Vídeo sem voz não será exportado."); }
+      if (!voiceDecoded && baseOnly!==true) { cleanupVid(); throw Error("Narração não decodificada. Vídeo sem voz não será exportado."); }
       if (Math.abs(rawVidDur-10)<=0.05) {
         if(!window.NX_IMPORT_10S){cleanupVid();throw Error("Módulo de exportação de 10 segundos indisponível.");}
-        try { return await renderImported10sMp4(vid, rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize); }
+        try { return await renderImported10sMp4(vid, rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize, baseOnly); }
         finally { cleanupVid(); }
       }
+      if(baseOnly===true){cleanupVid();throw Error("O vídeo-base precisa ter 10 segundos; nenhum trecho será cortado ou repetido.");}
 
       if (subStyle !== "none" && (!Array.isArray(whisperChunks) || !whisperChunks.length)) {
         cleanupVid(); throw Error("Legendas exigem sincronização local válida.");
@@ -8887,6 +8897,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           ? "Higienizando embalagem e removendo mãos... aguarde"
           : "Aguardando Hero PNG Frontal higienizado (sem mãos, 1 única unidade sem fundo) ficar pronto";
       btnRunVideoLab.disabled = disabled;
+      const testBase=document.getElementById("btnLabTestBase10");
+      if(testBase)testBase.disabled=disabled||!importedLabFile||!importedLabArrayBuf||!window.NX_IMPORT_10S?.isTenSecondSource(labVideoPreview.duration)||Math.abs(labVideoPreview.videoWidth/labVideoPreview.videoHeight-9/16)>0.005;
       btnGenVoice.disabled = disabled;
       btnRunRemoveBg.disabled = disabled;
       btnQuickRemoveBg.disabled = disabled || !uploadedBase64;
@@ -9204,6 +9216,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     btnQuickRemoveBg.addEventListener("click", executeRemoveBackground);
     btnRunRemoveBg.addEventListener("click", executeRemoveBackground);
 
+    const voiceCheck=document.getElementById("studioPilotVoiceCheck");
+    const isCandidateHost=location.hostname.endsWith(".nexora-ai-czd.pages.dev");
+    const checkVoiceBtn=document.getElementById("btnCheckPilotVoice");
+    const voiceCheckStatus=document.getElementById("studioPilotVoiceStatus");
+    if(isCandidateHost)voiceCheck.hidden=false;
+    async function checkVoicePilot(){
+      const text=studioVoiceScript.value.trim(),nxLk=window.__nxApprovedLock,voiceId=studioVoiceStyle.value;
+      const clean=expandPtBrUnitsForSpeech(text,Boolean(nxLk&&nxLk.manual&&String(nxLk.text).replace(/\s+/g," ").trim()===text.replace(/\s+/g," ").trim()));
+      const payload={task:"tts_pilot_status",text:clean,voiceId,customVoiceId:getSavedCloneVoiceId(voiceId),gender:studioGender,speed:Number(studioVoiceSpeed.value)||1.14,engineIndex:0};
+      const r=await callApi(payload,15000);
+      const messages={ready:"Liberada uma síntese Roger para este roteiro. Nenhuma cobrança executada.",config:"Autorização financeira do servidor ainda fechada. Não será cobrado crédito.",ledger:"Não foi possível confirmar a contabilidade no servidor. Nenhuma síntese liberada.",budget:"Limite financeiro indisponível ou tentativa já consumida. Nenhuma nova síntese.",credits:"Crédito de teste indisponível ou não confirmado.",provider:"Motor atual indisponível no servidor.",text:"Escolha Roger, 1,14x e o roteiro autorizado; nenhuma cobrança realizada."};
+      voiceCheckStatus.textContent=messages[r.reason]||"Piloto não liberado. Nenhuma cobrança realizada.";
+      return r.ready===true;
+    }
+    checkVoiceBtn.addEventListener("click",async()=>{
+      checkVoiceBtn.disabled=true;voiceCheckStatus.textContent="Consultando somente autorização e orçamento...";
+      try{await checkVoicePilot();}catch(e){voiceCheckStatus.textContent="Verificação indisponível: "+String(e.message||"confira login e ambiente de teste")+". Nenhuma síntese solicitada.";}
+      finally{checkVoiceBtn.disabled=false;}
+    });
     btnGenVoice.addEventListener("click", async () => {
       const text = studioVoiceScript.value.trim();
       if (!text) { stage.innerHTML = `<div class="err-msg">Digite um roteiro em português ou clique em "Montar Roteiro".</div>`; return; }
@@ -9222,6 +9253,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         document.getElementById("btnCancelNow")?.addEventListener("click", () => activeRunController?.abort());
         uiClock = setInterval(() => { const el = document.getElementById("ttsLog"); if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`; }, 1000);
 
+        if(isCandidateHost){
+          stTxt="verificando autorização e orçamento, sem cobrança...";
+          if(!await checkVoicePilot())throw Error(voiceCheckStatus.textContent);
+          if(activeRunController.signal.aborted)throw Error("ABORTED_RUN");
+          if(text!==studioVoiceScript.value.trim()||voiceId!==studioVoiceStyle.value||speed!==(Number(studioVoiceSpeed.value)||1.14))throw Error("Roteiro ou voz alterados; confira antes de gerar.");
+        }
         const res = await generateVoiceWithTripleFallback(text, studioGender, voiceId, speed, (s) => { stTxt = s; }, activeRunController.signal);
         clearInterval(uiClock); uiClock = null;
         if (!res || !res.audioUrl) throw new Error(res?.error || "Falha ao gerar narração.");
@@ -11092,14 +11129,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     labVideoFile.addEventListener("change", async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
+      document.getElementById("btnLabTestBase10").disabled=true;
       importedLabFile = f;
-      importedLabArrayBuf = await f.arrayBuffer();
+      importedLabArrayBuf=null;
+      const bytes=await f.arrayBuffer();
+      if(importedLabFile!==f)return;
+      importedLabArrayBuf = bytes;
       if (importedLabPreviewUrl) URL.revokeObjectURL(importedLabPreviewUrl);
       importedLabPreviewUrl = URL.createObjectURL(f);
       labVideoPreview.src = importedLabPreviewUrl;
       labVideoPreview.style.display = "block";
       labVideoPreview.onloadedmetadata = () => {
         importedLabDurationSec = Math.max(3, Number((labVideoPreview.duration || 10).toFixed(1)));
+        const valid=window.NX_IMPORT_10S?.isTenSecondSource(labVideoPreview.duration)&&Math.abs(labVideoPreview.videoWidth/labVideoPreview.videoHeight-9/16)<=0.005;
+        document.getElementById("btnLabTestBase10").disabled=!valid||Boolean(activeRunController);
+        document.getElementById("labBase10Status").textContent=valid?"Base 9:16 carregada. Clique em Validar e exportar vídeo-base 10s. Nenhuma narração será gerada.":"O teste requer um vídeo vertical 9:16 de 10 segundos.";
         labVideoInfo.textContent = `✅ Vídeo carregado: ${f.name} (${importedLabDurationSec}s • ${labVideoPreview.videoWidth}x${labVideoPreview.videoHeight}) — agora escreva o produto abaixo!`;
         if (!labVoiceScript.value.trim() && labProductName.value.trim().length >= 2) {
           labVoiceScript.value = buildAidaScript(labProductName.value.trim(), getEffectiveLabDuration());
@@ -11108,6 +11152,39 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
         updateLabCharUI();
       };
+    });
+
+    document.getElementById("btnLabTestBase10").addEventListener("click",async()=>{
+      if(activeRunController||!importedLabFile||!importedLabArrayBuf)return;
+      const file=importedLabFile, bytes=importedLabArrayBuf;
+      const ctrl=new AbortController();activeRunController=ctrl;
+      setAllButtonsDisabled(true);labVideoFile.disabled=true;
+      const status=document.getElementById("labBase10Status");
+      let ac=null;
+      try{
+        const AC=window.AudioContext||window.webkitAudioContext;
+        if(!AC)throw Error("Áudio local indisponível neste navegador.");
+        ac=new AC();if(ac.state==="suspended")await ac.resume();
+        if(ctrl.signal.aborted)throw Error("ABORTED_RUN");
+        stage.innerHTML='<div class="status-msg"><strong>Teste gratuito • exportando vídeo-base 10 s</strong><br/><span id="renderProgressSec">Preparando os 300 quadros...</span></div><div class="progress-bar-wrap"><div class="progress-bar-fill" id="renderProgressFill" style="width:0%"></div></div><div class="action-inline"><button class="btn-cancel" id="btnCancelBase10" type="button">Cancelar</button></div>';
+        document.getElementById("btnCancelBase10").onclick=()=>ctrl.abort();
+        status.textContent="Validando exportação no computador, sem requisitar IA.";
+        const out=await renderImportedVideoWithVoiceAndCaptions(file,bytes,null,"",[],"none","safe_tiktok","normal",1,ac,true);
+        if(ctrl.signal.aborted)throw Error("ABORTED_RUN");
+        stage.innerHTML='<video id="base10Player" class="player-916" controls playsinline></video><div class="dl-box"><div class="dl-title">Teste de vídeo-base concluído (sem nova narração)</div><div id="base10Report" class="dl-dna"></div><button type="button" class="dl-btn main" id="btnDlBase10">Baixar MP4 de teste</button></div>';
+        document.getElementById("base10Player").src=out.videoUrl;
+        document.getElementById("base10Report").textContent=out.label+" • Áudio original • 0 créditos de IA • Não é o comercial final narrado.";
+        document.getElementById("btnDlBase10").onclick=()=>downloadBlob(out.videoBlob,"nexora-video-base-10s.mp4");
+        status.textContent="Exportação local concluída. Confira a reprodução e baixe o MP4 de teste.";
+      }catch(e){
+        status.textContent=e.message==="ABORTED_RUN"?"Teste cancelado, sem cobrança.":String(e.message||"Não foi possível validar o vídeo-base.");
+        stage.innerHTML='<div class="err-msg" id="base10Error"></div>';
+        document.getElementById("base10Error").textContent=status.textContent;
+      }finally{
+        if(ac)try{await ac.close();}catch{}
+        if(activeRunController===ctrl)activeRunController=null;
+        labVideoFile.disabled=false;setAllButtonsDisabled(false);
+      }
     });
 
     function renderLabResultStage(out, session) {
@@ -16104,7 +16181,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               init = { ...init, body: JSON.stringify(payload) };
             }
 
-            else if (act === "submit_tts" || act === "tts" || act === "voice") {
+            else if (act === "submit_tts" || act === "tts" || act === "voice" || act === "tts_pilot_status") {
               if (payload.__isVoicePreview) delete payload.__isVoicePreview;
               if (typeof payload.text === "string" && payload.text.trim()) {
                 payload.text = expandPtBrUnitsForSpeech(fixPtAccents(payload.text)).slice(0, 900);
@@ -18865,8 +18942,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (refs.length) { p.kitAngleUrls = refs; p.kitAngleKeys = kitRefsForVideo.lastKeys || []; }
           }
           init = { ...init, body: JSON.stringify(p) };
-        } else if (t === "submit_tts" || t === "tts") {
-          kind = "tts";
+        } else if (t === "submit_tts" || t === "tts" || t === "tts_pilot_status") {
+          if(t!=="tts_pilot_status")kind = "tts";
           try { if (p.text) { p.text = window.NX_CLEAN_COPY(p.text); init = { ...init, body: JSON.stringify(p) }; } } catch {}
           ttsSrc = String(p.text || "");
         }
@@ -19690,7 +19767,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-local-image.js?v=1"></script>
   <script src="./nexora-local-flux.js?v=7"></script>
-  <script src="./nexora-import-10s.js?v=1"></script>
+  <script src="./nexora-import-10s.js?v=2"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-local-cut.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>

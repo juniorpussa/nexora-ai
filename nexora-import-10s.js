@@ -8,10 +8,12 @@
     const timestamp=Math.round(n*1e6/FPS);
     return {timestamp,duration:Math.round((n+1)*1e6/FPS)-timestamp,sec:n/FPS};
   }
-  function assertInput(duration, voiceDuration, originalRequested, originalDecoded){
+  function assertInput(duration, voiceDuration, originalRequested, originalDecoded, baseOnly=false){
     if(!isTenSecondSource(duration)||duration<frameTime(FRAMES-1).sec)
       throw Error("O vídeo base deve cobrir os 300 quadros de 10 segundos.");
-    if(!Number.isFinite(voiceDuration)||voiceDuration<=0||voiceDuration>SEC)
+    if(baseOnly===true){
+      if(voiceDuration!=null || !originalRequested || !originalDecoded)throw Error("O teste de base exige o áudio original e não usa narração adicional.");
+    }else if(!Number.isFinite(voiceDuration)||voiceDuration<=0||voiceDuration>SEC)
       throw Error("A narração não cabe em 10 segundos. O áudio original não será cortado ou acelerado.");
     if(originalRequested&&!originalDecoded)throw Error("Não foi possível ler o áudio do vídeo. Nenhuma exportação sem a trilha solicitada.");
   }

@@ -5,6 +5,8 @@ assert.equal(frames[0].timestamp,0); assert.equal(frames.at(-1).timestamp+frames
 for(let i=0;i<299;i++)assert.equal(frames[i].timestamp+frames[i].duration,frames[i+1].timestamp);
 assert.equal(frames.reduce((a,x)=>a+x.duration,0),10000000);assert.equal(q.WIDTH,1080);assert.equal(q.HEIGHT,1920);
 q.assertInput(10,9.3,true,true);
+q.assertInput(10,null,true,true,true);
+for(const args of [[10,null,false,true,true],[10,null,true,false,true],[10,1,true,true,true],[10,null,true,true,false],[9.93,null,true,true,true]])assert.throws(()=>q.assertInput(...args));
 for(const args of [[9.94,9,false,false],[10,10.01,false,false],[10,9,true,false],[10,0,false,false]])assert.throws(()=>q.assertInput(...args));
 const result={videoFrames:300,audioChunks:469,duration:10,width:1080,height:1920};q.assertResult(result);
 for(const changes of [{videoFrames:299},{audioChunks:0},{duration:10.2},{width:720},{height:1280}])assert.throws(()=>q.assertResult({...result,...changes}));
@@ -15,5 +17,10 @@ assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));asse
 const html=fs.readFileSync("index.html","utf8");
 assert.match(html,/await renderImported10sMp4\(vid, rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
-assert.match(html,/nexora-import-10s\.js\?v=1/);
+assert.match(html,/nexora-import-10s\.js\?v=2/);
+const base=html.slice(html.indexOf('document.getElementById("btnLabTestBase10").addEventListener'),html.indexOf("function renderLabResultStage"));
+assert.match(base,/renderImportedVideoWithVoiceAndCaptions\(file,bytes,null,"",\[\],"none","safe_tiktok","normal",1,ac,true\)/);
+assert.match(base,/Não é o comercial final narrado/);
+assert.match(base,/ctrl\.abort\(\)/);
+assert.doesNotMatch(base,/callApi\(|generateVoice|submit_tts|fetch\(|NX_ML_MARK/);
 console.log("300 timestamps contínuos / 10.000.000 µs, bloqueios de exportação e alinhamento real aprovados (teste lógico; não é codificação WebCodecs real).");

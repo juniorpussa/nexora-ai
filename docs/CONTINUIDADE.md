@@ -1373,3 +1373,45 @@ real do vídeo 10 s antes do checkout. Não reiniciar instalações nem testes a
   validar configuração e RPC do Supabase, preparar texto único e grant;
   executar uma única síntese autorizada, reusar saída em Importar Vídeo,
   gerar e avaliar MP4 10 s real no notebook. Não solicitar senha no chat.
+
+### 24/12 — Homologação exclusivamente pelo Studio de teste (sem novo acesso administrativo)
+- Proprietário preferiu continuar no painel de teste habitual, no notebook.
+  Não solicitar login Cloudflare neste ponto; preservar branch, conta e
+  travas configuradas. A autorização para uma síntese Roger (US$0,03 e
+  1 crédito) continua restrita; NÃO constitui autorização para retirar flags
+  financeiras, ampliar acesso ou fazer múltiplas tentativas.
+- Base técnica do novo trabalho: HEAD 6fd7f8adc48f3cca5b3daadbd7ea0585b5457a0f,
+  Cloudflare confirmou deploy https://4d7841a8.nexora-ai-czd.pages.dev;
+  PR #2 draft, main 7905b838ba37d2eff32a08099111482a00ae2d19 inalterada.
+- Dentro de Importar Vídeo, novo botão **Validar e exportar vídeo-base 10s (grátis)**,
+  diretamente abaixo do campo do vídeo. Habilita só com um arquivo 9:16 de
+  aproximadamente 10 s; reusa o caminho WebCodecs com H.264/AAC e 300 quadros,
+  preserva SOM existente no material em volume integral, sem compressão
+  adicional da mixagem, sem nova voz, sem chamadas de IA, sem fazer o vídeo
+  passar por comercial final narrado. Cancelamento e erro explícitos.
+  Exportação narrada continua exigindo narração original válida; não existe
+  fallback silencioso para o teste gratuito. Arquivo de teste separado.
+- No módulo Narração PT-BR do preview, botão **Verificar liberação da narração
+  (sem cobrança)**. Endpoint exclusivamente proprietário/host piloto,
+  confere grant e hash do roteiro higienizado, orçamento real pelo snapshot
+  RPC e saldo, presença de motor; nenhuma reserva/débito/síntese ou exposição
+  de credenciais. Botão de gerar do preview consulta antes do envio; a
+  reivindicação atômica no servidor permanece mandatória e pode negar mesmo
+  após preflight positivo. Sem alterar catálogo, fallback live ou preços.
+  Se servidor ainda sem autorização específica, mostrar bloqueio; não contornar.
+- Novo teste de salvaguardas do caminho gratuito e preflight somente leitura,
+  teste de concorrência simulado, release gate 14/14, captions e 21 scripts
+  inline parseados sem erro. Sem execução WebCodecs em navegador autenticado
+  neste executor (binário Chromium ausente). O MP4 SoundLab-02 existente
+  tem 10,000 s, 1080×1920, 30 FPS, 300 quadros e AAC de 10,000 s,
+  verificado com FFprobe. Análise de cenas a limiar 0,27: quatro transições
+  fortes e uma região candidata mais suave a ~1,3 s (limiar 0,12);
+  não comprova 5 cortes cinematográficos distintos sem revisão visual.
+- Próxima ação EXATA: confirmar o deploy; proprietário em Imagens/Studio
+  ONLINE de teste, Ctrl+F5 e aba Importar Vídeo, importar novamente
+  NEXORA-SoundLab-Homologacao-02.mp4 já homologado em 23/12. Clicar somente
+  Validar e exportar vídeo-base 10s (grátis), conferir mensagem/arquivo e
+  saldo inalterado. Em seguida a verificação gratuita de liberação da voz e
+  resolver eventual bloqueio SEM desativar travas. NÃO executar síntese
+  até autorização efetiva do servidor confirmada. Sem nova instalação ou
+  geração de demonstrações, checkout e main preservados. Gasto US$0,00.
