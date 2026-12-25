@@ -84,3 +84,10 @@ evidência real.
   locução já autorizado e reaproveitável; conciliar o incidente 409 antes
   de nova síntese. Não pagar novamente nem alterar catálogo de vozes,
   seguir correções verificadas no site oficial sem merge integral da candidata.
+
+
+### Integração incremental: narração existente + legenda local
+
+- Montagem de 10 s passou a usar o mesmo Blob da voz original do Studio ou um áudio já salvo. Catálogo e geração de voz originais preservados no módulo Narração PT-BR. Importar Vídeo não solicita síntese nem Whisper pago. Sincronização local explícita em pt/en/es; resposta limitada à origem loopback 127.0.0.1:8765, janela e nonce, SHA-256 do áudio e tempos/duração verificados; JSON da mesma voz também aceito.
+- A montagem exige base 9:16 de 10 s, voz decodificada que caiba integralmente, ligação da legenda ao áudio, revisão quando a transcrição divergir do roteiro, 300 quadros, H.264/AAC e zona segura. Sem recodificação apenas na exportação base pré-aprovada; a montagem narrada precisa do codificador real. Não há WebM disfarçado, looping, aceleração nem nova voz de fallback. Reaplicação de estilo reutiliza os mesmos dados.
+- Testes de contrato e sintaxe: executados antes de promoção. Homologação audiovisual completa não declarada: requer a narração original já aprovada (sem nova síntese), serviço local Faster-Whisper ativo no notebook e codificação H.264/AAC compatível. Não altera grants, créditos, catálogo de vozes, banco, checkout, publicação externa ou design aprovado.

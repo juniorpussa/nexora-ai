@@ -2000,7 +2000,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
             <label class="video-drop-box" for="labVideoFile">
               <div class="upload-icon">📂</div>
               <strong style="font-size:14px;color:#86efac;">Clique para Importar seu Vídeo Pronto (.MP4 ou .WEBM)</strong>
-              <span id="labVideoInfo" style="font-size:12px;color:#94a3b8;max-width:460px;">Reaproveite qualquer vídeo 9:16 já gerado para aplicar qualquer uma das 60 vozes e legendas TikTok Shop sem gastar créditos de vídeo.</span>
+              <span id="labVideoInfo" style="font-size:12px;color:#94a3b8;max-width:460px;">Importe seu vídeo vertical de 10 segundos e reutilize uma narração existente. A montagem e a sincronização local não consomem créditos de IA.</span>
               <input type="file" id="labVideoFile" accept="video/mp4,video/webm,video/*" />
               <video id="labVideoPreview" class="lab-mini-video" muted playsinline controls></video>
             </label>
@@ -2009,7 +2009,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div id="labBase10Status" role="status" class="char-meta">Importe um vídeo de 10 segundos em 9:16. Este teste preserva o áudio original, não gera narração e não consome créditos.</div>
             </div>
 
-            <div class="grid-3">
+            <div class="grid-3 hidden" aria-hidden="true">
               <div>
                 <label for="labVoiceGender">1. Gênero (60 Vozes)</label>
                 <select id="labVoiceGender">
@@ -2054,8 +2054,8 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
                 <label for="labSubtitlePos">6. Posição Segura</label>
                 <select id="labSubtitlePos">
                   <option value="safe_tiktok" selected>🛡️ Zona Segura (72.5%)</option>
-                  <option value="center">🎯 Centro (52%)</option>
-                  <option value="top">⬆️ Topo (22%)</option>
+                  <option value="center" disabled>🎯 Centro (52%)</option>
+                  <option value="top" disabled>⬆️ Topo (22%)</option>
                 </select>
               </div>
             </div>
@@ -2083,7 +2083,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
             </div>
 
             <div class="req-box" id="labProdReqBox">
-              <label for="labProductName" style="color:#fde047;">9. Escreva o Produto <span class="req-tag">OBRIGATÓRIO ANTES DE GERAR A NARRAÇÃO</span></label>
+              <label for="labProductName" style="color:#fde047;">9. Escreva o Produto <span class="req-tag">OPCIONAL PARA MONTAR ROTEIRO</span></label>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <input type="text" id="labProductName" style="flex:1;min-width:200px;" placeholder="Ex: Óculos de Sol / Tênis Esportivo / Perfume Árabe / Relógio / Whey Protein" />
                 <button type="button" class="btn-rand" id="btnLabAutoScript">✨ Gerar Narração Persuasiva (Nova)</button>
@@ -2100,7 +2100,19 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               </div>
             </div>
 
-            <details class="adv-panel" id="cloneCardLab">
+            
+            <div class="req-box">
+              <small>A voz paga atual da NEXORA permanece no módulo Narração PT-BR. Use o botão de envio da narração gerada ao vídeo importado; não é necessário baixar e reenviar o MP3.</small>
+              <div id="labVoiceReady" role="status">Nenhuma narração do Studio selecionada.</div>
+              <button type="button" class="btn-rand" id="btnLabOpenVoice">Abrir catálogo de vozes atuais</button>
+              <label for="labLocalVoiceFile">Ou reutilizar uma narração já salva (opcional)</label>
+              <input type="file" id="labLocalVoiceFile" accept="audio/*" />
+              <label for="labCaptionLanguage">Idioma da narração</label><select id="labCaptionLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select>
+              <button type="button" class="btn-rand" id="btnLabSyncLocal">Sincronizar legendas no motor local</button>
+              <small id="labSyncLocalStatus" role="status">Legendas sem cobrança de API, pelo motor Faster-Whisper do notebook.</small>
+              <details><summary>Importar legendas previamente sincronizadas (opcional)</summary><label for="labLocalCaptionFile">JSON da mesma narração</label><input type="file" id="labLocalCaptionFile" accept=".json,application/json" /></details>
+            </div>
+            <details class="adv-panel hidden" id="cloneCardLab">
               <summary>🧬 Opcional: Clonar Voz Própria (MiniMax) — você já tem 60 vozes prontas acima</summary>
               <div class="clone-row">
                 <div class="clone-slot">
@@ -2217,7 +2229,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
 
         <!-- PRIMARY ACTION BUTTONS -->
         <button type="button" class="btn-generate" id="btnBuild">🎬 Gerar Superprodução (10s • 6 Cortes Dinâmicos)</button>
-        <button type="button" class="btn-generate hidden" id="btnRunVideoLab">🧪 Aplicar Narração + Legendas no Vídeo Importado (Zero Custo Vídeo)</button>
+        <button type="button" class="btn-generate hidden" id="btnRunVideoLab">Montar vídeo de 10s com narração existente (grátis)</button>
         <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Cinema (Nano Banana)</button>
         <button type="button" class="btn-generate hidden" id="btnGenVoice">🎙️ Gerar Narração PT-BR (10s • Voz Masculina)</button>
         <button type="button" class="btn-generate hidden" id="btnRunRemoveBg">✂️ Remover Fundo e Gerar PNG Transparente</button>
@@ -6393,7 +6405,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const lib=await ensureMp4MuxerLoaded();
       const vc=await pickSupportedWebCodecsVideoConfig(q.WIDTH,q.HEIGHT,q.FPS,12000000);
       const ac=await pickSupportedWebCodecsAudioConfig(q.SR,2);
-      if(!lib||!vc||!ac||typeof OfflineAudioContext==="undefined")throw Error("MP4 H.264/AAC indisponível no navegador. Não será exportado WebM como comercial homologado.");
+      if(!lib||!vc||!ac||typeof OfflineAudioContext==="undefined")throw Error("MP4 H.264/AAC indisponível no navegador. Tente no Edge/Chrome compatível do notebook. Não será exportado WebM como comercial homologado.");
       const sig=activeRunController?.signal;
       const aborted=()=>{if(sig?.aborted)throw Error("ABORTED_RUN");};
       const off=new OfflineAudioContext(2,q.SEC*q.SR,q.SR);
@@ -6470,7 +6482,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }finally{try{if(ve&&ve.state!=="closed")ve.close();}catch{}try{if(ae&&ae.state!=="closed")ae.close();}catch{}}
     }
 
-    async function renderImportedVideoWithVoiceAndCaptions(videoFile, videoArrayBuf, voiceArrayBuf, scriptText, whisperChunks, subStyle, subPos, subSize, origVolScale, audioCtx, baseOnly=false) {
+    async function renderImportedVideoWithVoiceAndCaptions(videoFile, videoArrayBuf, voiceArrayBuf, scriptText, whisperChunks, subStyle, subPos, subSize, origVolScale, audioCtx, baseOnly=false, localOnly=false) {
       await ensureCaptionFontsLoaded();
       if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
 
@@ -6526,16 +6538,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
-      // Only the validated zero-credit base export takes the new path.
-      // Paid voice generation and all legacy import paths remain unchanged.
-      if(baseOnly===true){
+      // Strict 10s export for the original base or an explicitly reused voice.
+      if(baseOnly===true || localOnly===true){
         if(!window.NX_IMPORT_10S){cleanupVid();throw Error("Módulo de exportação de 10 segundos indisponível.");}
         try {
           // An already compliant MP4 with unchanged original audio needs no
           // encoder. Browser decode + strict sample/track validation are both
           // required. Keep every source byte; never silently export WebM.
           const q=window.NX_IMPORT_10S;
-          if(subStyle==="none" && origVolScale===1 && !voiceDecoded && origDecoded && origDecoded.duration>=9.95){
+          if(baseOnly===true && subStyle==="none" && origVolScale===1 && !voiceDecoded && origDecoded && origDecoded.duration>=9.95){
             const meta=q.inspectExactMp4?.(videoArrayBuf,{duration:rawVidDur,width:vid.videoWidth,height:vid.videoHeight});
             if(meta){
               q.assertInput(rawVidDur,null,true,true,true);
@@ -6546,6 +6557,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               return {videoUrl:url,videoBlob:blob,ext:"mp4",label:"Full HD H.264/AAC • 300 quadros • "+meta.duration.toFixed(3)+"s medidos • MP4 original (sem recodificação)",sec:meta.duration,captionCount:0,origAudioMixedOk:true};
             }
           }
+          if(localOnly===true && (Math.abs(vid.videoWidth/vid.videoHeight-9/16)>0.005 || !voiceDecoded))throw Error("Use vídeo 9:16 de 10 segundos e uma narração original válida.");
           return await renderImported10sMp4(vid, rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize, baseOnly);
         }
         finally { cleanupVid(); }
@@ -9049,11 +9061,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             <div class="dl-grid">
               <button type="button" id="btnDlVoice" class="dl-btn main">⬇️ Baixar Narração (.MP3)</button>
               <button type="button" id="btnUseVoiceInVideo" class="dl-btn remix">🎬 Usar esta Narração no meu Vídeo (${sec}s)</button>
+              <button type="button" id="btnUseVoiceInImportedVideo" class="dl-btn remix">Usar esta mesma voz no vídeo importado</button>
             </div>
           </div>
         `;
         document.getElementById("voicePreviewPlayer")?.play().catch(() => {});
         document.getElementById("btnDlVoice")?.addEventListener("click", () => downloadBlob(audioBlob, `nexora-narracao-${studioGender}-${sec}s.mp3`));
+        document.getElementById("btnUseVoiceInImportedVideo")?.addEventListener("click", () => {
+          labStudioVoice = {file:audioBlob, text:text, engine:res.engine, label:genderLabel};
+          labLocalCaptionDoc = null;
+          document.getElementById("labLocalVoiceFile").value = "";
+          document.getElementById("labLocalCaptionFile").value = "";
+          labVoiceScript.value = labStudioVoice.text;
+          document.getElementById("labVoiceReady").textContent = "Narração atual recebida do Studio: " + genderLabel + " • " + res.engine;
+          document.getElementById("labSyncLocalStatus").textContent = "Sincronize esta voz no motor local, sem nova síntese.";
+          updateLabCharUI();
+          setMode("videolab");
+        });
         document.getElementById("btnUseVoiceInVideo")?.addEventListener("click", () => {
           savedVoiceBuf = audioArrayBuf;
           savedVoiceUrl = res.audioUrl || "";
@@ -10897,7 +10921,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           <div class="dl-grid">
             <button type="button" id="btnDlLabVideo" class="dl-btn main">⬇️ Baixar Vídeo Final com Voz &amp; Legenda (.${out.ext.toUpperCase()})</button>
             <button type="button" id="btnPlayLabAgain" class="dl-btn" style="grid-column:span 2;">Reproduzir com Som</button>
-            <button type="button" id="btnLabRemixStyle" class="dl-btn remix">🎨 Trocar Estilo / Tamanho / Posição da Legenda (Zero Custo API)</button>
+            <button type="button" id="btnLabRemixStyle" class="dl-btn remix">🎨 Trocar estilo / tamanho da legenda (grátis)</button>
           </div>
           <div class="clip-list">
             ${session.voiceUrl ? `<a class="clip-chip" href="${session.voiceUrl}" target="_blank" rel="noopener noreferrer" download="narracao-ptbr.mp3">🎙️ Baixar Só Narração</a>` : ""}
@@ -10915,7 +10939,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         outPlayer.muted = false; outPlayer.currentTime = 0; outPlayer.play().catch(() => {});
       });
       document.getElementById("btnLabRemixStyle")?.addEventListener("click", async () => {
-        if (!lastLabSession) return;
+        if (!lastLabSession || activeRunController) return;
+        const ctrl=new AbortController();activeRunController=ctrl;
         let audioCtx = null;
         try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { audioCtx = new AC(); if (audioCtx.state === "suspended") await audioCtx.resume(); } } catch {}
         setAllButtonsDisabled(true);
@@ -10935,76 +10960,118 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             newPos,
             newSize,
             newOrigVol,
-            audioCtx
+            audioCtx, false, true
           );
           lastLabSession.subStyle = newStyle;
           renderLabResultStage(out2, lastLabSession);
         } catch (err) {
-          stage.innerHTML = `<div class="err-msg">Erro ao trocar estilo de legenda: ${err.message}</div>`;
+          stage.innerHTML = `<div class="err-msg" id="labRemixError"></div>`;
+          document.getElementById("labRemixError").textContent=String(err.message||"Não foi possível trocar estilo.");
         } finally {
           if (audioCtx) { try { await audioCtx.close(); } catch {} }
+          if(activeRunController===ctrl)activeRunController=null;
           setAllButtonsDisabled(false);
         }
       });
     }
 
+
+    let labStudioVoice = null, labLocalCaptionDoc = null;
+    const labVoiceFileInput = document.getElementById("labLocalVoiceFile");
+    const labCaptionFileInput = document.getElementById("labLocalCaptionFile");
+    const labSyncStatus = document.getElementById("labSyncLocalStatus");
+    function getLabVoiceSource() {
+      if (labVoiceFileInput.files[0]) return labVoiceFileInput.files[0];
+      if (labStudioVoice && labVoiceScript.value.trim() === labStudioVoice.text.trim()) return labStudioVoice.file;
+      return null;
+    }
+    document.getElementById("btnLabOpenVoice")?.addEventListener("click", () => {
+      // Reuse the existing V5 paid narration module (no provider call here).
+      if (labVoiceScript.value.trim()) studioVoiceScript.value = labVoiceScript.value.trim();
+      setMode("voice");
+    });
+    labVoiceFileInput.addEventListener("change", () => {
+      labStudioVoice=null;labLocalCaptionDoc=null;labCaptionFileInput.value="";
+      document.getElementById("labVoiceReady").textContent=labVoiceFileInput.files[0]?"Narração selecionada.":"Nenhuma narração selecionada.";
+      labSyncStatus.textContent="Sincronize as legendas para esta narração.";
+    });
+    labVoiceScript.addEventListener("input", () => {labLocalCaptionDoc=null;labSyncStatus.textContent="Confira e sincronize as legendas para o roteiro atual.";});
+    document.getElementById("labCaptionLanguage").addEventListener("change",()=>{labLocalCaptionDoc=null;labCaptionFileInput.value="";labSyncStatus.textContent="Sincronize no idioma selecionado.";});
+    document.getElementById("btnLabSyncLocal")?.addEventListener("click",async () => {
+      if(activeRunController)return;
+      const source=getLabVoiceSource();
+      const scriptAtStart=labVoiceScript.value.trim();
+      const language=document.getElementById("labCaptionLanguage").value;
+      if(!source){labSyncStatus.textContent="Use a narração gerada pelo catálogo atual da NEXORA primeiro.";return;}
+      const btn=document.getElementById("btnLabSyncLocal");
+      btn.disabled=true;labLocalCaptionDoc=null;
+      labSyncStatus.textContent="Aguardando o motor Faster-Whisper local...";
+      try {
+        const doc=await window.NX_LOCAL_CAPTION.request(source,language);
+        if(source!==getLabVoiceSource()||scriptAtStart!==labVoiceScript.value.trim()||language!==document.getElementById("labCaptionLanguage").value)throw Error("A narração mudou. Sincronize novamente.");
+        labLocalCaptionDoc=doc;labCaptionFileInput.value="";
+        labSyncStatus.textContent=doc.chunks.length+" palavras sincronizadas. Nenhuma API de legenda.";
+      } catch(e){labSyncStatus.textContent=e.message;}
+      finally{btn.disabled=false;}
+    });
     btnRunVideoLab.addEventListener("click", async () => {
+      if(activeRunController)return;
+      const mlContext=window.NX_ML_CONTEXT?.();
       if (!importedLabFile || !importedLabArrayBuf) {
         stage.innerHTML = `<div class="err-msg">Primeiro importe um vídeo .MP4/.WEBM que você já gerou no campo acima.</div>`;
         return;
       }
+      if(!window.NX_IMPORT_10S?.isTenSecondSource(labVideoPreview.duration)||Math.abs(labVideoPreview.videoWidth/labVideoPreview.videoHeight-9/16)>0.005){stage.textContent="Importe um vídeo vertical 9:16 de 10 segundos.";return;}
+      const source=getLabVoiceSource();
+      if(!source){stage.textContent="Selecione a narração existente. Nenhuma voz será gerada automaticamente.";return;}
+      const sourceVideo=importedLabFile, sourceVideoBytes=importedLabArrayBuf;
+      const sourceCaption=labCaptionFileInput.files[0]||labLocalCaptionDoc;
       const scriptText = labVoiceScript.value.trim();
       if (!scriptText) {
-        stage.innerHTML = `<div class="err-msg">Escreva o roteiro da narração em português ou clique em "✨ Montar Roteiro".</div>`;
+        stage.innerHTML = `<div class="err-msg">Informe o texto exato da narração existente, no idioma escolhido.</div>`;
         return;
       }
 
-      const gender = labVoiceGender.value;
-      const voiceId = labVoiceStyle.value;
-      const voiceLabel = labVoiceStyle.options[labVoiceStyle.selectedIndex]?.text || voiceId;
-      const speed = Number(labVoiceSpeed.value) || 1.14;
+      const voiceLabel = labStudioVoice ? labStudioVoice.label : "Narração original importada";
+      const voiceEngine=labStudioVoice ? labStudioVoice.engine+" + sincronização local" : "Áudio existente + sincronização local";
       const subStyle = labSubtitleStyle.value;
-      const subPos = labSubtitlePos.value;
+      const subPos = "safe_tiktok";
       const subSize = labSubtitleSize.value;
       const origVol = Number(labOrigVol.value);
 
       let audioCtx = null;
-      try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { audioCtx = new AC(); if (audioCtx.state === "suspended") await audioCtx.resume(); } } catch {}
-
-      activeRunController = new AbortController();
+      const ctrl=new AbortController();activeRunController=ctrl;
       setAllButtonsDisabled(true);
-      let uiClock = null, stTxt = "gerando narração PT-BR...";
+      labVideoFile.disabled=labVoiceFileInput.disabled=labCaptionFileInput.disabled=true;
+      let uiClock = null, stTxt = "validando narração existente...";
       const t0 = performance.now();
 
       try {
+        const AC=window.AudioContext||window.webkitAudioContext;
+        if(!AC)throw Error("Áudio local indisponível neste navegador.");
+        audioCtx=new AC();if(audioCtx.state==="suspended")await audioCtx.resume();
         stage.innerHTML = `
-          <div class="status-msg"><strong>🧪 Lab Narração + Legenda (Zero Custo Vídeo)</strong><br/>Locutor: ${voiceLabel}</div>
+          <div class="status-msg"><strong>Montagem com narração existente (0 créditos)</strong><br/>Validando áudio original</div>
           <div class="status-log" id="labLog">iniciando... (0s)</div>
           <div class="progress-bar-wrap"><div class="progress-bar-fill" id="labBar" style="width:28%"></div></div>
           <div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>
         `;
-        document.getElementById("btnCancelNow")?.addEventListener("click", () => activeRunController?.abort());
+        document.getElementById("btnCancelNow")?.addEventListener("click", () => ctrl.abort());
         uiClock = setInterval(() => {
           const el = document.getElementById("labLog");
           if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`;
         }, 800);
 
-        // 1) Generate PT-BR Voiceover (Adam / Natasha / Clone / Others)
-        const vRes = await generateVoiceWithTripleFallback(scriptText, gender, voiceId, speed, (s) => { stTxt = `🎙️ Voz: ${s}`; }, activeRunController.signal);
-        if (!vRes || !vRes.audioUrl) throw new Error(vRes?.error || "Falha ao gerar narração PT-BR.");
-
-        const barEl = document.getElementById("labBar");
-        if (barEl) barEl.style.width = "55%";
-
-        // 2) Download voice + run Whisper word-level sync in parallel (if captions enabled)
-        stTxt = subStyle !== "none" ? "⬇️ Baixando áudio + sincronizando legendas (Whisper)..." : "⬇️ Baixando áudio da narração...";
-        const [voiceBlob, whisperChunks] = await Promise.all([
-          fetchMediaBlob(vRes.audioUrl),
-          subStyle !== "none"
-            ? transcribeWordsWithWhisper(vRes.audioUrl, (s) => { stTxt = `📝 Legenda: ${s}`; }, activeRunController.signal)
-            : Promise.resolve(null)
-        ]);
-        const voiceArrayBuf = await voiceBlob.arrayBuffer();
+        stTxt = "Validando áudio e legendas locais...";
+        const local = await window.NX_LOCAL_CAPTION.load(
+          source,
+          sourceCaption,
+          audioCtx, subStyle !== "none"
+        );
+        if (ctrl.signal.aborted) throw Error("ABORTED_RUN");
+        if (local.duration > 10) throw Error("Use uma narração que caiba no vídeo original.");
+        const voiceArrayBuf = local.bytes;
+        const whisperChunks = local.chunks;
 
         clearInterval(uiClock); uiClock = null;
 
@@ -11015,11 +11082,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             Mixando áudio + gravando legendas sincronizadas em 30fps...
           </div>
           <div class="progress-bar-wrap"><div class="progress-bar-fill" id="renderProgressFill" style="width:12%"></div></div>
+          ${Math.abs(importedLabDurationSec-10)<0.05?'<div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>':""}
         `;
+        document.getElementById("btnCancelNow")?.addEventListener("click",()=>ctrl.abort());
 
         const out = await renderImportedVideoWithVoiceAndCaptions(
-          importedLabFile,
-          importedLabArrayBuf,
+          sourceVideo,
+          sourceVideoBytes,
           voiceArrayBuf,
           scriptText,
           whisperChunks,
@@ -11027,15 +11096,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           subPos,
           subSize,
           origVol,
-          audioCtx
+          audioCtx, false, true
         );
 
         lastLabSession = {
-          videoFile: importedLabFile,
-          videoArrayBuf: importedLabArrayBuf,
+          mlContext,
+          videoFile: sourceVideo,
+          videoArrayBuf: sourceVideoBytes,
           voiceArrayBuf,
-          voiceUrl: vRes.audioUrl,
-          voiceEngine: vRes.engine,
+          voiceUrl: "",
+          voiceEngine,
           voiceLabel,
           scriptText,
           whisperChunks,
@@ -11044,10 +11114,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         };
         renderLabResultStage(out, lastLabSession);
       } catch (err) {
-        stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Teste cancelado." : err.message}</div>`;
+        stage.innerHTML = `<div class="err-msg" id="labLocalRenderError"></div>`;
+        document.getElementById("labLocalRenderError").textContent=err.message === "ABORTED_RUN" ? "Montagem cancelada, sem cobrança." : String(err.message||"Montagem não concluída.");
       } finally {
         if (uiClock) clearInterval(uiClock);
-        activeRunController = null;
+        if(activeRunController===ctrl)activeRunController=null;
+        labVideoFile.disabled=labVoiceFileInput.disabled=labCaptionFileInput.disabled=false;
         if (audioCtx) { try { await audioCtx.close(); } catch {} }
         setAllButtonsDisabled(false);
       }
@@ -19581,6 +19653,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-import-10s.js?v=3"></script>
+  <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-v5-commercial.js?v=36"></script>
   <script src="./nexora-homologacao.js?v=36"></script>
