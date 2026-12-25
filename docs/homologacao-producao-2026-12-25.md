@@ -39,3 +39,28 @@ e legenda local, homologar a composição com locução existente, corrigir
 demais bloqueadores com atualização incremental e validar segurança, biblioteca,
 agendamentos, dispositivos/custo/checkout. Não liberar comercialmente sem
 evidência real.
+
+## Resultado real e correção incremental — 25/12/2026
+
+- Site oficial autenticado abriu as oito ferramentas. A Biblioteca apresentou
+  um PNG existente; o botão Atualizar terminou e voltou a habilitar. A página
+  de distribuição retornou as quatro conexões como conectadas e histórico
+  com sucessos e falhas. Isso não prova validade dos tokens nem novo envio.
+  Nenhuma postagem, reagendamento, reconexão ou alteração do saldo executada.
+- Importação no Studio do vídeo-base existente: 10 segundos, 1080×1920.
+  O próprio botão gratuito iniciou o processamento e recusou a exportação
+  com mensagem "MP4 H.264/AAC indisponível no navegador". Não se trata de
+  falha da IA nem de cobrança, mas da via de codificação.
+- Nova via zero-crédito para exportação BASE sem alterações: o navegador
+  deve decodificar vídeo e áudio original. O módulo valida contêiner MP4 não
+  fragmentado, metadados, avcC/AVC, AAC (esds), 300 quadros a 30 FPS, duração,
+  tamanho e tabela de amostras/endereços dentro de mdat. Reexporta os bytes
+  originais, sem recodificação. Formatos que não passam seguem o codificador
+  anterior (sem downgrade silencioso). Não habilita a montagem narrada, que
+  permanece dependente de pós-produção e homologação separada.
+- Testes: contrato anterior, fixture estrutural e casos inválidos, análise
+  do vídeo-base real (300 quadros e 470 amostras AAC), FFprobe 10,000 s
+  1080×1920 H.264/AAC 30 FPS; sintaxe dos 21 scripts inline e do módulo OK.
+  Próximo: confirmar publicação de v3, executar o botão no Studio com o
+  mesmo MP4 e verificar o resultado/arquivo; não confundir simulação ou
+  inspeção estrutural com execução autenticada.

@@ -6530,7 +6530,24 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Paid voice generation and all legacy import paths remain unchanged.
       if(baseOnly===true){
         if(!window.NX_IMPORT_10S){cleanupVid();throw Error("Módulo de exportação de 10 segundos indisponível.");}
-        try { return await renderImported10sMp4(vid, rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize, baseOnly); }
+        try {
+          // An already compliant MP4 with unchanged original audio needs no
+          // encoder. Browser decode + strict sample/track validation are both
+          // required. Keep every source byte; never silently export WebM.
+          const q=window.NX_IMPORT_10S;
+          if(subStyle==="none" && origVolScale===1 && !voiceDecoded && origDecoded && origDecoded.duration>=9.95){
+            const meta=q.inspectExactMp4?.(videoArrayBuf,{duration:rawVidDur,width:vid.videoWidth,height:vid.videoHeight});
+            if(meta){
+              q.assertInput(rawVidDur,null,true,true,true);
+              if(activeRunController?.signal.aborted)throw Error("ABORTED_RUN");
+              const blob=new Blob([videoArrayBuf],{type:"video/mp4"}),url=URL.createObjectURL(blob);
+              if(activeVideoBlobUrl)URL.revokeObjectURL(activeVideoBlobUrl);
+              activeVideoBlobUrl=url;
+              return {videoUrl:url,videoBlob:blob,ext:"mp4",label:"Full HD H.264/AAC • 300 quadros • "+meta.duration.toFixed(3)+"s medidos • MP4 original (sem recodificação)",sec:meta.duration,captionCount:0,origAudioMixedOk:true};
+            }
+          }
+          return await renderImported10sMp4(vid, rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize, baseOnly);
+        }
         finally { cleanupVid(); }
       }
 
@@ -19563,7 +19580,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=36"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
-  <script src="./nexora-import-10s.js?v=2"></script>
+  <script src="./nexora-import-10s.js?v=3"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-v5-commercial.js?v=36"></script>
   <script src="./nexora-homologacao.js?v=36"></script>

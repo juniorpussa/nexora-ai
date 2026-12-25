@@ -45,6 +45,146 @@
     for(let i=0;i+1<blocks.length;i++)blocks[i].end=Math.min(blocks[i].end,blocks[i+1].start);
     return blocks;
   }
-  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions};
+  // Strict, non-fragmented ISO BMFF subset. This is a source-format check,
+  // never a replacement for browser metadata/audio decoding or a content audit.
+  // Unrecognized layouts are deliberately left to the existing encoder path.
+  function inspectExactMp4(input, media){
+    try{
+      const v=ArrayBuffer.isView(input)?new DataView(input.buffer,input.byteOffset,input.byteLength):new DataView(input);
+      const fail=()=>{throw Error("MP4 fora do padrão de cópia direta.");};
+      const check=(ok)=>{if(!ok)fail();};
+      const bound=(p,n,end=v.byteLength)=>check(Number.isSafeInteger(p)&&p>=0&&n>=0&&p+n<=end&&end<=v.byteLength);
+      const u8=p=>v.getUint8(p),u16=p=>v.getUint16(p),u32=p=>v.getUint32(p);
+      const u64=p=>{const n=u32(p)*4294967296+u32(p+4);check(Number.isSafeInteger(n));return n;};
+      const i64=p=>{const n=v.getInt32(p)*4294967296+u32(p+4);check(Number.isSafeInteger(n));return n;};
+      const type=p=>String.fromCharCode(u8(p),u8(p+1),u8(p+2),u8(p+3));
+      function boxes(start,end){
+        const out=[];
+        for(let p=start;p<end;){
+          bound(p,8,end);let size=u32(p),head=8;
+          const name=type(p+4);
+          if(size===1){bound(p,16,end);size=u64(p+8);head=16;}
+          if(size===0)size=end-p;
+          check(size>=head&&size<=end-p&&out.length<10000);
+          out.push({name,start:p,body:p+head,end:p+size});
+          p+=size;
+        }
+        return out;
+      }
+      const children=b=>boxes(b.body,b.end);
+      function one(arr,name,optional=false){
+        const found=arr.filter(b=>b.name===name);
+        check(found.length===1||(optional&&found.length===0));return found[0];
+      }
+      function clock(b){
+        const p=b.body;bound(p,4,b.end);const ver=u8(p);
+        check(ver===0||ver===1);const a=p+(ver?20:12);
+        bound(a,ver?12:8,b.end);
+        const scale=u32(a),ticks=ver?u64(a+4):u32(a+4);check(scale>0&&ticks>0);
+        return {scale,ticks,sec:ticks/scale};
+      }
+      const near10=s=>Number.isFinite(s)&&Math.abs(s-SEC)<=1/FPS;
+      const top=boxes(0,v.byteLength),ftyp=one(top,"ftyp"),moov=one(top,"moov");
+      bound(ftyp.body,8,ftyp.end);
+      const mdats=top.filter(b=>b.name==="mdat");
+      check(mdats.length>0&&!top.some(b=>b.name==="moof")&&mdats.every(b=>b.end>b.body));
+      const movie=children(moov),mv=clock(one(movie,"mvhd"));
+      check(near10(mv.sec));
+      const tracks=movie.filter(b=>b.name==="trak");check(tracks.length===2);
+      function trackTime(box,mediaClock,trackChildren){
+        const p=box.body;bound(p,4,box.end);const version=u8(p);check(version===0||version===1);
+        const d=p+(version?28:20);bound(d,version?8:4,box.end);
+        check(near10((version?u64(d):u32(d))/mv.scale));
+        const ed=one(trackChildren,"edts",true);if(!ed)return;
+        const el=one(children(ed),"elst"),q=el.body;bound(q,8,el.end);const ver=u8(q);
+        check((ver===0||ver===1)&&u32(q+4)===1);
+        bound(q+8,ver?20:12,el.end);
+        const seg=(ver?u64(q+8):u32(q+8))/mv.scale;
+        const start=ver?i64(q+16):v.getInt32(q+12), rate=q+(ver?24:16);
+        check(near10(seg)&&start>=0&&start<mediaClock.ticks&&u16(rate)===1&&u16(rate+2)===0);
+      }
+      function sampleTable(stbl,clock,kind){
+        const list=children(stbl),stsd=one(list,"stsd"),p=stsd.body;
+        bound(p,8,stsd.end);check(u8(p)===0&&u32(p+4)===1);
+        const entries=boxes(p+8,stsd.end);check(entries.length===1);
+        const entry=entries[0],e=entry.body;
+        if(kind==="vide"){
+          check(entry.name==="avc1"||entry.name==="avc3");bound(e,78,entry.end);
+          check(u16(e+24)===WIDTH&&u16(e+26)===HEIGHT);
+          const avc=one(boxes(e+78,entry.end),"avcC");bound(avc.body,7,avc.end);
+          check(u8(avc.body)===1);
+        }else{
+          check(entry.name==="mp4a");bound(e,28,entry.end);
+          check(u16(e+8)===0&&u16(e+16)>0&&u32(e+24)>0);
+          const esds=one(boxes(e+28,entry.end),"esds");bound(esds.body,4,esds.end);
+          function descriptor(at,end,tag){
+            bound(at,2,end);check(u8(at++)===tag);let len=0,stop=false;
+            for(let i=0;i<4;i++){bound(at,1,end);const a=u8(at++);len=len*128+(a&127);if(!(a&128)){stop=true;break;}}
+            check(stop);bound(at,len,end);return {body:at,end:at+len};
+          }
+          const es=descriptor(esds.body+4,esds.end,3);let pos=es.body;bound(pos,3,es.end);
+          const flags=u8(pos+2);pos+=3;
+          if(flags&128)pos+=2;
+          if(flags&64){bound(pos,1,es.end);pos+=1+u8(pos);}
+          if(flags&32)pos+=2;
+          const dc=descriptor(pos,es.end,4);bound(dc.body,13,dc.end);
+          check(u8(dc.body)===0x40&&((u8(dc.body+1)>>2)&63)===5);
+          const asc=descriptor(dc.body+13,dc.end,5);bound(asc.body,2,asc.end);
+          const aot=u8(asc.body)>>3;check([1,2,3,4,5,6,17,19,20,23,29].includes(aot));
+        }
+        const timing=one(list,"stts"),t=timing.body;bound(t,8,timing.end);
+        const nr=u32(t+4);check(u8(t)===0&&nr>0&&nr<=10000);bound(t+8,nr*8,timing.end);
+        let samples=0,ticks=0;
+        for(let i=0;i<nr;i++){
+          const count=u32(t+8+i*8),delta=u32(t+12+i*8);
+          check(count>0&&delta>0);samples+=count;ticks+=count*delta;
+          check(samples<=100000&&Number.isSafeInteger(ticks));
+          if(kind==="vide")check(Math.abs(delta-clock.scale/FPS)<=1);
+        }
+        check(ticks===clock.ticks);
+        if(kind==="vide")check(samples===FRAMES&&near10(ticks/clock.scale));
+        else check(samples>0&&ticks/clock.scale>=9.95&&ticks/clock.scale<=10.12);
+        // Check the non-fragmented sample sizes and each chunk's location in mdat.
+        const sz=one(list,"stsz"),z=sz.body;bound(z,12,sz.end);check(u8(z)===0);
+        const fixed=u32(z+4),count=u32(z+8);check(count===samples);
+        if(!fixed)bound(z+12,count*4,sz.end);
+        const sizeAt=i=>fixed||u32(z+12+i*4);
+        const stco=one(list,"stco",true),co64=one(list,"co64",true);check(Boolean(stco)!==Boolean(co64));
+        const co=stco||co64,o=co.body;bound(o,8,co.end);check(u8(o)===0);
+        const nc=u32(o+4),step=co64?8:4;check(nc>0&&nc<=samples);bound(o+8,nc*step,co.end);
+        const sc=one(list,"stsc"),s=sc.body;bound(s,8,sc.end);check(u8(s)===0);
+        const ns=u32(s+4);check(ns>0&&ns<=nc);bound(s+8,ns*12,sc.end);
+        const runs=[];
+        for(let j=0;j<ns;j++){
+          const a=s+8+j*12,first=u32(a),spc=u32(a+4),desc=u32(a+8);
+          check(spc>0&&desc===1&&first<=nc&&(j?first>runs[j-1].first:first===1));
+          runs.push({first,spc});
+        }
+        let run=0,k=0;
+        for(let i=1;i<=nc;i++){
+          if(run+1<runs.length&&i===runs[run+1].first)run++;
+          const n=runs[run].spc;check(k+n<=samples);
+          let bytes=0;
+          for(let j=0;j<n;j++){const z=sizeAt(k++);check(z>0);bytes+=z;}
+          const off=co64?u64(o+8+(i-1)*step):u32(o+8+(i-1)*step);
+          check(Number.isSafeInteger(bytes)&&Number.isSafeInteger(off+bytes)&&mdats.some(m=>off>=m.body&&off+bytes<=m.end));
+        }
+        check(k===samples);return samples;
+      }
+      let videoFrames=0,audioChunks=0;
+      for(const track of tracks){
+        const tr=children(track),md=children(one(tr,"mdia")),hd=one(md,"hdlr");
+        bound(hd.body,12,hd.end);const kind=type(hd.body+8);
+        check(kind==="vide"||kind==="soun");
+        const mc=clock(one(md,"mdhd"));trackTime(one(tr,"tkhd"),mc,tr);
+        const count=sampleTable(one(children(one(md,"minf")),"stbl"),mc,kind);
+        if(kind==="vide"){check(!videoFrames);videoFrames=count;}else{check(!audioChunks);audioChunks=count;}
+      }
+      const result={duration:media.duration,width:media.width,height:media.height,videoFrames,audioChunks};
+      assertResult(result);return result;
+    }catch(_){return null;}
+  }
+
+  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);
