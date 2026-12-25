@@ -64,3 +64,23 @@ evidência real.
   Próximo: confirmar publicação de v3, executar o botão no Studio com o
   mesmo MP4 e verificar o resultado/arquivo; não confundir simulação ou
   inspeção estrutural com execução autenticada.
+
+### Homologação autenticada da v3 — CONCLUÍDA
+
+- Deploy v3 confirmado no domínio oficial. Sessão autenticada abriu o
+  Importar Vídeo. O mesmo arquivo já aprovado carregou em 10 s, 1080×1920.
+- Clique real no botão gratuito: "Exportação local concluída", resultado
+  Full HD H.264/AAC, 300 quadros, 10.000s medidos, original sem recodificação.
+  Player confirmou readyState=4, duração 10, dimensões 1080×1920 e sem erro.
+- Clique real em Baixar MP4; arquivo baixado lido por FFprobe: H.264,
+  AAC, 1080×1920, 30 FPS, 300 quadros e duração 10,000000 s.
+  SHA-256 do download igual ao do original; comparação integral byte a byte
+  confirmou identidade. Nenhum crédito consumido (saldo visual inalterado).
+- Aprovada a exportação local de MP4-base já compatível no site oficial.
+  Não declarar que fez montagem narrada, conversão de entradas fora do
+  padrão ou suporte de todos os navegadores. Não confundir conexão indicada
+  de rede social com teste de token ou envio.
+- Próximo P0: integração/validação da pós-produção com áudio original de
+  locução já autorizado e reaproveitável; conciliar o incidente 409 antes
+  de nova síntese. Não pagar novamente nem alterar catálogo de vozes,
+  seguir correções verificadas no site oficial sem merge integral da candidata.
