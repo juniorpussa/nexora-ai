@@ -6409,6 +6409,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // Existing WebCodecs / mp4-muxer path applied directly to a 10-second imported clip.
     // No real-time recording, clip loop, regenerated voice, or artificial filler.
+    // NX_ECO_060: accept only a narrowly near-vertical provider source; the
+    // existing cover compositor normalizes it without stretching or generating again.
+    // Explicit imports retain their original strict 9:16 validation.
+    function nxAssertEconomySource(duration,width,height){
+      if(!Number.isFinite(duration)||duration<9.99||duration>10.75||
+         !Number.isInteger(width)||!Number.isInteger(height)||width<360||height<640||
+         Math.abs((width/height)/(9/16)-1)>0.02)
+        throw Error("A base não cobre 10s ou exige recorte maior que 2%. Preserve o vídeo existente; nenhuma nova geração automática.");
+      return {duration:10, width:1080, height:1920};
+    }
     async function renderImported10sMp4(vid, duration, voice, original, origVol, script, captions, style, size, baseOnly=false, music=null, whoosh=null) {
       const q=window.NX_IMPORT_10S;
       q.assertInput(duration,voice?.duration,origVol>0.01,Boolean(original),baseOnly);
@@ -6597,10 +6607,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               return {videoUrl:url,videoBlob:blob,ext:"mp4",label:"Full HD H.264/AAC • 300 quadros • "+meta.duration.toFixed(3)+"s medidos • MP4 original (sem recodificação)",sec:meta.duration,captionCount:0,origAudioMixedOk:true};
             }
           }
-          if(localOnly===true && (Math.abs(vid.videoWidth/vid.videoHeight-9/16)>0.005 || !voiceDecoded))throw Error("Use vídeo 9:16 de 10 segundos e uma narração original válida.");
+          if(economySource===true)nxAssertEconomySource(vid.duration,vid.videoWidth,vid.videoHeight);
+          if(localOnly===true && ((!economySource && Math.abs(vid.videoWidth/vid.videoHeight-9/16)>0.005) || !voiceDecoded))throw Error("Use vídeo 9:16 de 10 segundos e uma narração original válida.");
           const music=localOnly===true?await q.loadMusic(audioCtx,musicChoice,activeRunController?.signal):null;
           const whoosh=localOnly===true&&fxMode==="approved"?await q.loadWhoosh(audioCtx,activeRunController?.signal):null;
-          if(economySource && (rawVidDur<9.99||rawVidDur>10.75))throw Error("O vídeo gerado não cobre o intervalo de 10 segundos; preserve a base e revise sem nova geração.");
           return await renderImported10sMp4(vid, economySource?10:rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize, baseOnly, music, whoosh);
         }
         finally { cleanupVid(); }
@@ -9337,7 +9347,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxEcoButton(parent,label,fn){const b=document.createElement("button");b.type="button";b.className="dl-btn main";b.textContent=label;b.style.marginTop="8px";b.addEventListener("click",fn);parent.append(b);return b;}
     function nxEcoRecovery(s,message){
-      const box=nxEcoStage(message); 
+      const box=nxEcoStage(message);
+      if(s.estimate && Number.isFinite(s.estimate.total)){
+        const cost=document.createElement("p");cost.textContent="Cotação autorizada FAL.AI: US$ "+s.estimate.total.toFixed(3)+" (vídeo "+s.estimate.video.toFixed(3)+"; voz "+s.estimate.voice.toFixed(3)+"). Estimativa, não cobrança efetiva.";
+        box.append(cost);
+      }
       if(s.video)nxEcoButton(box,"Baixar vídeo-base (sem nova cobrança)",()=>downloadBlob(s.video,"nexora-base-economica.mp4"));
       if(s.voice)nxEcoButton(box,"Baixar narração existente",()=>downloadBlob(s.voice,"nexora-narracao-economica.wav"));
       if(s.video&&s.voice&&s.pace?.fits!==false)nxEcoButton(box,"Sincronizar e finalizar MP4 (grátis)",()=>nxEcoFinish(s));
@@ -9395,7 +9409,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(signature))),b=>b.toString(16).padStart(2,"0")).join("");
           let runId;try{runId=sessionStorage.getItem("nxEco:"+digest);}catch{}
           if(!runId){runId=crypto.randomUUID();try{sessionStorage.setItem("nxEco:"+digest,runId);}catch{}}
-          s=nxEcoSession={signature,payload,runId,text:q.narrationText,lang,subStyle:inlineSubtitleStyle.value||"viral_yellow",mlContext:window.NX_ML_CONTEXT?.()};
+          s=nxEcoSession={signature,payload,runId,text:q.narrationText,lang,estimate:{total:q.total,video:Number(q.video)||0,voice:Number(q.voice)||0},subStyle:inlineSubtitleStyle.value||"viral_yellow",mlContext:window.NX_ML_CONTEXT?.()};
           if(reuseVoice)s.voice=new Blob([savedVoiceBuf],{type:"audio/wav"});
         }else {
           if(!window.confirm("Consultar ou concluir somente as etapas da produção já autorizada? Nenhuma etapa já reservada será enviada novamente."))return;
@@ -9413,7 +9427,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         try{
           v.preload="metadata";v.src=u;
           await new Promise((resolve,reject)=>{if(v.readyState>=1){resolve();return;}const t=setTimeout(()=>reject(Error("Não foi possível validar a base.")),10000);v.onloadedmetadata=()=>{clearTimeout(t);resolve();};v.onerror=()=>{clearTimeout(t);reject(Error("Arquivo de vídeo inválido."));};});
-          if(!Number.isFinite(v.duration)||v.duration<9.99||v.duration>10.75||Math.abs(v.videoWidth/v.videoHeight-9/16)>.005)throw Error("A base não atende 9:16 e 10s. Baixe o arquivo existente; nenhuma voz nova será cobrada.");
+          nxAssertEconomySource(v.duration,v.videoWidth,v.videoHeight);
         }finally{v.removeAttribute("src");v.load();URL.revokeObjectURL(u);}
         if(!s.voice){nxEcoStage("Gerando uma única narração paga do catálogo atual.");s.voice=await obtain("nx_economy_voice","audioUrl");}
         if(!s.pace){nxEcoStage("Calibrando a narração localmente, sem nova API.");const original=s.voice;s.pace=await window.NX_VOICE_PACE.prepare(original,10,{dynamic:true});s.voice=s.pace.blob;}

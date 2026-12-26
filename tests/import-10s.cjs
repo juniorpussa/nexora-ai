@@ -15,7 +15,7 @@ const script="Veja isso agora.",chunks=[{text:"Veja",timestamp:[.1,.3]},{text:"i
 assert.equal(q.captions(chunks,script,1,new Set(),norm)[0].words.length,2);
 assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));assert.throws(()=>q.captions(chunks,script,.8,new Set(),norm));
 const html=fs.readFileSync("index.html","utf8");
-assert.match(html,/await renderImported10sMp4\(vid, rawVidDur/);
+assert.match(html,/await renderImported10sMp4\(vid, economySource\?10:rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
 assert.match(html,/nexora-import-10s\.js\?v=8/);
 assert.match(html,/inspectExactMp4\?\.\(videoArrayBuf/);
@@ -209,3 +209,17 @@ assert.doesNotMatch(rendering,/holdWords|buildWordTimingsFromWhisperOrEstimate/)
 assert.match(html,/NX_LOCAL_CAPTION\.request\(audioBlob,"pt"\)/);
 assert.match(html,/nxPreparedVoiceBuffers\.add\(exact\)/);
 console.log("Superprodução 10/15/20/30s: tempos válidos, última legenda sem repetição, trilha e whoosh compartilhados, transferência da voz calibrada; testes de contrato.");
+
+// Regression for the actual paid MiniMax result, not a new provider request.
+const sourceCheck=html.slice(html.indexOf("function nxAssertEconomySource("),html.indexOf("    async function renderImported10sMp4("));
+const checkEconomy=require("node:vm").runInNewContext(sourceCheck+"\n;nxAssertEconomySource");
+assert.equal(checkEconomy(10.125,768,1344).duration,10);
+assert.equal(checkEconomy(10.125,768,1344).width,1080);
+assert.equal(checkEconomy(10.125,768,1344).height,1920);
+assert.equal(checkEconomy(10,1080,1920).duration,10);
+for(const x of [[9.8,768,1344],[10.9,768,1344],[10,1920,1080],[10,720,1100],[NaN,768,1344],[10,0,0],[10,3840,0]])assert.throws(()=>checkEconomy(...x));
+assert.match(html,/nxAssertEconomySource\(v\.duration,v\.videoWidth,v\.videoHeight\)/);
+assert.match(html,/nxAssertEconomySource\(vid\.duration,vid\.videoWidth,vid\.videoHeight\)/);
+assert.match(html,/!economySource && Math\.abs\(vid\.videoWidth\/vid\.videoHeight-9\/16\)>0\.005/);
+assert.match(html,/Cotação autorizada FAL\.AI/);
+console.log("Regressão real MiniMax 768x1344/10.125s: normalização pela composição existente; importação estrita preservada; cotação visível.");
