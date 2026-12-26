@@ -17,7 +17,7 @@ assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));asse
 const html=fs.readFileSync("index.html","utf8");
 assert.match(html,/await renderImported10sMp4\(vid, rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
-assert.match(html,/nexora-import-10s\.js\?v=3/);
+assert.match(html,/nexora-import-10s\.js\?v=4/);
 assert.match(html,/inspectExactMp4\?\.\(videoArrayBuf/);
 assert.match(html,/MP4 original \(sem recodificação\)/);
 assert.match(html,/new Blob\(\[videoArrayBuf\],\{type:"video\/mp4"\}\)/);
@@ -85,3 +85,39 @@ if(process.env.NX_MP4_FIXTURE){
  console.log("Arquivo real: MP4 H.264/AAC 1080x1920, "+res.videoFrames+" quadros, "+res.audioChunks+" amostras de áudio, 10 segundos (validação estrutural).");
 }
 console.log("Cópia direta só para MP4 estritamente compatível; formatos inválidos rejeitados.");
+
+const musicFixture=(seconds,signal)=>{
+ const sr=1000,c=Float32Array.from({length:seconds*sr},(_,i)=>signal(i/sr));
+ return {duration:seconds,sampleRate:sr,numberOfChannels:1,getChannelData:()=>c};
+};
+const good=musicFixture(20,t=>t<2?0:Math.sin(t*57)*0.28);
+assert.ok(Math.abs(q.DEFAULT_ORIGINAL_GAIN-.525)<1e-9);
+const plan=q.planMusic(good,6.5);
+assert.equal(plan.offset,2);assert.ok(plan.fullGain>0&&plan.duckGain<plan.fullGain);assert.equal(plan.voiceEnd,6.5);
+assert.throws(()=>q.planMusic(musicFixture(10,()=>0),5),/contínuos/);
+assert.throws(()=>q.planMusic(musicFixture(9,()=>.2),5),/10 segundos/);
+const events=[];
+const ctx={createBufferSource(){return {connect:()=>{},start:(...a)=>events.push(["start",...a])}},createGain(){return {connect:()=>{},gain:{setValueAtTime:(...a)=>events.push(["set",...a]),linearRampToValueAtTime:(...a)=>events.push(["ramp",...a])}}}};
+q.scheduleMusic(ctx,{}, {buffer:good},6.5);
+assert.deepEqual(events.at(-1),["start",0,2,10]);
+assert.deepEqual(events.at(-2),["ramp",0,10]);
+assert.ok(events.some(e=>e[0]==="set"&&e[2]===6.5&&e[1]===plan.duckGain));
+assert.match(html,/<option value="0\.525" selected>/);
+assert.match(html,/<option value="approved" selected>/);
+assert.match(html,/q\.scheduleMusic\(off,comp,music/);
+assert.match(html,/localOnly===true\?await q\.loadMusic/);
+assert.match(html,/audioCtx, false, true, musicChoice/);
+assert.match(html,/audioCtx, false, true, newMusicChoice/);
+assert.match(html,/<select id="studioVoiceSpeed">[\s\S]*?<option value="1\.18" selected>/);
+(async()=>{
+ const requests=[];
+ const mock={decodeAudioData:async()=>good};
+ const fetcher=async(p,o)=>{requests.push(p);return {ok:true,headers:{get:()=>"audio/mpeg"},arrayBuffer:async()=>new ArrayBuffer(1)}};
+ assert.equal(await q.loadMusic(mock,"none",null,fetcher),null);
+ assert.equal(requests.length,0);
+ assert.equal((await q.loadMusic(mock,"approved",null,fetcher)).label,q.MUSIC_CHOICES.approved.label);
+ assert.deepEqual(requests,["./tracks/track-008.mp3"]);
+ await assert.rejects(q.loadMusic(mock,"bad",null,fetcher),/cadastrada/);
+ await assert.rejects(q.loadMusic(mock,"tech",null,async()=>({ok:false})),/indisponível/);
+ console.log("Trilha local: ganho, ducking, 10s sem silêncio, falha explícita e nenhuma API paga verificados (lógica).");
+})().catch(e=>{console.error(e);process.exitCode=1});

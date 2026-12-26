@@ -1,4 +1,4 @@
-/* Importar Vídeo: montagem exata do material existente, sem gerar voz, imagem ou trilha. */
+/* Importar Vídeo: montagem exata do material existente, sem gerar voz, imagem ou música; usa biblioteca local. */
 (function(root){
   "use strict";
   const SEC=10, FPS=30, FRAMES=300, WIDTH=1080, HEIGHT=1920, SR=48000;
@@ -185,6 +185,63 @@
     }catch(_){return null;}
   }
 
-  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4};
+  const MUSIC_CHOICES=Object.freeze({
+    approved:Object.freeze({file:"./tracks/track-008.mp3",label:"Energética (Hit and Run — aprovada)"}),
+    tech:Object.freeze({file:"./tracks/track-005.mp3",label:"Tech House (Funky House)"})
+  });
+  const DEFAULT_ORIGINAL_GAIN=0.75*0.70;
+  function planMusic(buffer,voiceEnd){
+    if(!buffer||!Number.isFinite(buffer.sampleRate)||buffer.sampleRate<=0||
+       !Number.isInteger(buffer.numberOfChannels)||buffer.numberOfChannels<1||
+       !Number.isFinite(buffer.duration)||buffer.duration<SEC)throw Error("A trilha não cobre 10 segundos.");
+    const sr=buffer.sampleRate,channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+    const win=Math.round(sr),extent=Math.min(...channels.map(c=>c.length)),windows=Math.min(Math.floor(extent/win),40),stats=[];
+    if(windows<SEC)throw Error("A trilha não cobre 10 segundos.");
+    for(let i=0;i<windows;i++){
+      let sum=0,peak=0,n=0;
+      for(const c of channels)for(let j=i*win;j<(i+1)*win;j+=4){
+        const v=c[j];if(!Number.isFinite(v))throw Error("Trilha inválida.");
+        sum+=v*v;peak=Math.max(peak,Math.abs(v));n++;
+      }
+      stats.push({power:sum/n,peak});
+    }
+    let best=null;
+    for(let i=0;i+SEC<=windows;i++){
+      const part=stats.slice(i,i+SEC),min=Math.min(...part.map(x=>x.power)),rms=Math.sqrt(part.reduce((a,x)=>a+x.power,0)/SEC),peak=Math.max(...part.map(x=>x.peak));
+      if(min<10**(-42/10)||rms<0.008||peak<0.01)continue;
+      best={offset:i,rms,peak};break;
+    }
+    if(!best)throw Error("A trilha selecionada não tem 10 segundos contínuos de áudio audível. Escolha outra.");
+    const fullGain=Math.min(0.8,10**(-18/20)/best.rms,0.65/best.peak);
+    const end=Number.isFinite(voiceEnd)?Math.max(0,Math.min(SEC,voiceEnd)):SEC;
+    return {...best,fullGain,duckGain:fullGain*0.71,voiceEnd:end};
+  }
+  async function loadMusic(ctx,choice,signal,fetcher=fetch){
+    if(choice==="none")return null;
+    if(!Object.prototype.hasOwnProperty.call(MUSIC_CHOICES,choice))throw Error("Trilha não cadastrada.");
+    const track=MUSIC_CHOICES[choice];
+    const response=await fetcher(track.file,{signal,cache:"force-cache"});
+    if(!response.ok||String(response.headers.get("content-type")||"").includes("text/html"))throw Error("Trilha local indisponível. Escolha outra ou desative a trilha adicional.");
+    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+    planMusic(buffer,SEC);
+    return {buffer,label:track.label};
+  }
+  function scheduleMusic(ctx,dest,music,voiceEnd){
+    const p=planMusic(music.buffer,voiceEnd),src=ctx.createBufferSource(),g=ctx.createGain();
+    src.buffer=music.buffer;src.connect(g);g.connect(dest);
+    const tail=SEC-0.12,initial=p.voiceEnd>0?p.duckGain:p.fullGain;
+    g.gain.setValueAtTime(0,0);
+    g.gain.linearRampToValueAtTime(initial,0.025);
+    const hold=p.voiceEnd>=tail?p.duckGain:p.fullGain;
+    if(p.voiceEnd>0.025&&p.voiceEnd<tail){
+      g.gain.setValueAtTime(p.duckGain,p.voiceEnd);
+      g.gain.linearRampToValueAtTime(p.fullGain,Math.min(tail,p.voiceEnd+0.22));
+    }
+    g.gain.linearRampToValueAtTime(hold,tail);
+    g.gain.linearRampToValueAtTime(0,SEC);
+    src.start(0,p.offset,SEC);
+    return p;
+  }
+  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,DEFAULT_ORIGINAL_GAIN,planMusic,loadMusic,scheduleMusic};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);
