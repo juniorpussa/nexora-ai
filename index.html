@@ -2046,15 +2046,15 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div>
                 <label for="labSubtitleSize">5. Tamanho da Letra</label>
                 <select id="labSubtitleSize">
-                  <option value="small">🔹 Extra Compacta (19px)</option>
-                  <option value="normal" selected>✅ Padrão TikTok Shop (23px)</option>
-                  <option value="medium">🔸 Média (28px)</option>
+                  <option value="small">🔹 Compacta (48px Full HD)</option>
+                  <option value="normal" selected>✅ Padrão TikTok Shop (56px Full HD)</option>
+                  <option value="medium">🔸 Grande (68px Full HD)</option>
                 </select>
               </div>
               <div>
                 <label for="labSubtitlePos">6. Posição Segura</label>
                 <select id="labSubtitlePos">
-                  <option value="safe_tiktok" selected>🛡️ Zona Segura (72.5%)</option>
+                  <option value="safe_tiktok" selected>🛡️ Zona Segura (67%)</option>
                   <option value="center" disabled>🎯 Centro (52%)</option>
                   <option value="top" disabled>⬆️ Topo (22%)</option>
                 </select>
@@ -2065,7 +2065,8 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div>
                 <label for="labOrigVol">7. Volume do áudio original (inclui whooshes)</label>
                 <select id="labOrigVol">
-                  <option value="0.525" selected>🔊 Original 52,5% (−30% vs. teste)</option>
+                  <option value="0.21" selected>🔊 Original 21% (−60% vs. último teste)</option>
+                  <option value="0.525">🔊 Original 52,5% (anterior)</option>
                   <option value="0.75">🔊 Original 75%</option>
                   <option value="1.0">🔊 Trilha Original Normal (100%)</option>
                   <option value="0.45">🔉 Bem Baixinha (45%)</option>
@@ -2091,7 +2092,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
                 <option value="tech">🎵 Tech House — Funky House</option>
                 <option value="none">Sem trilha adicional (manter o áudio original)</option>
               </select>
-              <small>Volume independente da narração. Se o vídeo já tiver música, escolha sem trilha adicional para não sobrepor duas músicas.</small>
+              <small>Trilha com ganho 40% menor que no último teste, independente da narração. Whooshes já embutidos são ajustados junto com o áudio original. Se o vídeo já tiver música, escolha sem trilha adicional.</small>
             </div>
 
             <div class="req-box" id="labProdReqBox">
@@ -6410,6 +6411,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
         blocks=q.captions(captions,script,voice.duration,TIKTOK_CTA_WORDS,stripAccentsUpper);
       }
+      const finalCta=q.finalCta(blocks,stripAccentsUpper);
       if(canvas.width!==q.WIDTH||canvas.height!==q.HEIGHT)throw Error("Canvas fora do padrão Full HD 9:16.");
       const lib=await ensureMp4MuxerLoaded();
       const vc=await pickSupportedWebCodecsVideoConfig(q.WIDTH,q.HEIGHT,q.FPS,12000000);
@@ -6467,7 +6469,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         for(let i=0;i<q.FRAMES;i++){
           check();const frame=q.frameTime(i);await seek(frame.sec);check();
           drawCroppedCover(ctx,vid,crop);
-          if(blocks.length)drawTikTokCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec,style,"safe_tiktok",size);
+          if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec,style,size,finalCta);
           const vf=new VideoFrame(canvas,{timestamp:frame.timestamp,duration:frame.duration});
           try{ve.encode(vf,{keyFrame:i%q.FPS===0});}finally{vf.close();}
           await waitQueue(ve);
@@ -10942,7 +10944,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           <div class="dl-grid">
             <button type="button" id="btnDlLabVideo" class="dl-btn main">⬇️ Baixar Vídeo Final com Voz &amp; Legenda (.${out.ext.toUpperCase()})</button>
             <button type="button" id="btnPlayLabAgain" class="dl-btn" style="grid-column:span 2;">Reproduzir com Som</button>
-            <button type="button" id="btnLabRemixStyle" class="dl-btn remix">🎨 Trocar estilo / tamanho da legenda (grátis)</button>
+            <button type="button" id="btnLabRemixStyle" class="dl-btn remix">🎚️ Reaplicar legendas e áudio (grátis)</button>
           </div>
           <div class="clip-list">
             ${session.voiceUrl ? `<a class="clip-chip" href="${session.voiceUrl}" target="_blank" rel="noopener noreferrer" download="narracao-ptbr.mp3">🎙️ Baixar Só Narração</a>` : ""}
@@ -19711,7 +19713,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
-  <script src="./nexora-import-10s.js?v=4"></script>
+  <script src="./nexora-import-10s.js?v=5"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-v5-commercial.js?v=36"></script>

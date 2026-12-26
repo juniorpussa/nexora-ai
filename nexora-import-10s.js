@@ -189,7 +189,85 @@
     approved:Object.freeze({file:"./tracks/track-008.mp3",label:"Energética (Hit and Run — aprovada)"}),
     tech:Object.freeze({file:"./tracks/track-005.mp3",label:"Tech House (Funky House)"})
   });
-  const DEFAULT_ORIGINAL_GAIN=0.75*0.70;
+  // Revisão do comercial real de 26/12: reduções RELATIVAS à mixagem anterior.
+  const WHOOSH_REDUCTION=0.40, MUSIC_REDUCTION=0.60;
+  const DEFAULT_ORIGINAL_GAIN=0.525*WHOOSH_REDUCTION;
+  const CAPTION_SIZE=Object.freeze({small:48,normal:56,medium:68});
+  const CAPTION_SAFE=Object.freeze({left:0.07,right:0.18,centerY:0.67});
+  // Só prolonga uma CTA que de fato existe no fim da locução. Não inventa fala.
+  function finalCta(blocks,norm){
+    const words=blocks.flatMap(b=>b.words),keys=words.map(w=>norm(w.text));
+    for(const n of [5,4]){
+      const tail=keys.slice(-n).join(" ");
+      if(/^(CLIQUE|CLICA|TOQUE) NA SACOLINHA (AQUI )?EMBAIXO$/.test(tail)){
+        const selected=words.slice(-n);
+        return {start:selected[0].start,end:selected.at(-1).end,words:selected,hold:true};
+      }
+    }
+    return null;
+  }
+  function captionFrame(blocks,time,cta){
+    if(!blocks?.length||!Number.isFinite(time)||time<0||time>=SEC)return null;
+    const last=blocks.at(-1);
+    // Depois de terminar a fala, a CTA integral substitui a última legenda.
+    if(cta&&time>=last.end)return cta;
+    for(const b of blocks)if(time>=b.start&&time<b.end)return b;
+    return null;
+  }
+  function drawCaption(ctx,width,height,blocks,time,style,size,cta){
+    if(!style||style==="none")return;
+    const b=captionFrame(blocks,time,cta);
+    if(!b)return;
+    const u=width/WIDTH, native=style==="tiktok_native",pill=style==="capcut_pill";
+    const words=b.words.map(w=>({...w,label:native?w.text:w.text.toUpperCase()}));
+    if(!words.length)return;
+    const left=width*CAPTION_SAFE.left,right=width*(1-CAPTION_SAFE.right),cx=(left+right)/2;
+    const maxWidth=right-left-32*u; // reserva bordas, caixas, contorno e ícones laterais
+    const family=native?'"Poppins", "Montserrat", Arial, sans-serif':'"Montserrat", Inter, Arial, sans-serif';
+    let font=(CAPTION_SIZE[size]||CAPTION_SIZE.normal)*u,space,lines;
+    ctx.save();
+    try{
+      function layout(){
+        ctx.font=(native?700:800)+" "+font+"px "+family;
+        space=font*.25;
+        const out=[];let line=[],length=0;
+        for(const w of words){
+          const item={...w,width:ctx.measureText(w.label).width};
+          if(line.length&&length+space+item.width>maxWidth){out.push({items:line,width:length});line=[];length=0;}
+          length+=item.width+(line.length?space:0);line.push(item);
+        }
+        if(line.length)out.push({items:line,width:length});
+        return out;
+      }
+      // Manter a fonte estável por bloco; reduzir apenas em frases/termos muito largos.
+      for(let i=0;i<60;i++){
+        lines=layout();
+        const widest=Math.max(...lines.map(l=>l.width));
+        if(lines.length<=2&&widest<=maxWidth)break;
+        font*=Math.min(.95,maxWidth/widest);
+      }
+      const lineH=font*1.22, centerY=height*CAPTION_SAFE.centerY;
+      let active=-1;
+      for(let i=0;i<words.length;i++)if(time>=words[i].start)active=i;
+      ctx.textBaseline="middle";ctx.textAlign="left";ctx.lineJoin="round";
+      ctx.lineWidth=Math.max(3*u,font*.16);ctx.strokeStyle="#000";
+      let k=0;
+      for(let i=0;i<lines.length;i++){
+        const line=lines[i],y=centerY+(i-(lines.length-1)/2)*lineH;
+        let x=cx-line.width/2;
+        if(native||pill){
+          ctx.fillStyle=native?"rgba(255,255,255,.96)":"rgba(7,11,18,.72)";
+          ctx.fillRect(x-12*u,y-lineH*.48,line.width+24*u,lineH*.96);
+        }
+        for(const w of line.items){
+          const act=k++===active;
+          if(!native){ctx.strokeText(w.label,x,y);}
+          ctx.fillStyle=native?(b.hold?"#166534":act?(w.isCta?"#15803D":"#B45309"):"#111827"):(b.hold?"#22FF66":act?(w.isCta?"#22FF66":"#FFE600"):"#FFFFFF");
+          ctx.fillText(w.label,x,y);x+=w.width+space;
+        }
+      }
+    }finally{ctx.restore();}
+  }
   function planMusic(buffer,voiceEnd){
     if(!buffer||!Number.isFinite(buffer.sampleRate)||buffer.sampleRate<=0||
        !Number.isInteger(buffer.numberOfChannels)||buffer.numberOfChannels<1||
@@ -212,7 +290,7 @@
       best={offset:i,rms,peak};break;
     }
     if(!best)throw Error("A trilha selecionada não tem 10 segundos contínuos de áudio audível. Escolha outra.");
-    const fullGain=Math.min(0.8,10**(-18/20)/best.rms,0.65/best.peak);
+    const fullGain=MUSIC_REDUCTION*Math.min(0.8,10**(-18/20)/best.rms,0.65/best.peak);
     const end=Number.isFinite(voiceEnd)?Math.max(0,Math.min(SEC,voiceEnd)):SEC;
     return {...best,fullGain,duckGain:fullGain*0.71,voiceEnd:end};
   }
@@ -229,7 +307,7 @@
   function scheduleMusic(ctx,dest,music,voiceEnd){
     const p=planMusic(music.buffer,voiceEnd),src=ctx.createBufferSource(),g=ctx.createGain();
     src.buffer=music.buffer;src.connect(g);g.connect(dest);
-    const tail=SEC-0.12,initial=p.voiceEnd>0?p.duckGain:p.fullGain;
+    const tail=SEC-0.40,initial=p.voiceEnd>0?p.duckGain:p.fullGain;
     g.gain.setValueAtTime(0,0);
     g.gain.linearRampToValueAtTime(initial,0.025);
     const hold=p.voiceEnd>=tail?p.duckGain:p.fullGain;
@@ -242,6 +320,6 @@
     src.start(0,p.offset,SEC);
     return p;
   }
-  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,DEFAULT_ORIGINAL_GAIN,planMusic,loadMusic,scheduleMusic};
+  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,finalCta,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);

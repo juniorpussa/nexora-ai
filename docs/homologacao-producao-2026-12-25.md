@@ -114,3 +114,10 @@ evidência real.
 - Homologação auditiva pendente no notebook; teste técnico de duração/continuidade não substitui a aprovação da voz, trilha e efeitos pelo usuário.
 
 - Ajuste solicitado após primeira escuta: ritmo local dinâmico de 1,07× para 1,12× (mais 4,67% em relação à calibração anterior). Mantidos limite 1,18×, pausas, meta 22 caracteres/s, voz paga e sincronização posterior. Homologação auditiva ainda depende do usuário.
+
+
+### 26/12 — Segunda revisão do comercial real
+- Usuário aprovou ritmo de voz 1.12x local. MP4 `nexora-legendado-10s (1).mp4` recebido: 1080×1920, AVC, 300 quadros/30fps, duração visual 10.000s, AAC estéreo 48kHz, pico medido -0.9 dBFS, -15.0 LUFS integrados. Usuário reprovou legenda pequena, whooshes e música fortes. Capturas confirmam fonte antiga 23px em Full HD e CTA que desaparece após aproximadamente 7.5–8s.
+- Em Importar Vídeo: ganho padrão original 0.525 × 0.40 = 0.21 (redução de 60% em relação ao último teste; whooshes já embutidos e demais sons da faixa original não são isoláveis); trilha adicional × 0.60 em ambos os níveis (redução de 40%), fade final 0.40s; voz, algoritmo de velocidade, sincronismo de palavras e fornecedores inalterados. Não extrapolar a atenuação em ganho para valores de dB/LUFS percebidos após compressor.
+- Padrão visual local: 56px Full HD (48/68 alternativas), Montserrat negrito, contraste, palavras destacadas, no máximo duas linhas, margem direita de 18%, esquerda 7%, centro vertical 67%. Na presença de CTA final real “clique/ clica/ toque na sacolinha [aqui] embaixo”, manter frase integral somente após acabar a fala até o último quadro, substituindo a legenda, sem inventar texto. Outras frases seguem timestamps reais. Sem mudança de clipes nem da Superprodução nesta etapa; validar montagem real antes de transpor ao fluxo de geração.
+- Teste de regressão lógico passou com o MP4 enviado (300 quadros, 469 amostras de áudio, H.264/AAC) e verificação dos ganhos/área/CTA; sem consumo de crédito. Nova renderização audiovisual pelo usuário e aprovação de áudio/legendas ainda pendentes.
