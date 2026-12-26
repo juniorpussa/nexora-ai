@@ -24,6 +24,11 @@ Painel fal.ai 26/12: US$ 0,42 (vídeo H3 Max Turbo US$ 0,40; ElevenLabs US$ 0,02
 | 450 | R$ 1,75 | 4,14 |
 O piso por crédito deve incluir custo real por produto/duração, taxas do meio de pagamento, tributos, FX, armazenamento, reprocessamento, suporte e margem. Não inventar valores USD/EUR; não modificar preço contratado sem validação. Gratuidade de recursos locais não torna o vídeo inteiro grátis.
 
+## Atualização da auditoria
+- Consulta de fila privada: link HMAC vinculado a usuário e identificador de job, sem reconsulta de job de outra conta; jobs antigos exigem recibo privado existente. Caso o comprovante antigo não exista, recuperar o arquivo baixado sem gerar novamente. Acesso negado se o banco falhar. Não reativar reenvio automático.
+- Validação offline com os quatro arquivos aprovados: 28 palavras vinculadas ao SHA-256 da voz, sem repetição na cauda; 10 s, 300 quadros, H.264/AAC, 1080×1920. Trilha original decodificada e contínua; efeito do material fornecido 0,417979 s. Teste opcional `node tests/approved-media.cjs FINAL.mp4 VOZ.mp3 LEGENDAS.json WHOOSH.mp4`; não incluir mídia privada em fixtures. O teste não equivale a exportação nova pelo browser.
+- O painel administrativo Supabase e Cloudflare exigiu nova autenticação nesta sessão. O endereço público servia as revisões anteriores do compositor. Não se comprovou integração Git → deploy nem migração financeira; o PR deve permanecer em preparação até essa verificação.
+
 ## Gates de lançamento — não marcar como aprovados sem evidência
 1. [ ] Deploy bem-sucedido da revisão correta no Cloudflare Pages e validação em preview isolado, com rollback para revisão anterior.
 2. [ ] Supabase: inventário de schema, RLS, privilégios de RPC, bucket privado, backup/restauração, reconciliação Stripe (incluindo eventos históricos sem ledger). Rodar migração e teste concorrente fora de produção. Validar reenvio de webhook, falha transacional, eventos assíncronos, estorno e contestação antes de liberar vendas.

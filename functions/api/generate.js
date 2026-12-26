@@ -752,6 +752,44 @@ function splitFallbackToken(url) {
   return { url: clean, token: m[1] };
 }
 
+// A FAL request identifier is not an authorization credential. Sign all new
+// queue links for their authenticated owner; old jobs can be recovered only
+// against the owner's server-side job receipt.
+function nxQueueCanonical(value) {
+  try {
+    const u=new URL(value);
+    if(u.origin!=="https://queue.fal.run"||u.username||u.password||u.search||u.hash||
+       !/^\/[A-Za-z0-9_./-]+\/requests\/[A-Za-z0-9_-]+\/status\/?$/.test(u.pathname))return "";
+    return u.href.replace(/\/$/,"");
+  }catch{return "";}
+}
+async function nxOwnedQueueUrl(env,uid,value) {
+  if(!value)return "";
+  const status=nxQueueCanonical(value);
+  if(!status)throw Error("URL do provedor inválida.");
+  const token=await signRegenToken(env,uid,"poll:"+status);
+  if(!token)throw Error("Não foi possível autenticar a consulta.");
+  return status+"?nxown="+token;
+}
+function nxSplitQueueOwner(value) {
+  try{
+    const u=new URL(value),tokens=u.searchParams.getAll("nxown");
+    if(tokens.length>1)return {url:"",token:""};
+    u.searchParams.delete("nxown");
+    return {url:u.href,token:tokens[0]||""};
+  }catch{return {url:"",token:""};}
+}
+async function nxQueueOwner(env,user,status,token) {
+  if(token)return verifyRegenToken(env,token,user.id,"poll:"+status);
+  // Recovery of legacy persisted jobs only. Never check another account or
+  // send the provider credentials if the receipt service is unavailable.
+  try{
+    const query=new URLSearchParams({user_id:"eq."+user.id,status_url:"eq."+status,select:"status_url",limit:"1"});
+    const r=await fetch(env.SUPABASE_URL+"/rest/v1/nx_v5_jobs?"+query,{method:"GET",headers:v5JobHeaders(env),signal:AbortSignal.timeout(5000)});
+    return r.ok&&(await r.json()).some(row=>row.status_url===status);
+  }catch{return false;}
+}
+
 function requestIdFromQueueUrl(url) {
   const m = String(url || "").match(/\/requests\/([^/?#]+)/);
   return m ? m[1] : "";
@@ -5420,7 +5458,7 @@ async function handleHomologAction(action, body, ctx) {
   const responseUrl = normalizeFalQueueUrl(upData.response_url || upData.responseUrl) || (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
   const media = extractMediaUrls(upData);
   return jsonResponse({
-    ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
+    ...upData, ok: true, step, engine: endpoint, statusUrl: await nxOwnedQueueUrl(env,user.id,statusUrl), status_url: await nxOwnedQueueUrl(env,user.id,statusUrl), responseUrl,
     ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
     token: await nextToken(), spentUsd: done({}).spent, capUsd: tk.cap, stepCostUsd: cost, charged: 0,
   });
@@ -6198,7 +6236,7 @@ async function handleV5Action(action, body, ctx) {
     if (isVideo && statusUrl && body.clientRun && salt > 0) await v5JobPut(env, user.id, v5RunId(body.clientRun).slice(0, 73) + "|regen", step.slice(0, 22) + "#" + Date.now().toString(36), { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null }); // v8.2: regeneração (salt) registrada em livro SEPARADO — nunca sobrescreve o job original
     else if (isVideo && statusUrl && body.clientRun) await v5JobPut(env, user.id, body.clientRun, step, { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null });
     return jsonResponse({
-      ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
+      ...upData, ok: true, step, engine: endpoint, statusUrl: await nxOwnedQueueUrl(env,user.id,statusUrl), status_url: await nxOwnedQueueUrl(env,user.id,statusUrl), responseUrl,
       ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
       charged: debited, creditCost: debited, activity: P.activityId, demo: isDemoScene,
       ...(usd.enabled ? { usd: { estimadoPasso: usd.cost, spentPool: usd.spentPool, spentRun: usd.spentRun, cap: usd.cfg.pool || null, capRun: usd.cfg.run || null } } : {}),
@@ -6736,7 +6774,8 @@ export async function onRequestPost(context) {
 
       // v49: plano seguro assinado (nxfb) → nunca vai para a fal; se o job original já foi
       // re-roteado por bloqueio do content checker, consulta o job de fallback no lugar dele.
-      const fbStatus = splitFallbackToken(statusUrl);
+      const ownedStatus = nxSplitQueueOwner(statusUrl);
+      const fbStatus = splitFallbackToken(ownedStatus.url);
       statusUrl = fbStatus.url;
       let fbToken = fbStatus.token;
       if (responseUrl) {
@@ -6760,8 +6799,9 @@ export async function onRequestPost(context) {
         responseUrl = verifiedQueuePath(responseUrl, false);
         if (!responseUrl || responseUrl !== statusUrl.replace(/\/status$/, "")) return jsonResponse({error:"URL de resultado não corresponde à solicitação."},400);
       }
+      if (!await nxQueueOwner(env,user,statusUrl,ownedStatus.token)) return jsonResponse({error:"Consulta não autorizada ou recibo indisponível. Consulte o histórico da sua conta.",code:"NX_QUEUE_NOT_OWNED"},403);
       const origReqId = requestIdFromQueueUrl(statusUrl);
-      const reroutedJob = fbToken && origReqId ? await fallbackMapGet(env, origReqId) : null;
+      const reroutedJob = null; // No auto-reroute or cross-job lookup in the cost-capped release.
       if (reroutedJob?.statusUrl) {
         statusUrl = verifiedQueuePath(reroutedJob.statusUrl, true);
         responseUrl = reroutedJob.responseUrl ? verifiedQueuePath(reroutedJob.responseUrl, false) : "";
@@ -7720,7 +7760,7 @@ export async function onRequestPost(context) {
 
     const directMedia = extractMediaUrls(upData);
     // v49: token do plano seguro viaja no statusUrl (o frontend o devolve em cada poll)
-    const statusUrlOut = fallbackToken ? attachFallbackToken(statusUrl, fallbackToken) : statusUrl;
+    const statusUrlOut = await nxOwnedQueueUrl(env,user.id,statusUrl);
 
     const regenTokenOut = action === "submit_clip" ? await signRegenToken(env, user.id, regenKey) : "";
     return jsonResponse({
@@ -7728,7 +7768,7 @@ export async function onRequestPost(context) {
       ...(regenTokenOut ? { regenToken: regenTokenOut, regenKey } : {}),
       engine: usedEndpoint,
       statusUrl: statusUrlOut,
-      ...(fallbackToken ? { status_url: statusUrlOut, safeFallbackArmed: true } : {}),
+      status_url: statusUrlOut,
       responseUrl,
       ...(directMedia.imageUrl ? { imageUrl: directMedia.imageUrl, image_url: directMedia.imageUrl } : {}),
       ...(directMedia.videoUrl ? { videoUrl: directMedia.videoUrl, video_url: directMedia.videoUrl } : {}),
