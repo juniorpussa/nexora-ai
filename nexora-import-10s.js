@@ -192,14 +192,18 @@
   // Revisão do comercial real de 26/12: reduções RELATIVAS à mixagem anterior.
   const WHOOSH_REDUCTION=0.40, MUSIC_REDUCTION=0.60;
   const DEFAULT_ORIGINAL_GAIN=0.525*WHOOSH_REDUCTION;
-  const CAPTION_SIZE=Object.freeze({small:42,normal:50,medium:56});
-  const CAPTION_SAFE=Object.freeze({left:0.07,right:0.18,centerY:0.67});
-  // Only show a block while a recognized word is actually being spoken.
-  // No repeated CTA, no estimated end hold, no words before their real onset.
+  const CAPTION_SIZE=Object.freeze({small:40,normal:45,medium:50});
+  const CAPTION_SAFE=Object.freeze({left:0.18,right:0.18,centerY:0.67});
+  // Draw exactly one audible word at a time. No invisible future word reserves
+  // width, no previous word reappears after a newer onset, no CTA end hold.
   function captionFrame(blocks,time){
     if(!blocks?.length||!Number.isFinite(time)||time<0||time>=SEC)return null;
-    for(const b of blocks)if(time>=b.start&&time<b.end&&b.words.some(w=>time>=w.start&&time<w.end))return b;
-    return null;
+    let latest=null;
+    for(const b of blocks)for(const w of b.words){
+      if(w.start>time)break;
+      if(!latest||w.start>=latest.start)latest=w;
+    }
+    return latest&&time<latest.end?{start:latest.start,end:latest.end,words:[latest]}:null;
   }
   function drawCaption(ctx,width,height,blocks,time,style,size){
     if(!style||style==="none")return;
@@ -310,10 +314,12 @@
     src.start(0,p.offset,SEC);
     return p;
   }
-  const WHOOSH_FILE="./assets/432922__sksemi__transition-whoosh-sound.wav";
-  // Same approved 0.493s recording, separate track. Conservative peak target,
-  // close to the preceding 21% source mix; do not compound the earlier reduction.
-  const WHOOSH_PEAK=10**(-1.1/20)*DEFAULT_ORIGINAL_GAIN;
+  const WHOOSH_FILE="./assets/whoosh-capcut-1213.wav";
+  const WHOOSH_DURATION=0.417979;
+  // New recording from 1213(3).mp4. +30% RMS relative to the previously
+  // normalized effect (-30.1 dBFS RMS, -13.6 dBFS peak); ceiling for transient peaks.
+  const WHOOSH_RMS=1.30*10**((-30.1+13.6-1.1)/20)*DEFAULT_ORIGINAL_GAIN;
+  const WHOOSH_PEAK=0.32;
   function sceneDifference(a,b){
     if(!a||a.length!==b.length||!a.length)return 0;
     let sum=0;
@@ -335,7 +341,7 @@
     // Isolated peaks only; short flashes/close peaks cannot stack effects.
     const chosen=[0];
     for(const p of picks.sort((a,b)=>b.score-a.score||a.frame-b.frame)){
-      if(p.frame/FPS+0.49>SEC||chosen.some(f=>Math.abs(f-p.frame)<FPS*.50))continue;
+      if(p.frame/FPS+WHOOSH_DURATION>SEC||chosen.some(f=>Math.abs(f-p.frame)<FPS*.50))continue;
       chosen.push(p.frame);
     }
     return chosen.sort((a,b)=>a-b).map(f=>f/FPS);
@@ -344,11 +350,12 @@
     const response=await fetcher(WHOOSH_FILE,{signal,cache:"force-cache"});
     if(!response.ok||String(response.headers.get("content-type")||"").includes("text/html"))throw Error("Whoosh aprovado indisponível. Não será substituído por outro efeito.");
     const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
-    if(!Number.isFinite(buffer.duration)||Math.abs(buffer.duration-.493292)>.02)throw Error("Arquivo whoosh aprovado inválido.");
-    let peak=0;
-    for(let i=0;i<buffer.numberOfChannels;i++)for(const v of buffer.getChannelData(i)){if(!Number.isFinite(v))throw Error("Whoosh inválido.");peak=Math.max(peak,Math.abs(v));}
-    if(peak<.01)throw Error("Whoosh aprovado silencioso.");
-    return {buffer,gain:WHOOSH_PEAK/peak};
+    if(!Number.isFinite(buffer.duration)||Math.abs(buffer.duration-WHOOSH_DURATION)>.02)throw Error("Arquivo whoosh aprovado inválido.");
+    let peak=0,power=0,count=0;
+    for(let i=0;i<buffer.numberOfChannels;i++)for(const v of buffer.getChannelData(i)){if(!Number.isFinite(v))throw Error("Whoosh inválido.");peak=Math.max(peak,Math.abs(v));power+=v*v;count++;}
+    const rms=Math.sqrt(power/count);
+    if(peak<.01||!Number.isFinite(rms)||rms<.001)throw Error("Whoosh aprovado silencioso.");
+    return {buffer,gain:Math.min(WHOOSH_RMS/rms,WHOOSH_PEAK/peak)};
   }
   function scheduleWhoosh(ctx,dest,whoosh,times){
     for(const time of times){
@@ -358,6 +365,6 @@
     }
     return times.length;
   }
-  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
+  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);

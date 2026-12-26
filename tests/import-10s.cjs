@@ -17,7 +17,7 @@ assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));asse
 const html=fs.readFileSync("index.html","utf8");
 assert.match(html,/await renderImported10sMp4\(vid, rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
-assert.match(html,/nexora-import-10s\.js\?v=6/);
+assert.match(html,/nexora-import-10s\.js\?v=7/);
 assert.match(html,/inspectExactMp4\?\.\(videoArrayBuf/);
 assert.match(html,/MP4 original \(sem recodificação\)/);
 assert.match(html,/new Blob\(\[videoArrayBuf\],\{type:"video\/mp4"\}\)/);
@@ -122,24 +122,26 @@ assert.match(html,/<select id="studioVoiceSpeed">[\s\S]*?<option value="1\.20" s
  console.log("Trilha local: ganho, ducking, 10s sem silêncio, falha explícita e nenhuma API paga verificados (lógica).");
 })().catch(e=>{console.error(e);process.exitCode=1});
 
-assert.deepEqual(q.CAPTION_SIZE,{small:42,normal:50,medium:56});
-assert.match(html,/q\.drawCaption\(ctx,q\.WIDTH,q\.HEIGHT,blocks,frame\.sec,style,size\)/);
-assert.match(html,/Padrão TikTok Shop \(50px Full HD\)/);
+assert.deepEqual(q.CAPTION_SIZE,{small:40,normal:45,medium:50});
+assert.match(html,/q\.drawCaption\(ctx,q\.WIDTH,q\.HEIGHT,blocks,frame\.sec\+0\.5\/q\.FPS,style,size\)/);
+assert.match(html,/Padrão TikTok Shop \(45px Full HD\)/);
 assert.doesNotMatch(html,/q\.finalCta/);
 const spokenCta=["Clique","na","sacolinha","aqui","embaixo."];
 const ctaChunks=spokenCta.map((text,i)=>({text,timestamp:[6+i*.3,6.24+i*.3]}));
 const ctaBlocks=q.captions(ctaChunks,spokenCta.join(" "),8,new Set(["CLIQUE","SACOLINHA"]),norm);
-assert.equal(q.captionFrame(ctaBlocks,6.1),ctaBlocks[0]);
+assert.deepEqual(q.captionFrame(ctaBlocks,6.1).words.map(w=>w.text),["Clique"]);
 assert.equal(q.captionFrame(ctaBlocks,6.27),null);
 assert.equal(q.captionFrame(ctaBlocks,9.99),null);
 assert.equal(q.captionFrame(ctaBlocks,10),null);
+const overlap=q.captions([{text:"Um",timestamp:[0,.8]},{text:"dois",timestamp:[.4,.6]}],"Um dois",1,new Set(),norm);
+assert.equal(q.captionFrame(overlap,.5).words[0].text,"dois");assert.equal(q.captionFrame(overlap,.7),null); // no old word reappears
 const drawn=[];
 const mockCtx={font:"",save(){},restore(){},measureText(w){return {width:Number(this.font.match(/([\d.]+)px/)[1])*.64*w.length}},strokeText(){},fillRect(){},fillText(w,x,y){drawn.push({w,x,y,font:this.font,width:this.measureText(w).width})}};
 q.drawCaption(mockCtx,1080,1920,ctaBlocks,6.1,"viral_yellow","normal");
 assert.deepEqual(drawn.map(x=>x.w),["CLIQUE"]);
-assert.ok(drawn.every(x=>x.x>=1080*.07&&x.x+x.width<=1080*.82&&x.y>1920*.60&&x.y<1920*.72));
-assert.ok(drawn.every(x=>x.font.includes("50px")));
-drawn.length=0;q.drawCaption(mockCtx,1080,1920,ctaBlocks,6.4,"viral_yellow","normal");assert.deepEqual(drawn.map(x=>x.w),["CLIQUE","NA"]);
+assert.ok(drawn.every(x=>x.x>=1080*.18&&x.x+x.width<=1080*.82&&Math.abs(x.x+x.width/2-540)<1e-6&&x.y>1920*.60&&x.y<1920*.72));
+assert.ok(drawn.every(x=>x.font.includes("45px")));
+drawn.length=0;q.drawCaption(mockCtx,1080,1920,ctaBlocks,6.4,"viral_yellow","normal");assert.deepEqual(drawn.map(x=>x.w),["NA"]);assert.ok(Math.abs(drawn[0].x+drawn[0].width/2-540)<1e-6);
 drawn.length=0;q.drawCaption(mockCtx,1080,1920,ctaBlocks,7.3,"viral_yellow","normal");assert.deepEqual(drawn.map(x=>x.w),["EMBAIXO."]);
 drawn.length=0;q.drawCaption(mockCtx,1080,1920,ctaBlocks,9,"viral_yellow","normal");assert.equal(drawn.length,0);
 q.drawCaption(mockCtx,1080,1920,ctaBlocks,6.1,"none","normal");assert.equal(drawn.length,0);
@@ -160,16 +162,16 @@ if(rawPath){
 assert.match(html,/fxMode!=="original"/);
 assert.match(html,/q\.scheduleWhoosh\(off,comp,whoosh,fxTimes\)/);
 assert.match(html,/q\.loadWhoosh\(audioCtx/);
-assert.match(q.WHOOSH_FILE,/432922__sksemi__transition-whoosh-sound\.wav$/);
-const wav=musicFixture(.493,t=>Math.sin(t*100)*.4); // mocked decoded samples; not a generated track
+assert.match(q.WHOOSH_FILE,/whoosh-capcut-1213\.wav$/);
+const wav=musicFixture(.418,t=>Math.sin(t*100)*.4); // mocked decoded samples; not a generated track
 (async()=>{
- const mock={decodeAudioData:async()=>({...wav,duration:.493292})};
+ const mock={decodeAudioData:async()=>({...wav,duration:.417979})};
  const seen=[];
  const whoosh=await q.loadWhoosh(mock,null,async(p)=>{seen.push(p);return {ok:true,headers:{get:()=>"audio/wav"},arrayBuffer:async()=>new ArrayBuffer(1)}});
- assert.deepEqual(seen,[q.WHOOSH_FILE]);assert.ok(whoosh.gain>0);
+ assert.deepEqual(seen,[q.WHOOSH_FILE]);assert.ok(whoosh.gain>0);assert.ok(Math.abs(whoosh.gain-Math.min(q.WHOOSH_RMS/Math.sqrt(wav.getChannelData(0).reduce((s,v)=>s+v*v,0)/wav.getChannelData(0).length),q.WHOOSH_PEAK/Math.max(...wav.getChannelData(0).map(Math.abs))))<1e-8);
  events.length=0;
  assert.equal(q.scheduleWhoosh(ctx,{},whoosh,[0,1.3]),2);
  assert.deepEqual(events.filter(e=>e[0]==="start").map(e=>e[1]),[0,1.3]);
  await assert.rejects(q.loadWhoosh(mock,null,async()=>({ok:false})),/indisponível/);
- console.log("Legenda sem repetição, sem antecipação, 50px, efeito original separado e cortes reais: lógica verificada.");
+ console.log("Legenda sem repetições, 45px, centralização e novo efeito separado: lógica verificada.");
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -2046,15 +2046,15 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div>
                 <label for="labSubtitleSize">5. Tamanho da Letra</label>
                 <select id="labSubtitleSize">
-                  <option value="small">🔹 Compacta (42px Full HD)</option>
-                  <option value="normal" selected>✅ Padrão TikTok Shop (50px Full HD)</option>
-                  <option value="medium">🔸 Grande (56px Full HD)</option>
+                  <option value="small">🔹 Compacta (40px Full HD)</option>
+                  <option value="normal" selected>✅ Padrão TikTok Shop (45px Full HD)</option>
+                  <option value="medium">🔸 Grande (50px Full HD)</option>
                 </select>
               </div>
               <div>
                 <label for="labSubtitlePos">6. Posição Segura</label>
                 <select id="labSubtitlePos">
-                  <option value="safe_tiktok" selected>🛡️ Zona Segura (67%)</option>
+                  <option value="safe_tiktok" selected>🛡️ Centralizada • zona segura (67%)</option>
                   <option value="center" disabled>🎯 Centro (52%)</option>
                   <option value="top" disabled>⬆️ Topo (22%)</option>
                 </select>
@@ -2088,11 +2088,11 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
             <div>
               <label for="labFxMode">Efeitos de transição</label>
               <select id="labFxMode">
-                <option value="approved" selected>Whoosh aprovado (0,493s) — substituir áudio-base</option>
+                <option value="approved" selected>Whoosh enviado • CapCut (0,418s) — substituir áudio-base</option>
                 <option value="original">Preservar áudio original (sem adicionar whoosh)</option>
                 <option value="none">Silenciar áudio-base e efeitos</option>
               </select>
-              <small>No modo aprovado, os efeitos antigos e demais sons do vídeo-base são substituídos pela mixagem da voz, trilha escolhida e WAV aprovado; use o vídeo-base sem legendas gravadas.</small>
+              <small>No modo aprovado, os efeitos antigos e demais sons do vídeo-base são substituídos pela mixagem da voz, trilha escolhida e efeito original enviado, com intensidade média +30%; use o vídeo-base sem legendas gravadas.</small>
             </div>
             <div>
               <label for="labMusicTrack">Trilha musical adicional (biblioteca local • grátis)</label>
@@ -6476,14 +6476,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
         const fill=document.getElementById("renderProgressFill"), label=document.getElementById("renderProgressSec");
         for(let i=0;i<q.FRAMES;i++){
-          check();const frame=q.frameTime(i);await seek(frame.sec);check();
+          check();const frame=q.frameTime(i), sampleTime=Math.min(duration-0.001,frame.sec+0.5/q.FPS);await seek(sampleTime);check();
           drawCroppedCover(ctx,vid,crop);
           if(detector){
             detector.drawImage(canvas,0,0,64,112);
             const now=detector.getImageData(0,0,64,112).data;
             scores.push(q.sceneDifference(prev,now));prev=now;
           }
-          if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec,style,size);
+          if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec+0.5/q.FPS,style,size);
           const vf=new VideoFrame(canvas,{timestamp:frame.timestamp,duration:frame.duration});
           try{ve.encode(vf,{keyFrame:i%q.FPS===0});}finally{vf.close();}
           await waitQueue(ve);
@@ -19742,7 +19742,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
-  <script src="./nexora-import-10s.js?v=6"></script>
+  <script src="./nexora-import-10s.js?v=7"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-v5-commercial.js?v=36"></script>
