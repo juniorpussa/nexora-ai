@@ -31,13 +31,13 @@
     let previous=0;
     const blocks=[];
     let current=[];
-    function flush(){if(current.length){blocks.push({start:current[0].start,end:current.at(-1).end,words:current});current=[];}}
+    function flush(){if(current.length){blocks.push({start:current[0].start,end:Math.max(...current.map(w=>w.end)),words:current});current=[];}}
     for(let i=0;i<words.length;i++){
       const t=spoken[i].timestamp;
       if(!Array.isArray(t)||t.length!==2||!t.every(Number.isFinite)||t[0]<previous||t[0]<0||t[1]<=t[0]||t[1]>Math.min(SEC,voiceDuration)+0.0001)
         throw Error("Tempo de legenda fora da narração original.");
       previous=t[0];
-      if(current.length>=3||current.length>=2&&current.map(w=>w.text).join(" ").length+1+words[i].length>17)flush();
+      if(current.length>=2||current.length>=1&&(current.map(w=>w.text).join(" ").length+1+words[i].length>20||t[0]-current.at(-1).end>0.10))flush();
       current.push({text:words[i],start:t[0],end:t[1],isCta:ctaWords.has(norm(words[i]))});
       if(/[.!?]$/.test(words[i]))flush();
     }
@@ -192,31 +192,18 @@
   // Revisão do comercial real de 26/12: reduções RELATIVAS à mixagem anterior.
   const WHOOSH_REDUCTION=0.40, MUSIC_REDUCTION=0.60;
   const DEFAULT_ORIGINAL_GAIN=0.525*WHOOSH_REDUCTION;
-  const CAPTION_SIZE=Object.freeze({small:48,normal:56,medium:68});
+  const CAPTION_SIZE=Object.freeze({small:42,normal:50,medium:56});
   const CAPTION_SAFE=Object.freeze({left:0.07,right:0.18,centerY:0.67});
-  // Só prolonga uma CTA que de fato existe no fim da locução. Não inventa fala.
-  function finalCta(blocks,norm){
-    const words=blocks.flatMap(b=>b.words),keys=words.map(w=>norm(w.text));
-    for(const n of [5,4]){
-      const tail=keys.slice(-n).join(" ");
-      if(/^(CLIQUE|CLICA|TOQUE) NA SACOLINHA (AQUI )?EMBAIXO$/.test(tail)){
-        const selected=words.slice(-n);
-        return {start:selected[0].start,end:selected.at(-1).end,words:selected,hold:true};
-      }
-    }
-    return null;
-  }
-  function captionFrame(blocks,time,cta){
+  // Only show a block while a recognized word is actually being spoken.
+  // No repeated CTA, no estimated end hold, no words before their real onset.
+  function captionFrame(blocks,time){
     if(!blocks?.length||!Number.isFinite(time)||time<0||time>=SEC)return null;
-    const last=blocks.at(-1);
-    // Depois de terminar a fala, a CTA integral substitui a última legenda.
-    if(cta&&time>=last.end)return cta;
-    for(const b of blocks)if(time>=b.start&&time<b.end)return b;
+    for(const b of blocks)if(time>=b.start&&time<b.end&&b.words.some(w=>time>=w.start&&time<w.end))return b;
     return null;
   }
-  function drawCaption(ctx,width,height,blocks,time,style,size,cta){
+  function drawCaption(ctx,width,height,blocks,time,style,size){
     if(!style||style==="none")return;
-    const b=captionFrame(blocks,time,cta);
+    const b=captionFrame(blocks,time);
     if(!b)return;
     const u=width/WIDTH, native=style==="tiktok_native",pill=style==="capcut_pill";
     const words=b.words.map(w=>({...w,label:native?w.text:w.text.toUpperCase()}));
@@ -248,21 +235,24 @@
       }
       const lineH=font*1.22, centerY=height*CAPTION_SAFE.centerY;
       let active=-1;
-      for(let i=0;i<words.length;i++)if(time>=words[i].start)active=i;
+      for(let i=0;i<words.length;i++)if(time>=words[i].start&&time<words[i].end)active=i;
       ctx.textBaseline="middle";ctx.textAlign="left";ctx.lineJoin="round";
       ctx.lineWidth=Math.max(3*u,font*.16);ctx.strokeStyle="#000";
       let k=0;
       for(let i=0;i<lines.length;i++){
         const line=lines[i],y=centerY+(i-(lines.length-1)/2)*lineH;
         let x=cx-line.width/2;
-        if(native||pill){
+        const visible=line.items.filter(w=>time>=w.start);
+        if((native||pill)&&visible.length){
+          const visibleWidth=visible.reduce((n,w)=>n+w.width,0)+space*(visible.length-1);
           ctx.fillStyle=native?"rgba(255,255,255,.96)":"rgba(7,11,18,.72)";
-          ctx.fillRect(x-12*u,y-lineH*.48,line.width+24*u,lineH*.96);
+          ctx.fillRect(x-12*u,y-lineH*.48,visibleWidth+24*u,lineH*.96);
         }
         for(const w of line.items){
           const act=k++===active;
+          if(time<w.start){x+=w.width+space;continue;}
           if(!native){ctx.strokeText(w.label,x,y);}
-          ctx.fillStyle=native?(b.hold?"#166534":act?(w.isCta?"#15803D":"#B45309"):"#111827"):(b.hold?"#22FF66":act?(w.isCta?"#22FF66":"#FFE600"):"#FFFFFF");
+          ctx.fillStyle=native?(act?(w.isCta?"#15803D":"#B45309"):"#111827"):(act?(w.isCta?"#22FF66":"#FFE600"):"#FFFFFF");
           ctx.fillText(w.label,x,y);x+=w.width+space;
         }
       }
@@ -320,6 +310,54 @@
     src.start(0,p.offset,SEC);
     return p;
   }
-  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,finalCta,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic};
+  const WHOOSH_FILE="./assets/432922__sksemi__transition-whoosh-sound.wav";
+  // Same approved 0.493s recording, separate track. Conservative peak target,
+  // close to the preceding 21% source mix; do not compound the earlier reduction.
+  const WHOOSH_PEAK=10**(-1.1/20)*DEFAULT_ORIGINAL_GAIN;
+  function sceneDifference(a,b){
+    if(!a||a.length!==b.length||!a.length)return 0;
+    let sum=0;
+    for(let i=0;i<a.length;i+=4)sum+=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);
+    return sum/(a.length/4*3*255);
+  }
+  function selectCuts(scores){
+    const picks=[];
+    for(let i=1;i<scores.length;i++){
+      const score=scores[i];
+      if(!Number.isFinite(score)||score<.10)continue;
+      const neighbors=scores.slice(Math.max(1,i-3),i+4);
+      if(score<Math.max(...neighbors))continue;
+      const context=scores.slice(Math.max(1,i-12),Math.max(1,i-2)).concat(scores.slice(i+3,i+13)).filter(Number.isFinite).sort((a,b)=>a-b);
+      const median=context.length?context[Math.floor(context.length/2)]:0;
+      if(score<3.5*Math.max(.008,median))continue;
+      picks.push({frame:i,score});
+    }
+    // Isolated peaks only; short flashes/close peaks cannot stack effects.
+    const chosen=[0];
+    for(const p of picks.sort((a,b)=>b.score-a.score||a.frame-b.frame)){
+      if(p.frame/FPS+0.49>SEC||chosen.some(f=>Math.abs(f-p.frame)<FPS*.50))continue;
+      chosen.push(p.frame);
+    }
+    return chosen.sort((a,b)=>a-b).map(f=>f/FPS);
+  }
+  async function loadWhoosh(ctx,signal,fetcher=fetch){
+    const response=await fetcher(WHOOSH_FILE,{signal,cache:"force-cache"});
+    if(!response.ok||String(response.headers.get("content-type")||"").includes("text/html"))throw Error("Whoosh aprovado indisponível. Não será substituído por outro efeito.");
+    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+    if(!Number.isFinite(buffer.duration)||Math.abs(buffer.duration-.493292)>.02)throw Error("Arquivo whoosh aprovado inválido.");
+    let peak=0;
+    for(let i=0;i<buffer.numberOfChannels;i++)for(const v of buffer.getChannelData(i)){if(!Number.isFinite(v))throw Error("Whoosh inválido.");peak=Math.max(peak,Math.abs(v));}
+    if(peak<.01)throw Error("Whoosh aprovado silencioso.");
+    return {buffer,gain:WHOOSH_PEAK/peak};
+  }
+  function scheduleWhoosh(ctx,dest,whoosh,times){
+    for(const time of times){
+      const src=ctx.createBufferSource(),g=ctx.createGain();
+      src.buffer=whoosh.buffer;g.gain.value=whoosh.gain;src.connect(g);g.connect(dest);
+      src.start(time,0,Math.min(whoosh.buffer.duration,SEC-time));
+    }
+    return times.length;
+  }
+  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);

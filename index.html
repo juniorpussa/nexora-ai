@@ -2046,9 +2046,9 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div>
                 <label for="labSubtitleSize">5. Tamanho da Letra</label>
                 <select id="labSubtitleSize">
-                  <option value="small">🔹 Compacta (48px Full HD)</option>
-                  <option value="normal" selected>✅ Padrão TikTok Shop (56px Full HD)</option>
-                  <option value="medium">🔸 Grande (68px Full HD)</option>
+                  <option value="small">🔹 Compacta (42px Full HD)</option>
+                  <option value="normal" selected>✅ Padrão TikTok Shop (50px Full HD)</option>
+                  <option value="medium">🔸 Grande (56px Full HD)</option>
                 </select>
               </div>
               <div>
@@ -2063,8 +2063,8 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
 
             <div class="grid-2">
               <div>
-                <label for="labOrigVol">7. Volume do áudio original (inclui whooshes)</label>
-                <select id="labOrigVol">
+                <label for="labOrigVol">7. Volume do áudio original (modo preservar)</label>
+                <select id="labOrigVol" disabled>
                   <option value="0.21" selected>🔊 Original 21% (−60% vs. último teste)</option>
                   <option value="0.525">🔊 Original 52,5% (anterior)</option>
                   <option value="0.75">🔊 Original 75%</option>
@@ -2086,13 +2086,22 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
             </div>
 
             <div>
+              <label for="labFxMode">Efeitos de transição</label>
+              <select id="labFxMode">
+                <option value="approved" selected>Whoosh aprovado (0,493s) — substituir áudio-base</option>
+                <option value="original">Preservar áudio original (sem adicionar whoosh)</option>
+                <option value="none">Silenciar áudio-base e efeitos</option>
+              </select>
+              <small>No modo aprovado, os efeitos antigos e demais sons do vídeo-base são substituídos pela mixagem da voz, trilha escolhida e WAV aprovado; use o vídeo-base sem legendas gravadas.</small>
+            </div>
+            <div>
               <label for="labMusicTrack">Trilha musical adicional (biblioteca local • grátis)</label>
               <select id="labMusicTrack">
                 <option value="approved" selected>🎵 Energética — Hit and Run (aprovada)</option>
                 <option value="tech">🎵 Tech House — Funky House</option>
-                <option value="none">Sem trilha adicional (manter o áudio original)</option>
+                <option value="none">Sem trilha adicional</option>
               </select>
-              <small>Trilha com ganho 40% menor que no último teste, independente da narração. Whooshes já embutidos são ajustados junto com o áudio original. Se o vídeo já tiver música, escolha sem trilha adicional.</small>
+              <small>Trilha independente da voz, com a redução de 40% já aplicada. No modo preservar áudio original, evite adicionar outra música.</small>
             </div>
 
             <div class="req-box" id="labProdReqBox">
@@ -3796,6 +3805,8 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     const labSubtitlePos = document.getElementById("labSubtitlePos");
     const labOrigVol = document.getElementById("labOrigVol");
     const labMusicTrack = document.getElementById("labMusicTrack");
+    const labFxMode = document.getElementById("labFxMode");
+    labFxMode.addEventListener("change",()=>{labOrigVol.disabled=labFxMode.value!=="original";});
     const labScriptDuration = document.getElementById("labScriptDuration");
     const labProductName = document.getElementById("labProductName");
     const labVoiceScript = document.getElementById("labVoiceScript");
@@ -6396,7 +6407,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // Existing WebCodecs / mp4-muxer path applied directly to a 10-second imported clip.
     // No real-time recording, clip loop, regenerated voice, or artificial filler.
-    async function renderImported10sMp4(vid, duration, voice, original, origVol, script, captions, style, size, baseOnly=false, music=null) {
+    async function renderImported10sMp4(vid, duration, voice, original, origVol, script, captions, style, size, baseOnly=false, music=null, whoosh=null) {
       const q=window.NX_IMPORT_10S;
       q.assertInput(duration,voice?.duration,origVol>0.01,Boolean(original),baseOnly);
       if(baseOnly===true && (style!=="none" || Math.abs(vid.videoWidth/vid.videoHeight-9/16)>0.005))throw Error("O teste de base requer vídeo vertical 9:16, sem nova legenda.");
@@ -6411,7 +6422,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
         blocks=q.captions(captions,script,voice.duration,TIKTOK_CTA_WORDS,stripAccentsUpper);
       }
-      const finalCta=q.finalCta(blocks,stripAccentsUpper);
       if(canvas.width!==q.WIDTH||canvas.height!==q.HEIGHT)throw Error("Canvas fora do padrão Full HD 9:16.");
       const lib=await ensureMp4MuxerLoaded();
       const vc=await pickSupportedWebCodecsVideoConfig(q.WIDTH,q.HEIGHT,q.FPS,12000000);
@@ -6429,7 +6439,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if(original&&origVol>0.01)add(original,origVol);
       if(voice)add(voice,1.16);
       if(!baseOnly&&music)q.scheduleMusic(off,comp,music,captions?.at(-1)?.timestamp?.[1]??voice?.duration);
-      const mixed=await off.startRendering();
       const target=new lib.ArrayBufferTarget();
       const muxer=new lib.Muxer({target,video:{codec:"avc",width:q.WIDTH,height:q.HEIGHT},audio:{codec:"aac",sampleRate:q.SR,numberOfChannels:2},fastStart:"in-memory",firstTimestampBehavior:"offset"});
       let ve,ae,encErr=null,vFrames=0,aChunks=0;
@@ -6456,24 +6465,40 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         ve=new VideoEncoder({output:(chunk,meta)=>{try{muxer.addVideoChunk(chunk,meta);vFrames++;}catch(e){encErr=e;}},error:e=>{encErr=e;}});
         ae=new AudioEncoder({output:(chunk,meta)=>{try{muxer.addAudioChunk(chunk,meta);aChunks++;}catch(e){encErr=e;}},error:e=>{encErr=e;}});
         ve.configure(vc);ae.configure(ac);
+        vid.pause();vid.loop=false;
+        const crop={sx:0,sy:0,sw:vid.videoWidth,sh:vid.videoHeight};
+        const scores=[];
+        let detector=null,prev=null;
+        if(whoosh){
+          const sample=document.createElement("canvas");sample.width=64;sample.height=112;
+          detector=sample.getContext("2d",{willReadFrequently:true});
+          if(!detector)throw Error("Detector de cortes indisponível.");
+        }
+        const fill=document.getElementById("renderProgressFill"), label=document.getElementById("renderProgressSec");
+        for(let i=0;i<q.FRAMES;i++){
+          check();const frame=q.frameTime(i);await seek(frame.sec);check();
+          drawCroppedCover(ctx,vid,crop);
+          if(detector){
+            detector.drawImage(canvas,0,0,64,112);
+            const now=detector.getImageData(0,0,64,112).data;
+            scores.push(q.sceneDifference(prev,now));prev=now;
+          }
+          if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec,style,size);
+          const vf=new VideoFrame(canvas,{timestamp:frame.timestamp,duration:frame.duration});
+          try{ve.encode(vf,{keyFrame:i%q.FPS===0});}finally{vf.close();}
+          await waitQueue(ve);
+          if(i%3===0||i===q.FRAMES-1){if(fill)fill.style.width=`${Math.round((i+1)*100/q.FRAMES)}%`;if(label)label.textContent=`Quadro ${i+1}/300 • MP4 10 s`;}
+        }
+        const fxTimes=whoosh?q.selectCuts(scores):[];
+        if(whoosh)q.scheduleWhoosh(off,comp,whoosh,fxTimes);
+        if(label)label.textContent="Finalizando áudio • "+fxTimes.length+" efeitos";
+        const mixed=await off.startRendering();check();
         const left=mixed.getChannelData(0),right=mixed.getChannelData(1);
         for(let off=0;off<mixed.length;off+=4800){
           check();const count=Math.min(4800,mixed.length-off), data=new Float32Array(count*2);
           data.set(left.subarray(off,off+count));data.set(right.subarray(off,off+count),count);
           const a=new AudioData({format:"f32-planar",sampleRate:q.SR,numberOfFrames:count,numberOfChannels:2,timestamp:Math.round(off*1e6/q.SR),data});
           try{ae.encode(a);}finally{a.close();}await waitQueue(ae);
-        }
-        vid.pause();vid.loop=false;
-        const crop={sx:0,sy:0,sw:vid.videoWidth,sh:vid.videoHeight};
-        const fill=document.getElementById("renderProgressFill"), label=document.getElementById("renderProgressSec");
-        for(let i=0;i<q.FRAMES;i++){
-          check();const frame=q.frameTime(i);await seek(frame.sec);check();
-          drawCroppedCover(ctx,vid,crop);
-          if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec,style,size,finalCta);
-          const vf=new VideoFrame(canvas,{timestamp:frame.timestamp,duration:frame.duration});
-          try{ve.encode(vf,{keyFrame:i%q.FPS===0});}finally{vf.close();}
-          await waitQueue(ve);
-          if(i%3===0||i===q.FRAMES-1){if(fill)fill.style.width=`${Math.round((i+1)*100/q.FRAMES)}%`;if(label)label.textContent=`Quadro ${i+1}/300 • MP4 10 s`;}
         }
         await Promise.all([ve.flush(),ae.flush()]);check();muxer.finalize();
         const h=new Uint8Array(target.buffer,0,12);
@@ -6489,12 +6514,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           q.assertResult({...meta,videoFrames:vFrames,audioChunks:aChunks});check();
           if(activeVideoBlobUrl)URL.revokeObjectURL(activeVideoBlobUrl);
           activeVideoBlobUrl=url;
-          return {videoUrl:url,videoBlob:blob,ext:"mp4",label:"Full HD H.264/AAC • 300 quadros • " + meta.duration.toFixed(3)+"s medidos",sec:meta.duration,captionCount:blocks.length,origAudioMixedOk:Boolean(original&&origVol>0.01),musicMixedOk:Boolean(music&&!baseOnly),musicLabel:music&&!baseOnly?music.label:""};
+          return {videoUrl:url,videoBlob:blob,ext:"mp4",label:"Full HD H.264/AAC • 300 quadros • " + meta.duration.toFixed(3)+"s medidos",sec:meta.duration,captionCount:blocks.length,origAudioMixedOk:Boolean(original&&origVol>0.01),musicMixedOk:Boolean(music&&!baseOnly),musicLabel:music&&!baseOnly?music.label:"",whooshCount:fxTimes.length};
         }catch(e){URL.revokeObjectURL(url);throw e;}finally{probe.removeAttribute("src");probe.load();}
       }finally{try{if(ve&&ve.state!=="closed")ve.close();}catch{}try{if(ae&&ae.state!=="closed")ae.close();}catch{}}
     }
 
-    async function renderImportedVideoWithVoiceAndCaptions(videoFile, videoArrayBuf, voiceArrayBuf, scriptText, whisperChunks, subStyle, subPos, subSize, origVolScale, audioCtx, baseOnly=false, localOnly=false, musicChoice="none") {
+    async function renderImportedVideoWithVoiceAndCaptions(videoFile, videoArrayBuf, voiceArrayBuf, scriptText, whisperChunks, subStyle, subPos, subSize, origVolScale, audioCtx, baseOnly=false, localOnly=false, musicChoice="none", fxMode="original") {
       await ensureCaptionFontsLoaded();
       if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
 
@@ -6539,6 +6564,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const baseVidSec = Math.max(2, Math.min(60, Number(rawVidDur.toFixed(2))));
       const crop = { sx: 0, sy: 0, sw: vid.videoWidth || 720, sh: vid.videoHeight || 1280 };
 
+      if(localOnly===true&&fxMode!=="original")origVolScale=0;
       let origDecoded = null;
       let voiceDecoded = null;
       if (audioCtx && audioCtx.state === "running") {
@@ -6571,7 +6597,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           if(localOnly===true && (Math.abs(vid.videoWidth/vid.videoHeight-9/16)>0.005 || !voiceDecoded))throw Error("Use vídeo 9:16 de 10 segundos e uma narração original válida.");
           const music=localOnly===true?await q.loadMusic(audioCtx,musicChoice,activeRunController?.signal):null;
-           return await renderImported10sMp4(vid, rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize, baseOnly, music);
+          const whoosh=localOnly===true&&fxMode==="approved"?await q.loadWhoosh(audioCtx,activeRunController?.signal):null;
+          return await renderImported10sMp4(vid, rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize, baseOnly, music, whoosh);
         }
         finally { cleanupVid(); }
       }
@@ -10940,7 +10967,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         <video id="outPlayer" class="player-916" src="${out.videoUrl}" controls playsinline></video>
         <div class="dl-box">
           <div class="dl-title">🧪 Vídeo Importado + Narração (${session.voiceLabel}) + ${styleNames[session.subStyle] || session.subStyle}</div>
-          <div class="dl-dna">🎙️ Motor: ${session.voiceEngine} • ${out.origAudioMixedOk ? "Áudio original mixado ✓" : "Sem áudio original"} • ${out.musicMixedOk ? "🎵 Trilha: "+out.musicLabel+" ✓" : "Sem trilha adicional"} • ${out.sec.toFixed(1)}s • ${out.captionCount} legendas • ${out.label}</div>
+          <div class="dl-dna">🎙️ Motor: ${session.voiceEngine} • ${out.origAudioMixedOk ? "Áudio original mixado ✓" : "Sem áudio original"} • ${out.musicMixedOk ? "🎵 Trilha: "+out.musicLabel+" ✓" : "Sem trilha adicional"} • ${out.whooshCount?out.whooshCount+" eventos de whoosh • ":""}${out.sec.toFixed(1)}s • ${out.captionCount} blocos de legenda • ${out.label}</div>
           <div class="dl-grid">
             <button type="button" id="btnDlLabVideo" class="dl-btn main">⬇️ Baixar Vídeo Final com Voz &amp; Legenda (.${out.ext.toUpperCase()})</button>
             <button type="button" id="btnPlayLabAgain" class="dl-btn" style="grid-column:span 2;">Reproduzir com Som</button>
@@ -10973,6 +11000,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const newSize = labSubtitleSize.value;
           const newOrigVol = Number(labOrigVol.value);
           const newMusicChoice = labMusicTrack.value;
+          const newFxMode = labFxMode.value;
           stage.innerHTML = `<div class="status-msg"><strong>Re-aplicando legenda sem custo API (<span id="renderProgressSec">0.0s / ${lastLabSession.dur.toFixed(1)}s</span>)...</strong></div><div class="progress-bar-wrap"><div class="progress-bar-fill" id="renderProgressFill" style="width:15%"></div></div>`;
           const out2 = await renderImportedVideoWithVoiceAndCaptions(
             lastLabSession.videoFile,
@@ -10984,7 +11012,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             newPos,
             newSize,
             newOrigVol,
-            audioCtx, false, true, newMusicChoice
+            audioCtx, false, true, newMusicChoice, newFxMode
           );
           lastLabSession.subStyle = newStyle;
           renderLabResultStage(out2, lastLabSession);
@@ -11101,6 +11129,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const subSize = labSubtitleSize.value;
       const origVol = Number(labOrigVol.value);
        const musicChoice = labMusicTrack.value;
+      const fxMode = labFxMode.value;
 
       let audioCtx = null;
       const ctrl=new AbortController();activeRunController=ctrl;
@@ -11163,7 +11192,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           subPos,
           subSize,
           origVol,
-          audioCtx, false, true, musicChoice
+          audioCtx, false, true, musicChoice, fxMode
         );
 
         lastLabSession = {
@@ -19713,7 +19742,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
-  <script src="./nexora-import-10s.js?v=5"></script>
+  <script src="./nexora-import-10s.js?v=6"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-v5-commercial.js?v=36"></script>
