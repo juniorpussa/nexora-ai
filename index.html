@@ -800,9 +800,11 @@ html.nx-landing-on #nxRecBar{display:none!important}
     }
     .phone-safe-bar {
       position: absolute;
-      bottom: 12px;
-      left: 12px;
-      right: 12px;
+      top: 67%;
+      bottom: auto;
+      left: 18%;
+      right: 18%;
+      transform: translateY(-50%);
       height: 22px;
       border-radius: 6px;
       background: rgba(249, 115, 22, 0.16);
@@ -2271,12 +2273,12 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
                   <path d="M18.5 15.5L28.5 22L18.5 28.5V15.5Z" fill="#22C55E" />
                 </svg>
                 <span style="font-size:10px;font-weight:800;color:#cbd5e1;letter-spacing:0.04em;">PREVIEW 9:16</span>
-                <div class="phone-safe-bar">ZONA SEGURA</div>
+                <div class="phone-safe-bar" aria-label="Posição da legenda centralizada: 67% da altura do vídeo" title="Posição das legendas: 67% da altura, centralizada">LEGENDAS 67%</div>
               </div></div>
               <ul class="feature-bullets">
                 <li><span>🎬</span><span><strong>105 Universos Cinema + 105 Imagens</strong> universais p/ qualquer produto físico.</span></li>
                 <li><span>🎙️</span><span><strong>60 Vozes PT-BR (30 Masc + 30 Fem)</strong> com roteiros persuasivos inéditos.</span></li>
-                <li><span>📝</span><span><strong>Legendas TikTok Shop 23px</strong> com sincronia por relógio de áudio e grafia travada.</span></li>
+                <li><span>📝</span><span><strong>Legendas TikTok Shop 45px (padrão Full HD)</strong> com sincronia por relógio de áudio e grafia travada.</span></li>
                 <li><span>🛡️</span><span><strong>Seguro para anúncios:</strong> sem preço na fala, produto sempre em destaque.</span></li>
               </ul>
             </div>
@@ -3738,7 +3740,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       if (!st) return;
       st.style.color = on ? "#bbf7d0" : "#fde68a";
       st.textContent = on
-        ? "✅ Exportação atual: COM legenda dinâmica queimada na zona segura (72,5%) + narração PT-BR."
+        ? "✅ Exportação atual: COM legenda dinâmica centralizada na zona segura (67% da altura) + narração PT-BR."
         : "✅ Exportação atual: VÍDEO LIMPO 100% PURO E MUDO — sem legenda queimada e sem áudio/narração embutida no MP4 (pronto para CapCut / pós-produção).";
     }
     function syncEmbeddedSubsUI(enabled) {
@@ -7796,7 +7798,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // CTA Animado / Placa Final Limpa (bloqueado 100% no Modo Limpo)
         const ctaWindow = ctaMode === "endcard" ? 1.85 : 2.15;
-        const nxV5One = Boolean(window.__nxV5Active||captionBlocks.length); // V5.4: UMA ÚNICA camada de texto (legenda por clock de áudio a 72,5%); sem banner/CTA/tipografia extra no Canvas
+        const nxV5One = Boolean(window.__nxV5Active||captionBlocks.length); // UMA ÚNICA camada de texto (legenda por clock de áudio a 67%); sem banner/CTA/tipografia extra no Canvas
         if (seg.sportScene >= 0 && !nxV5One) nxDrawSportType(ctx, seg, cEl, clockSec, totalSec); // v178: tipografia de pós-produção (corte seco, sem alpha)
         const sportCtaOwn = seg.sportScene === 8 && !nxV5One; // v186: a cena final já traz o CTA estável na zona segura — sem 2º CTA/legenda inferior duplicando a mesma frase
         // v185: cena final/CTA trava na duração real da narração (CTA falada = últimos ~2s do MP3)
