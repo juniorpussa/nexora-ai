@@ -505,7 +505,7 @@
     return data;
   }
 
-  async function startCheckout(packageId, triggerBtn) {
+  async function startCheckout(packageId, triggerBtn, currency) {
     if (!state.session?.access_token) {
       closeModal();
       openAuthModal("login");
@@ -526,7 +526,7 @@
           "Content-Type": "application/json",
           Authorization: `Bearer ${state.session.access_token}`,
         },
-        body: JSON.stringify({ packageId }),
+        body: JSON.stringify({ packageId, currency, requestId: triggerBtn.dataset.checkoutRequest || (triggerBtn.dataset.checkoutRequest = crypto.randomUUID()) }),
       });
       const data = await res.json().catch(() => ({}));
       const payUrl = safeCheckoutUrl(data?.checkoutUrl || data?.init_point || data?.url);
@@ -721,52 +721,51 @@
     try { ensureUi(); document.getElementById("nxExecOverlay").setAttribute("data-nx-keep", "1"); openAuthModal("login"); } catch (_) {}
   }
 
-  function openPlansModal() {
+  async function openPlansModal() {
     openModal(`
       <div class="nx-modal-header">
         <h3 class="nx-modal-title">Planos e Recarga de Créditos</h3>
         <button type="button" class="nx-nav-btn" onclick="window.NexoraSaas.closeModal()">Fechar</button>
       </div>
-      <p class="nx-modal-subtitle">Escolha o pacote ideal para escalar seus vídeos e fotos de alta conversão via Pix ou Cartão.</p>
-      <div id="nxExecCheckoutFb"></div>
-
-      <div class="nx-plan-option">
-        <div>
-          <strong style="font-size:14px;color:#fff;">Pacote Inicial — 60 Créditos</strong><br/>
-          <span style="font-size:12px;color:#94a3b8;">Ideal para validar produtos e primeiras campanhas</span>
-        </div>
-        <div class="nx-plan-right">
-          <strong style="font-size:15px;color:#fde68a;">R$ 40,00</strong>
-          <button type="button" class="nx-buy-btn" data-pkg="inicial_60">Comprar Agora</button>
-        </div>
-      </div>
-
-      <div class="nx-plan-option featured">
-        <div>
-          <strong style="font-size:14px;color:#fff;">Plano Criador Pro — 180 Créditos</strong><br/>
-          <span style="font-size:12px;color:#cbd5e1;">Mais escolhido • Rotina diária de vídeos 9:16</span>
-        </div>
-        <div class="nx-plan-right">
-          <strong style="font-size:15px;color:#fde68a;">R$ 97,00</strong>
-          <button type="button" class="nx-buy-btn" data-pkg="criador_180">Comprar Agora</button>
-        </div>
-      </div>
-
-      <div class="nx-plan-option">
-        <div>
-          <strong style="font-size:14px;color:#fff;">Plano Escala — 450 Créditos</strong><br/>
-          <span style="font-size:12px;color:#94a3b8;">Alta produção para lojas e múltiplas contas</span>
-        </div>
-        <div class="nx-plan-right">
-          <strong style="font-size:15px;color:#fde68a;">R$ 197,00</strong>
-          <button type="button" class="nx-buy-btn" data-pkg="escala_450">Comprar Agora</button>
-        </div>
-      </div>
+      <p id="nxExecCheckoutFb" role="status">Consultando valores disponíveis...</p>
+      <div id="nxCheckoutPlans"></div>
     `);
-
-    document.querySelectorAll(".nx-buy-btn").forEach((btn) => {
-      btn.onclick = () => startCheckout(btn.getAttribute("data-pkg"), btn);
-    });
+    const fb = document.getElementById("nxExecCheckoutFb"), box = document.getElementById("nxCheckoutPlans");
+    try {
+      const response = await fetch("/api/checkout",{method:"GET",cache:"no-store"});
+      const data = await response.json();
+      if (!response.ok || !data.available || !Array.isArray(data.plans) || !data.plans.length) {
+        fb.textContent = "Recargas em homologação. Nenhuma cobrança disponível no momento.";
+        return;
+      }
+      const plans = data.plans.filter(p => ["brl","usd","eur"].includes(p.currency) && Number.isSafeInteger(p.amountCents) && p.amountCents > 0);
+      const currencies = [...new Set(plans.map(p => p.currency))];
+      if (!currencies.length) { fb.textContent = "Nenhum plano disponível."; return; }
+      fb.textContent = "Escolha a moeda e o pacote. Os meios de pagamento disponíveis aparecem na Stripe.";
+      const select = document.createElement("select");
+      select.className = "nx-input-luxury";
+      select.setAttribute("aria-label","Moeda de cobrança");
+      const labels = {brl:"Brasil — BRL",usd:"Estados Unidos — USD",eur:"Europa — EUR"};
+      for (const currency of currencies) {
+        const o = document.createElement("option"); o.value=currency; o.textContent=labels[currency]; select.append(o);
+      }
+      const list = document.createElement("div");
+      box.append(select,list);
+      const render = () => {
+        list.replaceChildren();
+        for (const p of plans.filter(p=>p.currency===select.value)) {
+          const row=document.createElement("div"); row.className="nx-plan-option";
+          const info=document.createElement("strong");info.textContent=p.name+" — "+p.credits+" créditos";
+          const right=document.createElement("div");right.className="nx-plan-right";
+          const price=document.createElement("strong");price.style.color="#fde68a";
+          price.textContent=new Intl.NumberFormat(p.currency==="brl"?"pt-BR":p.currency==="eur"?"pt-PT":"en-US",{style:"currency",currency:p.currency.toUpperCase()}).format(p.amountCents/100);
+          const buy=document.createElement("button");buy.type="button";buy.className="nx-buy-btn";buy.textContent="Comprar agora";
+          buy.addEventListener("click",()=>startCheckout(p.id,buy,p.currency));
+          right.append(price,buy);row.append(info,right);list.append(row);
+        }
+      };
+      select.addEventListener("change",render);render();
+    } catch (_) { fb.textContent = "Não foi possível consultar os planos. Nenhuma cobrança iniciada."; }
   }
 
   async function openLedgerModal() {

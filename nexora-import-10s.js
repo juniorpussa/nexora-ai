@@ -187,6 +187,7 @@
 
   const MUSIC_CHOICES=Object.freeze({
     approved:Object.freeze({file:"./tracks/track-008.mp3",label:"Energética (Hit and Run — aprovada)"}),
+    premium:Object.freeze({file:"./assets/nexora-original-premium-10s.mp3",label:"Trilha original — comercial premium 10 s"}),
     tech:Object.freeze({file:"./tracks/track-005.mp3",label:"Tech House (Funky House)"})
   });
   // Revisão do comercial real de 26/12: reduções RELATIVAS à mixagem anterior.
@@ -205,9 +206,27 @@
     }
     return latest&&time<latest.end?{start:latest.start,end:latest.end,words:[latest]}:null;
   }
-  function drawCaption(ctx,width,height,blocks,time,style,size,duration=SEC){
+  // Compact, time-based karaoke: pair only short neighboring words within a
+  // small spoken group. Never fill silence or bring back a previous word.
+  function compactCaptionFrame(blocks,time,duration=SEC){
+    const active=captionFrame(blocks,time,duration);
+    if(!active)return null;
+    const words=blocks.flatMap(b=>b.words),i=words.indexOf(active.words[0]);
+    if(i<0)return active;
+    const groups=[];let group=[];
+    for(const w of words){
+      const prev=group.at(-1);
+      const short=w.end-w.start<.24||prev&&prev.end-prev.start<.24;
+      if(group.length&&(!short||group.length>=3||w.start-prev.end>.15||w.start-group[0].start>.70||w.isCta!==prev.isCta)) {groups.push(group);group=[];}
+      group.push(w);
+    }
+    if(group.length)groups.push(group);
+    const selected=groups.find(g=>g.includes(words[i]))||active.words;
+    return {start:active.start,end:active.end,words:selected};
+  }
+  function drawCaption(ctx,width,height,blocks,time,style,size,duration=SEC,compact=false){
     if(!style||style==="none")return;
-    const b=captionFrame(blocks,time,duration);
+    const b=compact&&style!=="tiktok_native"&&style!=="capcut_pill"?compactCaptionFrame(blocks,time,duration):captionFrame(blocks,time,duration);
     if(!b)return;
     const u=width/WIDTH, native=style==="tiktok_native",pill=style==="capcut_pill";
     const words=b.words.map(w=>({...w,label:native?w.text:w.text.toUpperCase()}));
@@ -254,7 +273,7 @@
         }
         for(const w of line.items){
           const act=k++===active;
-          if(time<w.start){x+=w.width+space;continue;}
+          if(time<w.start&&!compact){x+=w.width+space;continue;}
           if(!native){ctx.strokeText(w.label,x,y);}
           ctx.fillStyle=native?(act?(w.isCta?"#15803D":"#B45309"):"#111827"):(act?(w.isCta?"#22FF66":"#FFE600"):"#FFFFFF");
           ctx.fillText(w.label,x,y);x+=w.width+space;
@@ -297,9 +316,19 @@
     if(!response.ok||String(response.headers.get("content-type")||"").includes("text/html"))throw Error("Trilha local indisponível. Escolha outra ou desative a trilha adicional.");
     const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
     planMusic(buffer,duration,duration);
-    return {buffer,label:track.label};
+    return {buffer,label:track.label,premium:choice==="premium"};
   }
   function scheduleMusic(ctx,dest,music,voiceEnd,duration=SEC){
+    if(music.premium){
+      if(duration!==10)throw Error("Trilha premium homologada somente para 10 segundos.");
+      const p=planMusic(music.buffer,voiceEnd,duration),src=ctx.createBufferSource(),g=ctx.createGain();
+      src.buffer=music.buffer;src.connect(g);g.connect(dest);
+      g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(.86,.09);
+      const tail=duration-.20;
+      if(p.voiceEnd>.09&&p.voiceEnd<tail){g.gain.setValueAtTime(.86,p.voiceEnd);g.gain.linearRampToValueAtTime(.96,Math.min(tail,p.voiceEnd+.12));}
+      g.gain.setValueAtTime(p.voiceEnd<tail?.96:.86,tail);g.gain.linearRampToValueAtTime(0,duration);
+      src.start(0,p.offset,duration);return {...p,fullGain:.96,duckGain:.86};
+    }
     const p=planMusic(music.buffer,voiceEnd,duration),src=ctx.createBufferSource(),g=ctx.createGain();
     src.buffer=music.buffer;src.connect(g);g.connect(dest);
     const tail=duration-0.40,initial=p.voiceEnd>0?p.duckGain:p.fullGain;
@@ -356,7 +385,7 @@
     for(let i=0;i<buffer.numberOfChannels;i++)for(const v of buffer.getChannelData(i)){if(!Number.isFinite(v))throw Error("Whoosh inválido.");peak=Math.max(peak,Math.abs(v));power+=v*v;count++;}
     const rms=Math.sqrt(power/count);
     if(peak<.01||!Number.isFinite(rms)||rms<.001)throw Error("Whoosh aprovado silencioso.");
-    return {buffer,gain:Math.min(WHOOSH_RMS/rms,WHOOSH_PEAK/peak)};
+    return {buffer,gain:Math.min(WHOOSH_RMS/rms,WHOOSH_PEAK/peak),premiumGain:Math.min(.036/rms,.30/peak)};
   }
   function scheduleWhoosh(ctx,dest,whoosh,times,duration=SEC){
     for(const time of times){
@@ -391,6 +420,6 @@
       return {...c,timestamp:[start,end]};
     });
   }
-  const api={timelineWhooshes,captionTimes,SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
+  const api={compactCaptionFrame,timelineWhooshes,captionTimes,SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);
