@@ -11,7 +11,7 @@
 ## Correções e validações
 - Main: proteção de token, erros HTML tratados como texto, destino HTTPS Stripe restrito, login → apresentação, estado de email e logout local, sem confirmar compra por URL. Teste de segurança local.
 - Branch de preparação: checkout Stripe BRL/USD/EUR, catálogo e quantias validadas no servidor, preços habilitados apenas quando configuração explícita e piso de preço definido, sessão idempotente, webhook autenticado e transação com recibo único, atualização de saldo e ledger indivisíveis.
-- Migração SQL somente após conferir o esquema real, reconciliar pagamentos históricos e validar em banco descartável. O acesso ao painel Supabase nesta sessão redirecionou para login. Não aplicar sem validação; não alterar saldo histórico.
+- Migração SQL somente após conferir o esquema real, reconciliar pagamentos históricos e validar em banco descartável. Acesso ao Supabase obtido por autenticação segura; migrações aditivas Stripe e economia aplicadas após os testes em homologação, sem alterar saldo histórico. A conciliação Stripe ainda é obrigatória antes de ativar vendas.
 - Testes unitários do repositório: biblioteca/social 27 casos, pagamento 5 casos, recuperação econômica, sincronização do JSON pelo hash, compositor e segurança JS. Nenhum novo gasto de geração. Testes em mocks não são evidência de publicação em redes, checkout pago ou codificação real.
 - Execução: na raiz do repositório, rodar `node tests/saas-security.cjs`, `node --test tests/stripe-launch.test.mjs tests/nexora-private-library.test.mjs tests/nexora-private-social.test.mjs`, `node tests/import-10s.cjs`, `node tests/economy-recovery.cjs`, `node tests/economy-caption-recovery.cjs`.
 
@@ -27,7 +27,7 @@ O piso por crédito deve incluir custo real por produto/duração, taxas do meio
 ## Atualização da auditoria
 - Consulta de fila privada: link HMAC vinculado a usuário e identificador de job, sem reconsulta de job de outra conta; jobs antigos exigem recibo privado existente. Caso o comprovante antigo não exista, recuperar o arquivo baixado sem gerar novamente. Acesso negado se o banco falhar. Não reativar reenvio automático.
 - Validação offline com os quatro arquivos aprovados: 28 palavras vinculadas ao SHA-256 da voz, sem repetição na cauda; 10 s, 300 quadros, H.264/AAC, 1080×1920. Trilha original decodificada e contínua; efeito do material fornecido 0,417979 s. Teste opcional `node tests/approved-media.cjs FINAL.mp4 VOZ.mp3 LEGENDAS.json WHOOSH.mp4`; não incluir mídia privada em fixtures. O teste não equivale a exportação nova pelo browser.
-- O painel administrativo Supabase e Cloudflare exigiu nova autenticação nesta sessão. O endereço público servia as revisões anteriores do compositor. Não se comprovou integração Git → deploy nem migração financeira; o PR deve permanecer em preparação até essa verificação.
+- Supabase de produção acessível e validado. Cloudflare apresentou erro de verificação também após recarregar; não se comprovou Git → deploy nem renderização na revisão pública. O checkout permanece em preparação até o teste real e a conciliação.
 
 ## Gates de lançamento — não marcar como aprovados sem evidência
 1. [ ] Deploy bem-sucedido da revisão correta no Cloudflare Pages e validação em preview isolado, com rollback para revisão anterior.
@@ -43,3 +43,11 @@ O piso por crédito deve incluir custo real por produto/duração, taxas do meio
 
 ## Sequência de entrada no ar
 Primeiro ambiente de teste do checkout e segurança, depois homologação audiovisual com arquivos existentes; depois notebook/mobile, idiomas e redes. Somente após gates críticos e margem comprovada: ativar checkout live e abrir acesso comercial. Sem substituir o design aprovado nem o catálogo de vozes.
+
+
+## Evidência adicional — 26/12
+- Produção: 8 tabelas existentes com RLS ativo; nenhuma linha histórica de compra Stripe no ledger e nenhum débito de geração registrado nesse ledger. Isso não demonstra ausência de pagamentos ou débitos. Conciliar Stripe/FAL e saldo por recibo antes da liberação.
+- Stripe: migração `stripe_purchases_atomic.sql` testada na instância de staging real com rollback (crédito único, entrega repetida, conflito e permissões). Aplicada em produção: schema_ready=true, receipt_count=0, customer_can_credit=false. Nenhuma ativação de checkout ou pagamento efetuada.
+- Economia: `economy_credits_atomic.sql` testada em staging com rollback, incluindo débito, duplicidade, estorno, hash divergente, saldo insuficiente, pré-requisito de voz e privilégios. Aplicada em produção: reserve_ready=true, refund_ready=true, customer_can_refund=false. Servidor alterado para usar RPC atômica; falha de reserva bloqueia chamada paga. Timeout ambíguo não dispara nova cobrança nem estorno automático. Teste `node tests/economy-credit-atomic.cjs`.
+- Compositor premium registrado em main (724e0b9c595b90f405b86fcec133ee699708f94f). Não equivale a deploy Cloudflare. O efeito já fornecido permanece; verificar autorização comercial antes de redistribuir para terceiros.
+- Não certificar lançamento completo, checkout ou nota 9,5 para a plataforma sem testar o site publicado nos fluxos e dispositivos exigidos.

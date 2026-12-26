@@ -6409,18 +6409,24 @@ async function nxEcoAction(action,body,{env,falKey,user}){
       const vr=await fetch(base+filter.replace("step=eq.eco_voice","step=eq.eco_video"),{headers:v5JobHeaders(env),signal:AbortSignal.timeout(5000)});
       if(!vr.ok||!(await vr.json()).some(z=>z.state==="submitted"))return fail("A voz só é liberada após a etapa de vídeo desta produção.");
     }
-    const claim=await fetch(base+"?on_conflict=user_id,client_run,step",{method:"POST",headers:v5JobHeaders(env,{Prefer:"resolution=ignore-duplicates,return=representation"}),signal:AbortSignal.timeout(5000),body:JSON.stringify({user_id:user.id,client_run:run,step,state:"reserved",regen_token:hash,charged:0})});
-    if(!claim.ok||!(await claim.json()).length)return fail("Reserva não confirmada ou duplicada. Nenhuma nova chamada paga.");
+    const reserved=await fetch(env.SUPABASE_URL+"/rest/v1/rpc/nx_economy_reserve",{method:"POST",headers:v5JobHeaders(env),signal:AbortSignal.timeout(8000),body:JSON.stringify({p_user_id:user.id,p_run:run,p_step:step,p_hash:hash})});
+    if(!reserved.ok)return fail("Reserva financeira indisponível. Nenhuma nova chamada paga.");
+    const reservation=await reserved.json();
+    if(!reservation?.ok)return reservation?.reason==="insufficient"?fail("Saldo de créditos insuficiente.","INSUFFICIENT_CREDITS",402):fail("Reserva não confirmada ou duplicada. Nenhuma nova chamada paga.");
     const amount=step==="eco_video"?3:1;
-    const debit=await deductUserCredits(env,user.id,amount,step,"Produção econômica 10s");
-    if(!debit.ok){await v5JobPut(env,user.id,run,step,{state:"failed"});return fail("Saldo de créditos insuficiente.","INSUFFICIENT_CREDITS",402);}
+    if(reservation.charged!==amount)return fail("Reserva financeira inconsistente. Nenhuma nova chamada paga.");
     // Exactly one POST. On timeout or ambiguity keep reservation; never retry blindly.
     let response;
     try{response=await fetch(FAL_QUEUE_BASE+"/"+item.endpoint_id,{method:"POST",headers:{Authorization:"Key "+falKey,"Content-Type":"application/json"},body:JSON.stringify(item.input),signal:AbortSignal.timeout(25000)});}
     catch(e){return fail("Envio sem confirmação do provedor. Reserva mantida; não gere novamente.","NX_ECO_UNCERTAIN",502);}
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
-      if(response.status>=400&&response.status<500&&response.status!==408&&response.status!==429){await refundUserCredits(env,user.id,amount,step,"Solicitação rejeitada");await v5JobPut(env,user.id,run,step,{state:"failed"});}
+      if(response.status>=400&&response.status<500&&response.status!==408&&response.status!==429){
+        try{
+          const refund=await fetch(env.SUPABASE_URL+"/rest/v1/rpc/nx_economy_refund",{method:"POST",headers:v5JobHeaders(env),signal:AbortSignal.timeout(8000),body:JSON.stringify({p_user_id:user.id,p_run:run,p_step:step,p_hash:hash})});
+          if(!refund.ok||!(await refund.json())?.ok)return fail("Rejeição confirmada; estorno ainda não confirmado. Confira o histórico.","NX_ECO_REFUND_PENDING",502);
+        }catch{return fail("Rejeição confirmada; estorno ainda não confirmado. Confira o histórico.","NX_ECO_REFUND_PENDING",502);}
+      }
       return fail("Provedor não confirmou a solicitação (HTTP "+response.status+"). Sem repetição automática.","NX_ECO_PROVIDER",502);
     }
     const media=extractMediaUrls(data);
