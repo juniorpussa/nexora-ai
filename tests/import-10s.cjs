@@ -17,7 +17,7 @@ assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));asse
 const html=fs.readFileSync("index.html","utf8");
 assert.match(html,/await renderImported10sMp4\(vid, economySource\?10:rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
-assert.match(html,/nexora-import-10s\.js\?v=8/);
+assert.match(html,/nexora-import-10s\.js\?v=9/);
 assert.match(html,/inspectExactMp4\?\.\(videoArrayBuf/);
 assert.match(html,/MP4 original \(sem recodificação\)/);
 assert.match(html,/new Blob\(\[videoArrayBuf\],\{type:"video\/mp4"\}\)/);
@@ -123,7 +123,7 @@ assert.match(html,/<select id="studioVoiceSpeed">[\s\S]*?<option value="1\.20" s
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 assert.deepEqual(q.CAPTION_SIZE,{small:40,normal:45,medium:50});
-assert.match(html,/q\.drawCaption\(ctx,q\.WIDTH,q\.HEIGHT,blocks,frame\.sec\+0\.5\/q\.FPS,style,size\)/);
+assert.match(html,/q\.drawCaption\(ctx,q\.WIDTH,q\.HEIGHT,blocks,frame\.sec\+0\.5\/q\.FPS,style,size(?:,[^)]*)?\)/);
 assert.match(html,/Padrão TikTok Shop \(45px Full HD\)/);
 assert.doesNotMatch(html,/q\.finalCta/);
 const spokenCta=["Clique","na","sacolinha","aqui","embaixo."];
@@ -223,3 +223,15 @@ assert.match(html,/nxAssertEconomySource\(vid\.duration,vid\.videoWidth,vid\.vid
 assert.match(html,/!economySource && Math\.abs\(vid\.videoWidth\/vid\.videoHeight-9\/16\)>0\.005/);
 assert.match(html,/Cotação autorizada FAL\.AI/);
 console.log("Regressão real MiniMax 768x1344/10.125s: normalização pela composição existente; importação estrita preservada; cotação visível.");
+
+const grouped=q.captions([{text:"Veja",timestamp:[0,.20]},{text:"o",timestamp:[.20,.28]},{text:"relógio",timestamp:[.28,.68]}],"Veja o relógio",1,new Set(),norm);
+assert.deepEqual(q.compactCaptionFrame(grouped,.22).words.map(w=>w.text),["Veja","o","relógio"]);
+assert.equal(q.compactCaptionFrame(grouped,.8),null);
+assert.equal(q.compactCaptionFrame(grouped,10),null);
+const premiumEvents=[];
+const premiumCtx={createBufferSource(){return {connect(){},start:(...args)=>premiumEvents.push(args)}},createGain(){return {connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}}};
+const premiumPlan=q.scheduleMusic(premiumCtx,{}, {buffer:musicFixture(10,t=>.2*Math.sin(t*80)),premium:true},9);
+assert.equal(premiumPlan.fullGain,.96);assert.equal(premiumPlan.duckGain,.86);
+assert.deepEqual(premiumEvents,[[0,0,10]]);
+assert.throws(()=>q.scheduleMusic(premiumCtx,{}, {buffer:good,premium:true},14,15),/somente para 10/);
+console.log("Padrão premium: grupos curtos, fim silencioso sem legendas e trilha original de 10s verificados.");

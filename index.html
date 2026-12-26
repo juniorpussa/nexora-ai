@@ -6449,7 +6449,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         src.connect(g);g.connect(baseOnly===true?off.destination:comp);src.start(0); // no loop or replacement material
       }
       if(original&&origVol>0.01)add(original,origVol);
-      if(voice)add(voice,1.16);
+      if(voice)add(voice,music?.premium?1.88:1.16);
       if(!baseOnly&&music)q.scheduleMusic(off,comp,music,captions?.at(-1)?.timestamp?.[1]??voice?.duration);
       const target=new lib.ArrayBufferTarget();
       const muxer=new lib.Muxer({target,video:{codec:"avc",width:q.WIDTH,height:q.HEIGHT},audio:{codec:"aac",sampleRate:q.SR,numberOfChannels:2},fastStart:"in-memory",firstTimestampBehavior:"offset"});
@@ -6495,17 +6495,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const now=detector.getImageData(0,0,64,112).data;
             scores.push(q.sceneDifference(prev,now));prev=now;
           }
-          if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec+0.5/q.FPS,style,size);
+          if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec+0.5/q.FPS,style,size,q.SEC,Boolean(music?.premium));
           const vf=new VideoFrame(canvas,{timestamp:frame.timestamp,duration:frame.duration});
           try{ve.encode(vf,{keyFrame:i%q.FPS===0});}finally{vf.close();}
           await waitQueue(ve);
           if(i%3===0||i===q.FRAMES-1){if(fill)fill.style.width=`${Math.round((i+1)*100/q.FRAMES)}%`;if(label)label.textContent=`Quadro ${i+1}/300 • MP4 10 s`;}
         }
         const fxTimes=whoosh?q.selectCuts(scores):[];
-        if(whoosh)q.scheduleWhoosh(off,comp,whoosh,fxTimes);
+        if(whoosh){
+          if(music?.premium)q.scheduleWhoosh(off,comp,{...whoosh,gain:whoosh.premiumGain},fxTimes.map(t=>Math.max(0,t-.112)));
+          else q.scheduleWhoosh(off,comp,whoosh,fxTimes);
+        }
         if(label)label.textContent="Finalizando áudio • "+fxTimes.length+" efeitos";
         const mixed=await off.startRendering();check();
         const left=mixed.getChannelData(0),right=mixed.getChannelData(1);
+        if(music?.premium){let peak=0;for(let i=0;i<left.length;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));const gain=peak>0?Math.min(1,10**(-2.4/20)/peak):1;for(let i=0;i<left.length;i++){left[i]*=gain;right[i]*=gain;}}
         for(let off=0;off<mixed.length;off+=4800){
           check();const count=Math.min(4800,mixed.length-off), data=new Float32Array(count*2);
           data.set(left.subarray(off,off+count));data.set(right.subarray(off,off+count),count);
@@ -9480,7 +9484,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if(s.readOnly&&!s.text){const spoken=local.chunks.map(c=>c.text.trim()).join(" ");if(!spoken||!window.confirm("Confira a transcrição da voz existente antes de renderizar:\n\n"+spoken+"\n\nConfirma que está correta e corresponde ao produto?"))throw Error("Transcrição aguardando revisão.");s.text=spoken;}
         stage.innerHTML='<div class="status-msg">Finalizando Full HD, 300 quadros, trilha e whoosh aprovados.</div><div id="renderProgressSec"></div><div class="progress-bar-wrap"><div id="renderProgressFill" class="progress-bar-fill"></div></div>';
         const bytes=await s.video.arrayBuffer();
-        const out=await renderImportedVideoWithVoiceAndCaptions(s.video,bytes,local.bytes,s.text,local.chunks,s.subStyle,"safe_tiktok","normal",0,ac,false,true,"approved","approved",true);
+        const out=await renderImportedVideoWithVoiceAndCaptions(s.video,bytes,local.bytes,s.text,local.chunks,s.subStyle,"safe_tiktok","normal",0,ac,false,true,"premium","approved",true);
         lastLabSession={mlContext:s.mlContext,videoFile:s.video,videoArrayBuf:bytes,voiceArrayBuf:local.bytes,voiceUrl:"",voiceEngine:"Voz paga atual + montagem local",voiceLabel:"Comercial TV dinâmico",scriptText:s.text,whisperChunks:local.chunks,subStyle:s.subStyle,dur:out.sec,economySource:true};
         s.complete=out;renderLabResultStage(out,lastLabSession);
       }catch(e){nxEcoRecovery(s,String(e?.message||e)+" — os arquivos existentes foram preservados.");}
@@ -9505,7 +9509,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       try{
         if(!s){
           nxEcoStage("Verificando montagem local e consultando orçamento da FAL.AI, sem geração.");
-          const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Motor de áudio local indisponível.");const pre=new AC();try{await Promise.all([window.NX_IMPORT_10S.loadMusic(pre,"approved",ctrl.signal),window.NX_IMPORT_10S.loadWhoosh(pre,ctrl.signal)]);}finally{await pre.close();}
+          const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Motor de áudio local indisponível.");const pre=new AC();try{await Promise.all([window.NX_IMPORT_10S.loadMusic(pre,"premium",ctrl.signal),window.NX_IMPORT_10S.loadWhoosh(pre,ctrl.signal)]);}finally{await pre.close();}
+          const muxer=await ensureMp4MuxerLoaded();
+          const videoConfig=await pickSupportedWebCodecsVideoConfig(1080,1920,30,12000000);
+          const audioConfig=await pickSupportedWebCodecsAudioConfig(48000,2);
+          if(!muxer||!videoConfig||!audioConfig||typeof OfflineAudioContext==="undefined")throw Error("MP4 Full HD com áudio AAC indisponível. Nenhuma geração contratada.");
           const image=await nxEcoImage(photo);
           let reuseVoice=!!(savedVoiceBuf&&savedVoiceScriptText.trim()===script&&nxPreparedVoiceBuffers.has(savedVoiceBuf));
           const payload={durationSec:10,image,productName:product,description:desc,text:script,voiceId,gender,lang,reuseVoice};
@@ -19725,7 +19733,7 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js?v=40"></script>
+<script src="./nexora-saas.js?v=41"></script>
   <script src="./nexora-cinema-ui.js?v=38"></script>
   <script src="./creative-intelligence-bridge.js?v=36"></script>
   <script src="./creative-intelligence-embed.js?v=40"></script>
@@ -19734,7 +19742,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
-  <script src="./nexora-import-10s.js?v=8"></script>
+  <script src="./nexora-import-10s.js?v=9"></script>
   <script src="./nexora-local-caption.js?v=1"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-v5-commercial.js?v=36"></script>
