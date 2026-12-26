@@ -1,0 +1,11 @@
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const backend=fs.readFileSync("functions/api/generate.js","utf8");
+const poll=backend.slice(backend.indexOf('if (action === "poll") {',backend.indexOf("export async function onRequestPost")),backend.indexOf("const isSceneKeyframe",backend.indexOf("export async function onRequestPost")));
+assert.ok(poll.length>1000);
+assert.doesNotMatch(poll,/refundUserCredits\(|body\.charged|body\.creditCost/);
+assert.equal((poll.match(/refundPendingReview: true/g)||[]).length,3);
+assert.match(poll,/u\.origin !== "https:\/\/queue\.fal\.run"/);
+assert.match(poll,/responseUrl !== statusUrl\.replace/);
+assert.equal((poll.match(/redirect: "error"/g)||[]).length,3);
+assert.match(poll,/return null; \/\/ NX_ECO_060/);
+console.log("Polling: nenhum estorno controlado pelo cliente; destinos e redirects limitados; sem reenvio pago.");
