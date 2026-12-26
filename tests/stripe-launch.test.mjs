@@ -75,3 +75,28 @@ test("webhook routes delayed/duplicate events through atomic RPC; DB failures re
   assert.equal(calls,3);
  }finally{globalThis.fetch=old}
 });
+
+test("all nine regional plans under conservative price-floor assumptions, tampered client amounts ignored",async()=>{
+ const regional={brl:{inicial_60:8990,criador_180:25990,escala_450:64990},usd:{inicial_60:1790,criador_180:4990,escala_450:11990},eur:{inicial_60:1790,criador_180:4990,escala_450:11990}};
+ const scenario={NX_STRIPE_PRICES_JSON:JSON.stringify(regional),NX_STRIPE_MIN_CREDIT_CENTS_JSON:JSON.stringify({brl:140,usd:23,eur:22})};
+ const liveEnv={...env,...scenario},plans=enabledPlans(liveEnv);assert.equal(plans.length,9);
+ let target,calls=0;const old=fetch;
+ globalThis.fetch=async(url,init)=>{
+   if(url.includes("auth/v1/user"))return J({id:uid,email:"test@example.test",email_confirmed_at:"2026-01-01"});
+   if(url.includes("checkout_ready"))return J(true);
+   if(url.includes("/profiles?"))return J([{id:uid}]);
+   assert.equal(url,"https://api.stripe.com/v1/checkout/sessions");
+   const form=new URLSearchParams(init.body);assert.equal(form.get("line_items[0][price_data][currency]"),target.currency);
+   assert.equal(Number(form.get("line_items[0][price_data][unit_amount]")),target.amountCents);
+   assert.equal(Number(form.get("metadata[credits]")),target.credits);calls++;
+   return J({id:"cs_test_Regional",url:"https://checkout.stripe.com/c/pay/test"});
+ };
+ try{
+   const result=await (await catalog({env:liveEnv})).json();assert.equal(result.plans.length,9);
+   for(target of plans){
+     const out=await checkout(buy({packageId:target.id,currency:target.currency,requestId:"req-regional-1234567890",amountCents:1,credits:99999},scenario));
+     assert.equal(out.status,200);
+   }
+   assert.equal(calls,9);
+ }finally{globalThis.fetch=old}
+});

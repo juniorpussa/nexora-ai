@@ -206,7 +206,7 @@ assert.match(master,/q\.scheduleMusic\(/);assert.doesNotMatch(master,/scheduleTv
 const rendering=html.slice(html.indexOf("async function renderHollywoodMaster("),html.indexOf("async function remixLastSession("));
 assert.match(rendering,/q\.captionTimes\(/);assert.match(rendering,/NX_IMPORT_10S\.drawCaption\(/);
 assert.doesNotMatch(rendering,/holdWords|buildWordTimingsFromWhisperOrEstimate/);
-assert.match(html,/NX_LOCAL_CAPTION\.request\(audioBlob,"pt"\)/);
+assert.match(html,/NX_LOCAL_CAPTION\.request\(audioBlob,"pt",/);
 assert.match(html,/nxPreparedVoiceBuffers\.add\(exact\)/);
 console.log("Superprodução 10/15/20/30s: tempos válidos, última legenda sem repetição, trilha e whoosh compartilhados, transferência da voz calibrada; testes de contrato.");
 

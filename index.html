@@ -2131,8 +2131,9 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <input type="file" id="labLocalVoiceFile" accept="audio/*" />
               <button type="button" class="btn-rand" id="btnLabCalibrateVoice">Calibrar ritmo da narração (grátis)</button><small id="labPaceStatus" role="status"></small><audio id="labPacePreview" controls hidden></audio>
               <label for="labCaptionLanguage">Idioma da narração</label><select id="labCaptionLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select>
-              <button type="button" class="btn-rand" id="btnLabSyncLocal">Sincronizar legendas no motor local</button>
-              <small id="labSyncLocalStatus" role="status">Legendas sem cobrança de API, pelo motor Faster-Whisper do notebook.</small>
+              <label for="nxCaptionEngine">Motor de legendas</label><select id="nxCaptionEngine"><option value="browser">Navegador (sem instalação)</option><option value="installed">Faster-Whisper instalado</option></select>
+              <button type="button" class="btn-rand" id="btnLabSyncLocal">Sincronizar legendas gratuitamente</button>
+              <small id="labSyncLocalStatus" role="status">Legendas sem cobrança de API. No navegador, o modelo é baixado no primeiro acesso; a voz fica no dispositivo.</small>
               <details><summary>Importar legendas previamente sincronizadas (opcional)</summary><label for="labLocalCaptionFile">JSON da mesma narração</label><input type="file" id="labLocalCaptionFile" accept=".json,application/json" /></details>
             </div>
             <details class="adv-panel hidden" id="cloneCardLab">
@@ -8932,7 +8933,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           document.getElementById("labLocalCaptionFile").value = "";
           labVoiceScript.value = labStudioVoice.text;
           document.getElementById("labVoiceReady").textContent = "Narração atual recebida do Studio: " + genderLabel + " • " + res.engine + (pace.changed?" • ritmo calibrado localmente":"");
-          document.getElementById("labSyncLocalStatus").textContent = "Sincronize esta voz no motor local, sem nova síntese.";
+          document.getElementById("labSyncLocalStatus").textContent = "Sincronize esta voz gratuitamente, sem nova síntese.";
           updateLabCharUI();
           setMode("videolab");
         });
@@ -8941,8 +8942,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if(!Number.isFinite(pace.duration)||pace.fits===false||pace.duration>sec){info.textContent="A voz não cabe na duração alvo. Revise antes de iniciar a Superprodução.";return;}
           btn.disabled=true;
           try{
-            info.textContent="Sincronize no motor local e envie as legendas ao Studio. 0 créditos de legenda.";
-            const doc=await window.NX_LOCAL_CAPTION.request(audioBlob,"pt");
+            info.textContent="Sincronizando a voz original. 0 créditos de legenda.";
+            const doc=await window.NX_LOCAL_CAPTION.request(audioBlob,"pt",{onProgress:msg=>{info.textContent=msg;}});
             const chunks=window.NX_LOCAL_CAPTION.validate(doc,doc.audioSha256,pace.duration);
             const exact=await audioBlob.arrayBuffer();
             nxPreparedVoiceBuffers.add(exact);
@@ -9462,7 +9463,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if(s.video)nxEcoButton(box,"Baixar vídeo-base (sem nova cobrança)",()=>downloadBlob(s.video,"nexora-base-economica.mp4"));
       if(s.voice)nxEcoButton(box,"Baixar narração existente",()=>downloadBlob(s.voice,"nexora-narracao-economica."+(s.voice.type.includes("wav")?"wav":"mp3")));
       if(s.readOnly){if(s.runId&&(!s.video||!s.voice))nxEcoButton(box,"Consultar arquivos desta produção",()=>nxEcoRetrieve(s.runId));if(!s.video)nxEcoFilePicker(box,s,"video");if(!s.voice)nxEcoFilePicker(box,s,"voice");}
-      if(s.voice)nxEcoCaptionPicker(box,s);
+      if(s.voice){
+        nxEcoCaptionPicker(box,s);
+        if(!s.captionDoc){
+          const lab=document.createElement("label");lab.textContent="Motor de legendas";lab.style.display="block";
+          const sel=document.createElement("select");sel.id="nxEcoCaptionEngine";
+          for(const [value,label] of [["browser","Navegador (sem instalação)"],["installed","Faster-Whisper instalado"]]){const o=document.createElement("option");o.value=value;o.textContent=label;sel.append(o);}
+          sel.value=s.captionMode||window.NX_LOCAL_CAPTION.mode();sel.addEventListener("change",()=>{s.captionMode=sel.value;});lab.append(sel);box.append(lab);
+        }
+      }
       if(s.video&&s.voice&&s.pace?.fits!==false)nxEcoButton(box,s.captionDoc?"Finalizar MP4 com legendas verificadas (grátis)":"Sincronizar e finalizar MP4 (grátis)",()=>nxEcoFinish(s));
       else if(!s.readOnly&&(!s.voice||!s.video))nxEcoButton(box,"Consultar/continuar a mesma produção",()=>nxEconomyBuild(true));
     }
@@ -9472,10 +9481,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const AC=window.AudioContext||window.webkitAudioContext;let ac=null;
       try{
         // Open from this direct user click; browser does not allow delayed popup.
-        const docPromise=s.captionDoc?Promise.resolve(s.captionDoc):window.NX_LOCAL_CAPTION.request(s.voice,s.lang);
+        const docPromise=s.captionDoc?Promise.resolve(s.captionDoc):window.NX_LOCAL_CAPTION.request(s.voice,s.lang,{mode:s.captionMode||window.NX_LOCAL_CAPTION.mode(),signal:ctrl.signal,onProgress:msg=>nxEcoStage(msg)});
         docPromise.catch(()=>{});
         ac=new AC();await ac.resume();
-        nxEcoStage(s.captionDoc?"Verificando legendas importadas para a voz original.":"Sincronizando a voz real no motor local. Envie as legendas ao Studio.");
+        nxEcoStage(s.captionDoc?"Verificando legendas importadas para a voz original.":"Sincronizando a voz real gratuitamente. Nenhuma API de legenda.");
         const candidate=await docPromise;
         let local;
         try{local=await window.NX_LOCAL_CAPTION.load(s.voice,candidate,ac,true);if(local.duration>10)throw Error("A narração excede 10 segundos. Reveja a duração localmente; não será contratada outra voz.");}
@@ -9505,7 +9514,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let s=nxEcoSession;
       if(s&&s.signature!==signature){if(resume){nxEcoStage("Dados alterados. Retorne aos dados da produção iniciada para evitar nova cobrança.");return;}s=null;}
       if(s?.complete){nxEcoRecovery(s,"Produção existente. Reaplique a montagem local sem pagar novamente.");return;}
-      const ctrl=new AbortController();activeRunController=ctrl;window.__nxEconomyRunning=true;setAllButtonsDisabled(true);
+      const ctrl=new AbortController();activeRunController=ctrl;window.__nxEconomyRunning=true;setAllButtonsDisabled(true);let autoFinish=false;
       try{
         if(!s){
           nxEcoStage("Verificando montagem local e consultando orçamento da FAL.AI, sem geração.");
@@ -9514,6 +9523,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const videoConfig=await pickSupportedWebCodecsVideoConfig(1080,1920,30,12000000);
           const audioConfig=await pickSupportedWebCodecsAudioConfig(48000,2);
           if(!muxer||!videoConfig||!audioConfig||typeof OfflineAudioContext==="undefined")throw Error("MP4 Full HD com áudio AAC indisponível. Nenhuma geração contratada.");
+          const captionMode=window.NX_LOCAL_CAPTION.mode();
+          await window.NX_LOCAL_CAPTION.prepare({mode:captionMode,signal:ctrl.signal,onProgress:msg=>nxEcoStage(msg)});
+          if(ctrl.signal.aborted)throw Error("Preparação cancelada, sem geração.");
           const image=await nxEcoImage(photo);
           let reuseVoice=!!(savedVoiceBuf&&savedVoiceScriptText.trim()===script&&nxPreparedVoiceBuffers.has(savedVoiceBuf));
           const payload={durationSec:10,image,productName:product,description:desc,text:script,voiceId,gender,lang,reuseVoice};
@@ -9526,7 +9538,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(signature))),b=>b.toString(16).padStart(2,"0")).join("");
           let runId;try{runId=sessionStorage.getItem("nxEco:"+digest);}catch{}
           if(!runId){runId=crypto.randomUUID();try{sessionStorage.setItem("nxEco:"+digest,runId);}catch{}}
-          s=nxEcoSession={signature,payload,runId,text:q.narrationText,lang,estimate:{total:q.total,video:Number(q.video)||0,voice:Number(q.voice)||0},subStyle:inlineSubtitleStyle.value||"viral_yellow",mlContext:window.NX_ML_CONTEXT?.()};
+          s=nxEcoSession={signature,payload,runId,text:q.narrationText,lang,captionMode,estimate:{total:q.total,video:Number(q.video)||0,voice:Number(q.voice)||0},subStyle:inlineSubtitleStyle.value||"viral_yellow",mlContext:window.NX_ML_CONTEXT?.()};
           if(reuseVoice)s.voice=new Blob([savedVoiceBuf],{type:"audio/wav"});
         }else {
           if(!window.confirm("Consultar ou concluir somente as etapas da produção já autorizada? Nenhuma etapa já reservada será enviada novamente."))return;
@@ -9549,9 +9561,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if(!s.voice){nxEcoStage("Gerando uma única narração paga do catálogo atual.");s.voice=await obtain("nx_economy_voice","audioUrl");}
         if(!s.pace){nxEcoStage("Calibrando a narração localmente, sem nova API.");const original=s.voice;s.pace=await window.NX_VOICE_PACE.prepare(original,10,{dynamic:true});s.voice=s.pace.blob;}
         if(s.pace.fits===false||!Number.isFinite(s.pace.duration)||s.pace.duration>10)throw Error("A fala não cabe em 10s após calibração. Baixe e revise a voz existente.");
-        nxEcoRecovery(s,"Vídeo e voz disponíveis. Finalize com legendas locais, trilha e whoosh aprovados sem gastar novos créditos.");
+        nxEcoRecovery(s,"Vídeo e voz disponíveis. Finalizando com legendas, trilha e whoosh aprovados sem novos créditos.");
+        autoFinish=(s.captionMode||window.NX_LOCAL_CAPTION.mode())==="browser";
       }catch(e){if(s)nxEcoRecovery(s,String(e?.message||e));else nxEcoStage(String(e?.message||e));}
       finally{window.__nxEconomyRunning=false;window.NX_PAID.end();if(activeRunController===ctrl)activeRunController=null;setAllButtonsDisabled(false);}
+      if(autoFinish&&!ctrl.signal.aborted)await nxEcoFinish(s);
     }
 
     btnBuild.addEventListener("click", async () => {
@@ -11110,9 +11124,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if(!source){labSyncStatus.textContent="Use a narração gerada pelo catálogo atual da NEXORA primeiro.";return;}
       const btn=document.getElementById("btnLabSyncLocal");
       btn.disabled=true;labLocalCaptionDoc=null;
-      labSyncStatus.textContent="Aguardando o motor Faster-Whisper local...";
+      labSyncStatus.textContent="Preparando o reconhecimento da voz original…";
       try {
-        const doc=await window.NX_LOCAL_CAPTION.request(source,language);
+        const doc=await window.NX_LOCAL_CAPTION.request(source,language,{onProgress:msg=>{labSyncStatus.textContent=msg;}});
         if(source!==getLabVoiceSource()||scriptAtStart!==labVoiceScript.value.trim()||language!==document.getElementById("labCaptionLanguage").value)throw Error("A narração mudou. Sincronize novamente.");
         labLocalCaptionDoc=doc;labCaptionFileInput.value="";
         // A saved audio file may have no written script. Use only the actual local recognition.
@@ -19743,7 +19757,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-import-10s.js?v=10"></script>
-  <script src="./nexora-local-caption.js?v=1"></script>
+  <script src="./nexora-local-caption.js?v=2"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-v5-commercial.js?v=36"></script>
   <script src="./nexora-homologacao.js?v=36"></script>
