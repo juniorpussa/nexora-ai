@@ -6744,11 +6744,28 @@ export async function onRequestPost(context) {
         responseUrl = fbResp.url;
         fbToken = fbToken || fbResp.token;
       }
+      // Accept only the exact HTTPS queue, status endpoint and matching result.
+      // Authentication headers must never follow a redirect.
+      function verifiedQueuePath(value, status) {
+        try {
+          const u = new URL(value);
+          const re = status ? /\/requests\/[A-Za-z0-9_-]+\/status\/?$/ : /\/requests\/[A-Za-z0-9_-]+\/?$/;
+          if (u.origin !== "https://queue.fal.run" || u.username || u.password || u.search || u.hash || !re.test(u.pathname)) return "";
+          return u.href.replace(/\/$/, "");
+        } catch { return ""; }
+      }
+      statusUrl = verifiedQueuePath(statusUrl, true);
+      if (!statusUrl) return jsonResponse({error:"URL de consulta inválida."},400);
+      if (responseUrl) {
+        responseUrl = verifiedQueuePath(responseUrl, false);
+        if (!responseUrl || responseUrl !== statusUrl.replace(/\/status$/, "")) return jsonResponse({error:"URL de resultado não corresponde à solicitação."},400);
+      }
       const origReqId = requestIdFromQueueUrl(statusUrl);
       const reroutedJob = fbToken && origReqId ? await fallbackMapGet(env, origReqId) : null;
       if (reroutedJob?.statusUrl) {
-        statusUrl = reroutedJob.statusUrl;
-        responseUrl = reroutedJob.responseUrl || "";
+        statusUrl = verifiedQueuePath(reroutedJob.statusUrl, true);
+        responseUrl = reroutedJob.responseUrl ? verifiedQueuePath(reroutedJob.responseUrl, false) : "";
+        if (!statusUrl || (reroutedJob.responseUrl && responseUrl !== statusUrl.replace(/\/status$/, ""))) return jsonResponse({error:"Consulta de recuperação inválida."},400);
       }
 
       const tryContentReroute = async (errLike) => {
@@ -6776,7 +6793,7 @@ export async function onRequestPost(context) {
       };
 
       const stResp = await fetch(statusUrl, {
-        method: "GET",
+        method: "GET", redirect: "error",
         headers: { Authorization: `Key ${falKey}` },
       });
       const stJson = await stResp.json().catch(() => ({}));
@@ -6784,13 +6801,10 @@ export async function onRequestPost(context) {
       if (!stResp.ok && stResp.status >= 400 && stResp.status < 500) {
         const rr = await tryContentReroute(stJson);
         if (rr) return rr;
-        const refundAmt = Number(body.charged ?? body.creditCost ?? 0);
-        if (refundAmt > 0) {
-          await refundUserCredits(env, user.id, refundAmt, "poll_error", formatFalError(stJson, "Falha ao consultar fila"));
-        }
+        // Poll is read-only. Reconcile refunds exclusively from server-owned receipts.
         return jsonResponse({
           error: formatFalError(stJson, "Falha ao consultar fila na IA."),
-          refunded: refundAmt > 0,
+          refunded: false, refundPendingReview: true,
         }, 400);
       }
 
@@ -6798,27 +6812,24 @@ export async function onRequestPost(context) {
         let failInfo = stJson;
         if (fbToken && !reroutedJob && !isContentFlagged(stJson) && responseUrl) {
           // o motivo do bloqueio costuma vir só no corpo do resultado
-          failInfo = await fetch(responseUrl, { method: "GET", headers: { Authorization: `Key ${falKey}` } })
+          failInfo = await fetch(responseUrl, { method: "GET", redirect: "error", headers: { Authorization: `Key ${falKey}` } })
             .then((r) => r.json())
             .catch(() => stJson);
         }
         const rr = await tryContentReroute(failInfo);
         if (rr) return rr;
-        const refundAmt = Number(body.charged ?? body.creditCost ?? 0);
-        if (refundAmt > 0) {
-          await refundUserCredits(env, user.id, refundAmt, "job_failed", formatFalError(stJson, "Falha no processamento"));
-        }
+        // Poll is read-only. Reconcile refunds exclusively from server-owned receipts.
         return jsonResponse({
           status: "FAILED",
           error: formatFalError(stJson, "Falha no processamento da mídia."),
-          refunded: refundAmt > 0,
+          refunded: false, refundPendingReview: true,
         });
       }
 
       if (stJson?.status === "COMPLETED") {
         const finalUrl = responseUrl || statusUrl.replace(/\/status\/?$/, "");
         const resResp = await fetch(finalUrl, {
-          method: "GET",
+          method: "GET", redirect: "error",
           headers: { Authorization: `Key ${falKey}` },
         });
         const resJson = await resResp.json().catch(() => ({}));
@@ -6827,14 +6838,11 @@ export async function onRequestPost(context) {
           const rr = await tryContentReroute(resJson);
           if (rr) return rr;
           const errDetail = formatFalError(resJson, `Erro no resultado da IA (HTTP ${resResp.status})`);
-          const refundAmt = Number(body.charged ?? body.creditCost ?? 0);
-          if (refundAmt > 0) {
-            await refundUserCredits(env, user.id, refundAmt, "job_result_error", errDetail);
-          }
+          // Poll is read-only. Reconcile refunds exclusively from server-owned receipts.
           return jsonResponse({
             status: "FAILED",
             error: errDetail,
-            refunded: refundAmt > 0,
+            refunded: false, refundPendingReview: true,
           });
         }
 
