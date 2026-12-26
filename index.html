@@ -6,7 +6,7 @@
    Chamada paga só sai com autorização EXPLÍCITA: gesto confiável (clique/tecla/arrastar/colar) nos últimos 120 s OU lease aberta por clique confiável em Gerar/Retomar.
    Recarregar a página, login, restauração de formulário/foto, retomada de produção interrompida e mudança automática de duração NUNCA autorizam. O servidor exige o cabeçalho x-nx-intent (412 PAID_NOT_AUTHORIZED). */
 (function () {
-  var PAID = { v5_step: 1, submit_scene: 1, generate_angle: 1, submit_clip: 1, submit_music: 1, clone_voice: 1, submit_tts: 1, remove_bg: 1, sport_scene_still: 1 };
+  var PAID = { nx_economy_clip: 1, nx_economy_voice: 1, v5_step: 1, submit_scene: 1, generate_angle: 1, submit_clip: 1, submit_music: 1, clone_voice: 1, submit_tts: 1, remove_bg: 1, sport_scene_still: 1 };
   var g = window.NX_PAID = { gestureAt: 0, leaseUntil: 0, blocked: [], allowed: [], PAID: PAID };
   function gest(e) { if (e && e.isTrusted) g.gestureAt = Date.now(); }
   ["pointerdown", "keydown", "drop", "paste"].forEach(function (n) { document.addEventListener(n, gest, true); });
@@ -15,7 +15,7 @@
   g.end = function () { g.leaseUntil = 0; };
   g.ok = function () { var n = Date.now(); return n < g.leaseUntil || n - g.gestureAt < 120000; };
   g.recent = function (ms) { return Date.now() - g.gestureAt < (ms || 90000); };
-  document.addEventListener("click", function (e) { if (e.isTrusted && e.target && e.target.closest && e.target.closest("#btnBuild")) { g.gestureAt = Date.now(); g.begin(45); } }, true);
+  // NX_ECO_060: confirmação de custo dentro do fluxo, não no clique inicial.
   var of = window.fetch;
   window.fetch = function (input, init) {
     try {
@@ -23,7 +23,7 @@
       if (/\/api\/generate(\?|$)/.test(url) && init && typeof init.body === "string") {
         var b = JSON.parse(init.body), t = String(b.action || b.mode || b.task || "").toLowerCase();
         if (PAID[t]) {
-          if (!g.ok()) {
+          if ((window.__nxEconomyRunning && t !== "nx_economy_clip" && t !== "nx_economy_voice") || !g.ok()) {
             g.blocked.push({ t: t, at: Date.now() });
             return Promise.resolve(new Response(JSON.stringify({ error: "Chamada paga bloqueada: nenhuma autorização explícita do usuário (recarregar/restaurar não gera custo).", code: "PAID_NOT_AUTHORIZED" }), { status: 412, headers: { "Content-Type": "application/json" } }));
           }
@@ -2293,7 +2293,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div class="nx-qs-row"><span>Modelo &amp; Trilha</span><strong id="nxQsStyle" class="qs-ok">⭐ Automático • Lyria 2</strong></div>
               <div class="nx-qs-row"><span>Voz &amp; Legenda</span><strong id="nxQsVoice">Somente trilha</strong></div>
             </div>
-            <button type="button" class="btn-generate nx-qs-btn" id="btnBuildMirror">🎬 Gerar Vídeo 9:16 Agora (10s)</button>
+            <button type="button" class="btn-generate nx-qs-btn" id="btnBuildMirror">🎬 Gerar Vídeo 9:16 Econômico (10s)</button><small style="display:block;text-align:center;color:#a5f3fc;margin-top:6px">Teto de solicitação US$ 0,60 • 10s • cotação antes de gerar</small>
             <div class="nx-qs-trust">🛡️ Estorno automático de créditos em caso de falha na IA</div>
           </div>
         </div>
@@ -4432,6 +4432,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
 
     let autoDetectRunToken = 0;
     async function autoAnalyzeUploadedProduct(imgUrlOrDataUrl, forceOverwrite = false) {
+      const ec=document.getElementById("nxAutoDetectStatus"); if(ec)ec.textContent="Modo econômico: informe o nome e detalhes reais do produto; nenhuma análise paga automática."; return;
       if (!imgUrlOrDataUrl) return;
       const myToken = ++autoDetectRunToken;
       const stEl = document.getElementById("nxAutoDetectStatus");
@@ -6520,7 +6521,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }finally{try{if(ve&&ve.state!=="closed")ve.close();}catch{}try{if(ae&&ae.state!=="closed")ae.close();}catch{}}
     }
 
-    async function renderImportedVideoWithVoiceAndCaptions(videoFile, videoArrayBuf, voiceArrayBuf, scriptText, whisperChunks, subStyle, subPos, subSize, origVolScale, audioCtx, baseOnly=false, localOnly=false, musicChoice="none", fxMode="original") {
+    async function renderImportedVideoWithVoiceAndCaptions(videoFile, videoArrayBuf, voiceArrayBuf, scriptText, whisperChunks, subStyle, subPos, subSize, origVolScale, audioCtx, baseOnly=false, localOnly=false, musicChoice="none", fxMode="original", economySource=false) {
       await ensureCaptionFontsLoaded();
       if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
 
@@ -6599,7 +6600,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if(localOnly===true && (Math.abs(vid.videoWidth/vid.videoHeight-9/16)>0.005 || !voiceDecoded))throw Error("Use vídeo 9:16 de 10 segundos e uma narração original válida.");
           const music=localOnly===true?await q.loadMusic(audioCtx,musicChoice,activeRunController?.signal):null;
           const whoosh=localOnly===true&&fxMode==="approved"?await q.loadWhoosh(audioCtx,activeRunController?.signal):null;
-          return await renderImported10sMp4(vid, rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize, baseOnly, music, whoosh);
+          if(economySource && (rawVidDur<9.99||rawVidDur>10.75))throw Error("O vídeo gerado não cobre o intervalo de 10 segundos; preserve a base e revise sem nova geração.");
+          return await renderImported10sMp4(vid, economySource?10:rawVidDur, voiceDecoded, origDecoded, origVolScale, scriptText, whisperChunks, subStyle, subSize, baseOnly, music, whoosh);
         }
         finally { cleanupVid(); }
       }
@@ -8524,7 +8526,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     function setAllButtonsDisabled(disabled) {
       btnOnlyImg.disabled = disabled;
-      const waitingDualAngles = Boolean(uploadedBase64) && !window.NX_ARE_DUAL_ANGLES_READY();
+      const waitingDualAngles = false; // Foto única real; não há preparação paga automática.
       btnBuild.disabled = disabled || waitingDualAngles;
       btnBuild.title = !waitingDualAngles ? "" : window.__nxHandCleanState === "failed"
         ? "🚫 Higienização reprovada (mão/dedos ou rótulo comprometido) — envie outra foto frontal ou tente novamente"
@@ -9320,7 +9322,110 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       } catch { nxVeoRenderBox(hashtags, "unavailable", meta); }
     }
 
+
+    // NX_ECO_060: explicit price check, one video, one paid-voice step, local finish.
+    let nxEcoSession=null;
+    function nxEcoStage(message){stage.innerHTML="";const box=document.createElement("div");box.className="status-msg";box.textContent=message;stage.append(box);return box;}
+    async function nxEcoImage(src){
+      const im=new Image();im.src=src;await im.decode();
+      const c=document.createElement("canvas");c.width=720;c.height=1280;const g=c.getContext("2d");
+      g.fillStyle="#101116";g.fillRect(0,0,720,1280);
+      const ratio=Math.min(720/im.naturalWidth,1280/im.naturalHeight);
+      const w=im.naturalWidth*ratio,hh=im.naturalHeight*ratio;
+      g.drawImage(im,(720-w)/2,(1280-hh)/2,w,hh);
+      return c.toDataURL("image/jpeg",.92);
+    }
+    function nxEcoButton(parent,label,fn){const b=document.createElement("button");b.type="button";b.className="dl-btn main";b.textContent=label;b.style.marginTop="8px";b.addEventListener("click",fn);parent.append(b);return b;}
+    function nxEcoRecovery(s,message){
+      const box=nxEcoStage(message); 
+      if(s.video)nxEcoButton(box,"Baixar vídeo-base (sem nova cobrança)",()=>downloadBlob(s.video,"nexora-base-economica.mp4"));
+      if(s.voice)nxEcoButton(box,"Baixar narração existente",()=>downloadBlob(s.voice,"nexora-narracao-economica.wav"));
+      if(s.video&&s.voice&&s.pace?.fits!==false)nxEcoButton(box,"Sincronizar e finalizar MP4 (grátis)",()=>nxEcoFinish(s));
+      else if(!s.voice||!s.video)nxEcoButton(box,"Consultar/continuar a mesma produção",()=>nxEconomyBuild(true));
+    }
+    async function nxEcoFinish(s){
+      if(activeRunController||s!==nxEcoSession)return;
+      const ctrl=new AbortController();activeRunController=ctrl;setAllButtonsDisabled(true);
+      const AC=window.AudioContext||window.webkitAudioContext;let ac=null;
+      try{
+        // Open from this direct user click; browser does not allow delayed popup.
+        const docPromise=s.captionDoc?Promise.resolve(s.captionDoc):window.NX_LOCAL_CAPTION.request(s.voice,s.lang);
+        docPromise.catch(()=>{});
+        ac=new AC();await ac.resume();
+        nxEcoStage("Sincronizando a voz real no motor local. Envie as legendas ao Studio.");
+        s.captionDoc=await docPromise;
+        const local=await window.NX_LOCAL_CAPTION.load(s.voice,s.captionDoc,ac,true);
+        if(local.duration>10)throw Error("A narração excede 10 segundos. Reveja a duração localmente; não será contratada outra voz.");
+        stage.innerHTML='<div class="status-msg">Finalizando Full HD, 300 quadros, trilha e whoosh aprovados.</div><div id="renderProgressSec"></div><div class="progress-bar-wrap"><div id="renderProgressFill" class="progress-bar-fill"></div></div>';
+        const bytes=await s.video.arrayBuffer();
+        const out=await renderImportedVideoWithVoiceAndCaptions(s.video,bytes,local.bytes,s.text,local.chunks,s.subStyle,"safe_tiktok","normal",0,ac,false,true,"approved","approved",true);
+        lastLabSession={mlContext:s.mlContext,videoFile:s.video,videoArrayBuf:bytes,voiceArrayBuf:local.bytes,voiceUrl:"",voiceEngine:"Voz paga atual + montagem local",voiceLabel:"Comercial TV dinâmico",scriptText:s.text,whisperChunks:local.chunks,subStyle:s.subStyle,dur:out.sec,economySource:true};
+        s.complete=out;renderLabResultStage(out,lastLabSession);
+      }catch(e){nxEcoRecovery(s,String(e?.message||e)+" — os arquivos existentes foram preservados.");}
+      finally{if(ac)try{await ac.close();}catch{}if(activeRunController===ctrl)activeRunController=null;setAllButtonsDisabled(false);}
+    }
+    async function nxEconomyBuild(resume=false){
+      if(activeRunController)return;
+      const sec=Number(minDuration.value)||10;
+      const photo=uploadedDataUrl,product=inlineProductName.value.trim(),script=inlineVoiceScript.value.trim();
+      if(!window.NX_IMPORT_10S||!window.NX_LOCAL_CAPTION||!window.NX_VOICE_PACE||!window.VideoEncoder||!window.AudioEncoder){nxEcoStage("Preparação local indisponível neste navegador. Use o Chrome do notebook; nenhuma geração foi iniciada.");return;}
+      if(sec!==10){nxEcoStage("O teto de US$ 0,60 está disponível para 10s. As durações maiores foram bloqueadas neste fluxo.");return;}
+      if(!photo||!product||!script){nxEcoStage("Envie uma foto real limpa de uma unidade, preencha o nome e gere/revise o roteiro local antes de produzir.");return;}
+      if(script.length>250){nxEcoStage("O roteiro de 10s precisa ter até 250 caracteres. Revise o texto sem cortar palavras.");return;}
+      const voiceId=inlineVoiceStyle.value,gender=inlineVoiceGender.value,lang=String(document.documentElement.lang||"pt").slice(0,2);
+      const desc=productDetailHint.value.trim();
+      const signature=JSON.stringify([photo,product,script,voiceId,gender,lang,desc]);
+      let s=nxEcoSession;
+      if(s&&s.signature!==signature){if(resume){nxEcoStage("Dados alterados. Retorne aos dados da produção iniciada para evitar nova cobrança.");return;}s=null;}
+      if(s?.complete){nxEcoRecovery(s,"Produção existente. Reaplique a montagem local sem pagar novamente.");return;}
+      const ctrl=new AbortController();activeRunController=ctrl;window.__nxEconomyRunning=true;setAllButtonsDisabled(true);
+      try{
+        if(!s){
+          nxEcoStage("Verificando montagem local e consultando orçamento da FAL.AI, sem geração.");
+          const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Motor de áudio local indisponível.");const pre=new AC();try{await Promise.all([window.NX_IMPORT_10S.loadMusic(pre,"approved",ctrl.signal),window.NX_IMPORT_10S.loadWhoosh(pre,ctrl.signal)]);}finally{await pre.close();}
+          const image=await nxEcoImage(photo);
+          let reuseVoice=!!(savedVoiceBuf&&savedVoiceScriptText.trim()===script&&nxPreparedVoiceBuffers.has(savedVoiceBuf));
+          const payload={durationSec:10,image,productName:product,description:desc,text:script,voiceId,gender,lang,reuseVoice};
+          let q=await callApi({...payload,task:"nx_economy_quote"},20000,ctrl.signal);
+          if(reuseVoice&&q.narrationText!==script){reuseVoice=false;payload.reuseVoice=false;q=await callApi({...payload,task:"nx_economy_quote"},20000,ctrl.signal);}
+          if(!Number.isFinite(q.total)||q.total<0||q.total>0.60)throw Error("Cotação acima do teto ou indisponível.");
+          if(!window.confirm("Produção econômica 10s\nEstimativa atual US$ "+q.total.toFixed(3)+" (margem até US$ 0,60).\n"+q.creditCost+" créditos NEXORA.\nVídeo 768p ampliado localmente para Full HD; voz paga, trilha, whoosh e legendas locais.\nSem nova tentativa paga automática. Autoriza uma geração?\n\nRoteiro: "+q.narrationText)){nxEcoStage("Cancelado, sem geração.");return;}
+          window.NX_PAID.explicit(30);
+          // Stable run ID for identical input even after reload; no automatic new paid run.
+          const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(signature))),b=>b.toString(16).padStart(2,"0")).join("");
+          let runId;try{runId=sessionStorage.getItem("nxEco:"+digest);}catch{}
+          if(!runId){runId=crypto.randomUUID();try{sessionStorage.setItem("nxEco:"+digest,runId);}catch{}}
+          s=nxEcoSession={signature,payload,runId,text:q.narrationText,lang,subStyle:inlineSubtitleStyle.value||"viral_yellow",mlContext:window.NX_ML_CONTEXT?.()};
+          if(reuseVoice)s.voice=new Blob([savedVoiceBuf],{type:"audio/wav"});
+        }else {
+          if(!window.confirm("Consultar ou concluir somente as etapas da produção já autorizada? Nenhuma etapa já reservada será enviada novamente."))return;
+          window.NX_PAID.explicit(30);
+        }
+        const obtain=async(step,key)=>{
+          const r=await callApi({...s.payload,runId:s.runId,task:step},45000,ctrl.signal);
+          const res=r[key]?r:await pollFalJob(r,st=>nxEcoStage("Processando "+(key==="videoUrl"?"vídeo":"voz")+" • "+st),ctrl.signal,{intervalMs:2000,maxMs:270000});
+          const url=res[key];if(!url)throw Error("Arquivo não localizado no resultado. Nenhuma nova geração automática.");
+          return await fetchMediaBlob(url);
+        };
+        if(!s.video){nxEcoStage("Gerando a única base cinematográfica autorizada.");const blob=await obtain("nx_economy_clip","videoUrl");s.video=new File([blob],"nexora-base-economica.mp4",{type:"video/mp4"});}
+        // Validate actual video dimensions and duration before spending on the voice.
+        const v=document.createElement("video"),u=URL.createObjectURL(s.video);
+        try{
+          v.preload="metadata";v.src=u;
+          await new Promise((resolve,reject)=>{if(v.readyState>=1){resolve();return;}const t=setTimeout(()=>reject(Error("Não foi possível validar a base.")),10000);v.onloadedmetadata=()=>{clearTimeout(t);resolve();};v.onerror=()=>{clearTimeout(t);reject(Error("Arquivo de vídeo inválido."));};});
+          if(!Number.isFinite(v.duration)||v.duration<9.99||v.duration>10.75||Math.abs(v.videoWidth/v.videoHeight-9/16)>.005)throw Error("A base não atende 9:16 e 10s. Baixe o arquivo existente; nenhuma voz nova será cobrada.");
+        }finally{v.removeAttribute("src");v.load();URL.revokeObjectURL(u);}
+        if(!s.voice){nxEcoStage("Gerando uma única narração paga do catálogo atual.");s.voice=await obtain("nx_economy_voice","audioUrl");}
+        if(!s.pace){nxEcoStage("Calibrando a narração localmente, sem nova API.");const original=s.voice;s.pace=await window.NX_VOICE_PACE.prepare(original,10,{dynamic:true});s.voice=s.pace.blob;}
+        if(s.pace.fits===false||!Number.isFinite(s.pace.duration)||s.pace.duration>10)throw Error("A fala não cabe em 10s após calibração. Baixe e revise a voz existente.");
+        nxEcoRecovery(s,"Vídeo e voz disponíveis. Finalize com legendas locais, trilha e whoosh aprovados sem gastar novos créditos.");
+      }catch(e){if(s)nxEcoRecovery(s,String(e?.message||e));else nxEcoStage(String(e?.message||e));}
+      finally{window.__nxEconomyRunning=false;window.NX_PAID.end();if(activeRunController===ctrl)activeRunController=null;setAllButtonsDisabled(false);}
+    }
+
     btnBuild.addEventListener("click", async () => {
+      return nxEconomyBuild(false); // NX_ECO_060: caminho antigo fica preservado, mas indisponível para novas produções.
+
       if (window.__nxHeroGenPromise) {
         stage.innerHTML = `<div class="err-msg">⏳ Aguarde o Hero PNG limpo de 1 única unidade terminar antes de gerar o vídeo.</div>`;
         return;
@@ -10737,6 +10842,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     function renderLabResultStage(out, session) {
       const fname = `nexora-legendado-${Math.round(out.sec)}s.${out.ext}`;
+      if(session.economySource)window.NX_ML_MARK?.(out?.videoUrl,session.mlContext,"video","Superprodução","Vídeo Superprodução Econômica");
       const styleNames = {
         viral_yellow: "Viral TikTok Shop (Amarelo Ouro)",
         tiktok_native: "Nativo TikTok (Caixinha Branca)",
@@ -10746,7 +10852,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       stage.innerHTML = `
         <video id="outPlayer" class="player-916" src="${out.videoUrl}" controls playsinline></video>
         <div class="dl-box">
-          <div class="dl-title">🧪 Vídeo Importado + Narração (${session.voiceLabel}) + ${styleNames[session.subStyle] || session.subStyle}</div>
+          <div class="dl-title">${session.economySource?"Superprodução Econômica":"Vídeo Importado"} + Narração (${session.voiceLabel}) + ${styleNames[session.subStyle] || session.subStyle}</div>
           <div class="dl-dna">🎙️ Motor: ${session.voiceEngine} • ${out.origAudioMixedOk ? "Áudio original mixado ✓" : "Sem áudio original"} • ${out.musicMixedOk ? "🎵 Trilha: "+out.musicLabel+" ✓" : "Sem trilha adicional"} • ${out.whooshCount?out.whooshCount+" eventos de whoosh • ":""}${out.sec.toFixed(1)}s • ${out.captionCount} blocos de legenda • ${out.label}</div>
           <div class="dl-grid">
             <button type="button" id="btnDlLabVideo" class="dl-btn main">⬇️ Baixar Vídeo Final com Voz &amp; Legenda (.${out.ext.toUpperCase()})</button>
@@ -10792,7 +10898,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             newPos,
             newSize,
             newOrigVol,
-            audioCtx, false, true, newMusicChoice, newFxMode
+            audioCtx, false, true, newMusicChoice, newFxMode, lastLabSession.economySource===true
           );
           lastLabSession.subStyle = newStyle;
           renderLabResultStage(out2, lastLabSession);
@@ -11313,6 +11419,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return fallbackName;
     };
     async function describeProductAuto(imageUrl, signal) {
+      return null; // NX_ECO_060: dados manuais ou importados validam o produto sem Vision pago.
       const visionImg = await prepareVisionImageForDescribe(imageUrl);
       let fallbackEnglish = "";
       for (let engIdx = 0; engIdx <= 3; engIdx++) {
@@ -12034,27 +12141,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // v5.5.1: disparo AUTOMÁTICO da higienização ao subir/importar qualquer foto (sem botão e sem etapa extra para o usuário)
     let nxAutoCleanTimer = null, nxAutoCleanSig = "";
     window.NX_AUTO_CLEAN_TRIGGER = function (dataUrl) {
-      if (window.__nxHookSkip || window.__NX_DISABLE_AUTO_6ANGLES__ || !dataUrl) return;
-      /* v8.5.3: higienização automática SÓ após gesto confiável recente e sem produção interrompida pendente; recarga/restauração de foto nunca gasta (a higienização roda como etapa da produção autorizada em Gerar) */
-      let nxRecPend = false; try { nxRecPend = Boolean(window.__nxV5ResumeRun || localStorage.getItem("nxV5ResumePersist")); } catch {}
-      if (nxRecPend || !(window.NX_PAID && window.NX_PAID.recent(90000))) { window.__nxAutoCleanDeferred = dataUrl; return; }
-      if (dataUrl === window.__nxHeroPngDataUrl || dataUrl === window.__nxHandCleanedSource) return; // já é o ativo higienizado
-      const sig = String(dataUrl.length) + ":" + String(dataUrl).slice(-48);
-      if (sig === nxAutoCleanSig && (window.__nxHandCleanState === "running" || window.__nxHandCleanState === "ok")) return; // mesma imagem (importação de link dispara várias vezes)
-      if (window.__nxHeroGenPromise && window.__nxHeroGenSig === sig) return;
-      nxAutoCleanSig = sig;
-      // nova foto: derruba o ativo anterior e qualquer cache que possa conter mão; o botão de gerar fica bloqueado até a limpeza terminar
-      try { window.NX_V5 && window.NX_V5.purgeHandCaches && window.NX_V5.purgeHandCaches(); } catch {}
-      window.__nxCleanAsset = null; window.__nxHeroCleanOk = false; window.__nxHandCleanState = "running"; window.NX_COMMERCIAL_NAME = ""; // foto nova = produto novo: descarta o nome comercial anterior
-      try { setAllButtonsDisabled(false); } catch {}
-      clearTimeout(nxAutoCleanTimer);
-      nxAutoCleanTimer = setTimeout(() => {
-        // só chega aqui para uma foto DIFERENTE da que está em andamento: a execução antiga é cancelada de forma silenciosa (nxIsCurrentRun)
-        try { if (window.__nxCleanFlight && window.__nxCleanFlight.sig !== sig && window.__nxCleanFlight.ctl) window.__nxCleanFlight.ctl.abort(); } catch {}
-        try { if (activeRunController) nxAbortRun("foto do produto trocada durante a execução"); } catch {}
-        window.__nxHeroGenPromise = null;
-        generateSingleHeroPng({ forceFresh: true, auto: true });
-      }, 450);
+      window.__nxAutoCleanDeferred=dataUrl;window.__nxHeroCleanOk=false;window.__nxHandCleanState="manual";
+      try{setAllButtonsDisabled(false);}catch{}
     };
 
     btnGen3Angles?.addEventListener("click", (ev) => {
@@ -17630,6 +17718,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   }
   let lastScriptAngle = "";
   async function fetchBackendScript(prod, sec) {
+    return ""; // roteiro local aprovado, sem LLM externo.
     try { if (typeof window.NX_ENSURE_COMMERCIAL_NAME === "function") prod = (await window.NX_ENSURE_COMMERCIAL_NAME(prod)) || prod; } catch {} // v5.6.2: nome comercial real do rótulo antes do roteiro
     if (!CFG.backendScript || backendScriptOff || typeof callApi !== "function") return "";
     const n = currentNiche();
@@ -17982,7 +18071,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const n = currentNiche();
     if (btn) {
       btn.disabled = false;
-      btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s) • Refinando IA...`;
+      btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s • local)`;
     }
 
     // 2) Refinamento inédito via IA (google/gemini-2.5-flash-lite via OpenRouter) sem travar a tela
