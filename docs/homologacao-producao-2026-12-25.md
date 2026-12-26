@@ -112,3 +112,5 @@ evidência real.
 - Padrão de síntese 1,20x dentro do limite existente. Provedores, vozes, preços e créditos preservados. Studio prepara áudio localmente: encurta pausas internas prolongadas e acelera por WSOLA (máximo 1,18x adicional, sem reamostragem da voz). Se exceder o limite, preserva original e bloqueia transferência incompatível; nenhuma síntese automática adicional.
 - Para Importar Vídeo: botão gratuito de calibrar uma narração já salva, prévia local e invalidação de legendas antigas quando mudam os bytes do áudio. Usa WAV PCM apenas quando modificado. Superprodução mantém o áudio original porque sua transcrição remota ainda depende da URL do provedor; não usa tempos antigos no áudio calibrado. Montagem estrita segue homologação de 10 s.
 - Homologação auditiva pendente no notebook; teste técnico de duração/continuidade não substitui a aprovação da voz, trilha e efeitos pelo usuário.
+
+- Ajuste solicitado após primeira escuta: ritmo local dinâmico de 1,07× para 1,12× (mais 4,67% em relação à calibração anterior). Mantidos limite 1,18×, pausas, meta 22 caracteres/s, voz paga e sincronização posterior. Homologação auditiva ainda depende do usuário.

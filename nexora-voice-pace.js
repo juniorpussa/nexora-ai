@@ -1,7 +1,7 @@
 /* NEXORA: local tempo calibration (speech only). No API, network, or provider changes. */
 (function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_VOICE_PACE=api;})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const DEFAULT_SPEED=1.20, MAX_LOCAL_RATE=1.18, DYNAMIC_RATE=1.07;
+const DEFAULT_SPEED=1.20, MAX_LOCAL_RATE=1.18, DYNAMIC_RATE=1.12;
 function charRange(sec){const d=Number(sec);const s=Number.isFinite(d)&&d>0?d:10;return {min:Math.round(s*21),target:Math.round(s*22),max:Math.round(s*23)};}
 function valid(ch,sr){if(!Array.isArray(ch)||!ch.length||ch.length>2||!Number.isFinite(sr)||sr<8000||sr>96000||ch[0].length<sr*.1||ch[0].length>sr*60||ch.some(c=>!(c instanceof Float32Array)||c.length!==ch[0].length))throw Error("Áudio local inválido para calibrar.");}
 function shortenPauses(ch,sr){
