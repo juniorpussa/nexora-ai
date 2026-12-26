@@ -15,6 +15,17 @@
     ready: false,
   };
 
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  function safeCheckoutUrl(value) {
+    try {
+      const u = new URL(value);
+      return u.protocol === "https:" && u.hostname === "checkout.stripe.com" && !u.username && !u.password && !u.port ? u.href : "";
+    } catch (_) { return ""; }
+  }
+
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       if (window.supabase && typeof window.supabase.createClient === "function") {
@@ -506,7 +517,7 @@
     buttons.forEach((b) => { b.disabled = true; });
     const oldText = triggerBtn ? triggerBtn.textContent : "";
     if (triggerBtn) triggerBtn.textContent = "Gerando link...";
-    if (fb) fb.innerHTML = `<div class="nx-alert-ok">Conectando ao Mercado Pago com segurança...</div>`;
+    if (fb) fb.innerHTML = `<div class="nx-alert-ok">Conectando ao Stripe com segurança...</div>`;
 
     try {
       const res = await fetch("/api/checkout", {
@@ -518,11 +529,11 @@
         body: JSON.stringify({ packageId }),
       });
       const data = await res.json().catch(() => ({}));
-      const payUrl = data?.checkoutUrl || data?.init_point || data?.url;
+      const payUrl = safeCheckoutUrl(data?.checkoutUrl || data?.init_point || data?.url);
 
       if (!res.ok || !payUrl) {
         if (fb) {
-          fb.innerHTML = `<div class="nx-alert-err">${data?.error || "Não foi possível abrir o checkout do Mercado Pago."}</div>`;
+          fb.innerHTML = `<div class="nx-alert-err">${escapeHtml(data?.error || "Não foi possível abrir o checkout seguro.")}</div>`;
         }
         buttons.forEach((b) => { b.disabled = false; });
         if (triggerBtn) triggerBtn.textContent = oldText;
@@ -530,12 +541,12 @@
       }
 
       if (fb) {
-        fb.innerHTML = `<div class="nx-alert-ok">Redirecionando para o pagamento seguro do Mercado Pago...</div>`;
+        fb.innerHTML = `<div class="nx-alert-ok">Redirecionando para o pagamento seguro do Stripe...</div>`;
       }
       window.location.href = payUrl;
     } catch (err) {
       if (fb) {
-        fb.innerHTML = `<div class="nx-alert-err">${err?.message || "Erro de rede ao iniciar pagamento."}</div>`;
+        fb.innerHTML = `<div class="nx-alert-err">${escapeHtml(err?.message || "Erro de rede ao iniciar pagamento.")}</div>`;
       }
       buttons.forEach((b) => { b.disabled = false; });
       if (triggerBtn) triggerBtn.textContent = oldText;
@@ -544,52 +555,35 @@
 
   function handlePaymentReturnBanner() {
     try {
-      const params = new URLSearchParams(window.location.search || "");
-      const status = params.get("pagamento");
-      if (!status) return;
-
-      window.history.replaceState({}, document.title, window.location.pathname);
-
-      if (status === "aprovado") {
-        setTimeout(async () => {
-          await refreshProfileFromServer();
-          openModal(`
-            <div class="nx-modal-header">
-              <h3 class="nx-modal-title">Pagamento Aprovado!</h3>
-              <button type="button" class="nx-nav-btn" onclick="window.NexoraSaas.closeModal()">Fechar</button>
-            </div>
-            <div class="nx-alert-ok">
-              Seu pagamento foi confirmado! Seus créditos já foram liberados ou estão sendo atualizados no seu saldo.
-            </div>
-            <p class="nx-modal-subtitle">
-              Saldo atual: <strong style="color:#fde68a;">${state.credits ?? "--"} créditos</strong>
-            </p>
-            <button type="button" class="nx-nav-btn nx-nav-btn-primary" style="width:100%;padding:12px;" onclick="window.NexoraSaas.closeModal()">
-              Voltar ao Estúdio
-            </button>
-          `);
-        }, 1200);
-      } else if (status === "pendente") {
-        openModal(`
-          <div class="nx-modal-header">
-            <h3 class="nx-modal-title">Pagamento em Análise</h3>
-            <button type="button" class="nx-nav-btn" onclick="window.NexoraSaas.closeModal()">Fechar</button>
-          </div>
-          <div class="nx-alert-ok">
-            Assim que o Mercado Pago confirmar o pagamento, seus créditos serão adicionados automaticamente à sua conta.
-          </div>
-        `);
-      } else if (status === "cancelado") {
-        openModal(`
-          <div class="nx-modal-header">
-            <h3 class="nx-modal-title">Pagamento Não Concluído</h3>
-            <button type="button" class="nx-nav-btn" onclick="window.NexoraSaas.closeModal()">Fechar</button>
-          </div>
-          <div class="nx-alert-err">
-            O pagamento foi cancelado ou não finalizado. Você pode tentar novamente quando quiser.
-          </div>
-        `);
-      }
+      const url = new URL(window.location.href);
+      const status = url.searchParams.get("payment") || url.searchParams.get("pagamento");
+      if (!status || !["success","cancelled","aprovado","pendente","cancelado"].includes(status)) return;
+      url.searchParams.delete("payment");
+      url.searchParams.delete("pagamento");
+      url.searchParams.delete("session_id");
+      window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+      const cancelled = ["cancelled","cancelado"].includes(status);
+      openModal(`
+        <div class="nx-modal-header">
+          <h3 class="nx-modal-title">${cancelled ? "Pagamento não concluído" : "Aguardando confirmação do pagamento"}</h3>
+          <button type="button" class="nx-nav-btn" onclick="window.NexoraSaas.closeModal()">Fechar</button>
+        </div>
+        <div class="${cancelled ? "nx-alert-err" : "nx-alert-ok"}">${cancelled
+          ? "O checkout foi interrompido. Nenhuma liberação de créditos é presumida."
+          : "A Stripe confirma o pagamento ao servidor. Confira seu saldo e extrato; retornar desta página não comprova pagamento."}</div>
+        <button type="button" id="nxPaymentRefresh" class="nx-nav-btn" style="width:100%;padding:12px;">Atualizar saldo</button>
+        <p id="nxPaymentBalance" role="status"></p>
+      `);
+      const refresh = async () => {
+        const el = document.getElementById("nxPaymentBalance");
+        if (!el) return;
+        try {
+          const data = await refreshProfileFromServer();
+          el.textContent = data?.user ? "Saldo registrado: " + state.credits + " créditos. Consulte seu extrato." : "Entre na conta para conferir o saldo.";
+        } catch (_) { el.textContent = "Não foi possível consultar o saldo. Tente novamente."; }
+      };
+      document.getElementById("nxPaymentRefresh")?.addEventListener("click", refresh);
+      void refresh();
     } catch (_) {}
   }
 
@@ -681,14 +675,25 @@
           : await sb.auth.signInWithPassword({ email, password });
 
         if (authResp.error) {
-          fb.innerHTML = `<div class="nx-alert-err">${authResp.error.message}</div>`;
+          fb.innerHTML = `<div class="nx-alert-err">${escapeHtml(authResp.error.message)}</div>`;
           return;
         }
         state.session = authResp.data.session;
-        await refreshProfileFromServer();
+        if (isRegister && !state.session) {
+          fb.textContent = "Confira seu e-mail para confirmar a conta antes de entrar.";
+          return;
+        }
+        if (!await refreshProfileFromServer()) {
+          fb.textContent = "Não foi possível confirmar sua sessão. Tente entrar novamente.";
+          return;
+        }
         closeModal();
+        // Explicit login opens the presentation; the Studio entry remains a separate gesture.
+        try { sessionStorage.removeItem("nxStudioEntered"); } catch (_) {}
+        const presentation = document.querySelector("#nxExecBtnPresentation") || [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Apresentação");
+        if (presentation) presentation.click();
       } catch (err) {
-        fb.innerHTML = `<div class="nx-alert-err">${err?.message || "Erro ao acessar conta."}</div>`;
+        fb.innerHTML = `<div class="nx-alert-err">${escapeHtml(err?.message || "Erro ao acessar conta.")}</div>`;
       }
     };
   }
@@ -702,7 +707,7 @@
   async function handleLogout() {
     try {
       const sb = state.sb || (await initSupabaseClient()); // o cliente pode ainda não ter inicializado quando o usuário clica em Sair
-      if (sb) await sb.auth.signOut();
+      if (sb) await sb.auth.signOut({scope:"local"});
     } catch (_) {}
     purgeStoredSession(); // mesmo que o signOut falhe (rede/401), a sessão local é encerrada
     state.session = null;
@@ -779,8 +784,8 @@
             return `
               <div class="nx-plan-option">
                 <div>
-                  <strong style="color:#f8fafc;">${item.description || item.task || "Movimentação"}</strong><br/>
-                  <span style="font-size:12px;color:#94a3b8;">Saldo após: ${item.balance_after ?? "--"} créditos</span>
+                  <strong style="color:#f8fafc;">${escapeHtml(item.description || item.task || "Movimentação")}</strong><br/>
+                  <span style="font-size:12px;color:#94a3b8;">Saldo após: ${escapeHtml(item.balance_after ?? "--")} créditos</span>
                 </div>
                 <strong style="font-size:14px;color:${col};">${sign}</strong>
               </div>
@@ -803,7 +808,7 @@
     if (!state.session || !state.isAdmin) return;
     await refreshProfileFromServer();
     const opts = state.adminUsers
-      .map((u) => `<option value="${u.id}">${u.email} — ${u.credits ?? 0} créditos (${u.plan_name || "Plano"})</option>`)
+      .map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.email)} — ${escapeHtml(u.credits ?? 0)} créditos (${escapeHtml(u.plan_name || "Plano")})</option>`)
       .join("");
 
     openModal(`
@@ -843,11 +848,11 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        fb.innerHTML = `<div class="nx-alert-err">${data.error || "Erro ao salvar."}</div>`;
+        fb.innerHTML = `<div class="nx-alert-err">${escapeHtml(data.error || "Erro ao salvar.")}</div>`;
         return;
       }
       await refreshProfileFromServer();
-      fb.innerHTML = `<div class="nx-alert-ok">Atualizado com sucesso! Novo saldo: ${data.newBalance} créditos.</div>`;
+      fb.innerHTML = `<div class="nx-alert-ok">Atualizado com sucesso! Novo saldo: ${escapeHtml(data.newBalance)} créditos.</div>`;
     };
   }
 
@@ -857,16 +862,16 @@
     const origFetch = window.fetch.bind(window);
 
     window.fetch = async function (input, init = {}) {
-      const urlStr = typeof input === "string" ? input : input?.url || "";
-      const isGen = urlStr.includes("/api/generate");
-      const isMe = urlStr.includes("/api/me");
-      const isCheckout = urlStr.includes("/api/checkout");
+      let target;
+      try { target = new URL(typeof input === "string" || input instanceof URL ? input : input?.url, window.location.href); } catch (_) {}
+      const sameOrigin = target?.origin === window.location.origin;
+      const isGen = sameOrigin && target.pathname === "/api/generate";
+      const isMe = sameOrigin && target.pathname === "/api/me";
+      const isCheckout = sameOrigin && target.pathname === "/api/checkout";
 
       if ((isGen || isMe || isCheckout) && state.session?.access_token) {
-        const headers = new Headers(init.headers || {});
-        if (!headers.has("Authorization")) {
-          headers.set("Authorization", `Bearer ${state.session.access_token}`);
-        }
+        const headers = new Headers(init.headers ?? (input instanceof Request ? input.headers : undefined));
+        if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${state.session.access_token}`);
         init = { ...init, headers };
       }
 
@@ -899,7 +904,7 @@
         }
         sb.auth.onAuthStateChange(async (_evt, newSess) => {
           state.session = newSess || null;
-          if (state.session) await refreshProfileFromServer();
+          if (state.session) setTimeout(() => { void refreshProfileFromServer().catch(() => {}); }, 0);
           else {
             if (_evt === "SIGNED_OUT") purgeStoredSession();
             state.user = null;
