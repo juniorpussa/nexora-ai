@@ -17,7 +17,7 @@ assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));asse
 const html=fs.readFileSync("index.html","utf8");
 assert.match(html,/await renderImported10sMp4\(vid, rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
-assert.match(html,/nexora-import-10s\.js\?v=7/);
+assert.match(html,/nexora-import-10s\.js\?v=8/);
 assert.match(html,/inspectExactMp4\?\.\(videoArrayBuf/);
 assert.match(html,/MP4 original \(sem recodificação\)/);
 assert.match(html,/new Blob\(\[videoArrayBuf\],\{type:"video\/mp4"\}\)/);
@@ -175,3 +175,37 @@ const wav=musicFixture(.418,t=>Math.sin(t*100)*.4); // mocked decoded samples; n
  await assert.rejects(q.loadWhoosh(mock,null,async()=>({ok:false})),/indisponível/);
  console.log("Legenda sem repetições, 45px, centralização e novo efeito separado: lógica verificada.");
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// One approved compositor for all four Superprodução durations.
+// Synthetic buffers only: no voice/music provider is called.
+for(const dur of [10,15,20,30]){
+  const sr=1000, data=new Float32Array(sr*(dur+1)).fill(.15);
+  const track={numberOfChannels:1,sampleRate:sr,duration:dur+1,getChannelData:()=>data};
+  const plan=q.planMusic(track,dur-1,dur);
+  assert.equal(plan.offset,0);
+  assert.ok(plan.duckGain<plan.fullGain);
+  const end=dur-.2;
+  const real=[{text:"Clique",timestamp:[end-.6,end-.4]},{text:"agora",timestamp:[end-.3,end]}];
+  const aligned=q.captionTimes(real,1,0,0,dur);
+  const blocks=q.captions(aligned,"Clique agora",dur,new Set(["CLIQUE"]),norm,dur);
+  assert.equal(q.captionFrame(blocks,end-.1,dur).words[0].text,"agora");
+  assert.equal(q.captionFrame(blocks,end+.05,dur),null);
+  assert.equal(q.captionFrame(blocks,dur,dur),null);
+  assert.deepEqual(q.timelineWhooshes([{start:0},{start:1.31},{start:dur-.6}],dur),[0,40/30,Math.ceil((dur-.6)*30-1e-8)/30]);
+  const schedule=[];
+  const fxCtx={createBufferSource:()=>({connect(){},start:(...args)=>schedule.push(args)}),createGain:()=>({connect(){},gain:{value:0}})};
+  q.scheduleWhoosh(fxCtx,{}, {buffer:{duration:q.WHOOSH_DURATION},gain:.2}, [0,dur-.6],dur);
+  assert.deepEqual(schedule,[[0,0,q.WHOOSH_DURATION],[dur-.6,0,q.WHOOSH_DURATION]]);
+}
+assert.throws(()=>q.captionTimes([{text:"a",timestamp:[0,null]}],1,0,0,10));
+assert.throws(()=>q.captionTimes([{text:"a",timestamp:[9.9,10.1]}],1,0,0,10));
+assert.throws(()=>q.timelineWhooshes([{start:0},{start:0}],10));
+const master=html.slice(html.indexOf("async function mixMasterAudioOffline("),html.indexOf("async function pickSupportedWebCodecsVideoConfig("));
+assert.match(master,/q\.loadWhoosh\(/);assert.match(master,/q\.scheduleWhoosh\(/);
+assert.match(master,/q\.scheduleMusic\(/);assert.doesNotMatch(master,/scheduleTvWhoosh|scheduleSubtleWhoosh|submit_music|Math\.random/);
+const rendering=html.slice(html.indexOf("async function renderHollywoodMaster("),html.indexOf("async function remixLastSession("));
+assert.match(rendering,/q\.captionTimes\(/);assert.match(rendering,/NX_IMPORT_10S\.drawCaption\(/);
+assert.doesNotMatch(rendering,/holdWords|buildWordTimingsFromWhisperOrEstimate/);
+assert.match(html,/NX_LOCAL_CAPTION\.request\(audioBlob,"pt"\)/);
+assert.match(html,/nxPreparedVoiceBuffers\.add\(exact\)/);
+console.log("Superprodução 10/15/20/30s: tempos válidos, última legenda sem repetição, trilha e whoosh compartilhados, transferência da voz calibrada; testes de contrato.");

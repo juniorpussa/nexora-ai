@@ -22,7 +22,7 @@
        !Number.isFinite(duration)||Math.abs(duration-SEC)>1/FPS||
        width!==WIDTH||height!==HEIGHT)throw Error("MP4 não atingiu o padrão técnico de 10 s, Full HD, 300 quadros e áudio.");
   }
-  function captions(chunks,script,voiceDuration,ctaWords,norm){
+  function captions(chunks,script,voiceDuration,ctaWords,norm,duration=SEC){
     // The spelling lock may not fabricate timecodes or silently caption a different script.
     const words=String(script||"").replace(/[—–]/g," ").trim().split(/\s+/).filter(w=>norm(w));
     const spoken=Array.isArray(chunks)?chunks:[];
@@ -34,7 +34,7 @@
     function flush(){if(current.length){blocks.push({start:current[0].start,end:Math.max(...current.map(w=>w.end)),words:current});current=[];}}
     for(let i=0;i<words.length;i++){
       const t=spoken[i].timestamp;
-      if(!Array.isArray(t)||t.length!==2||!t.every(Number.isFinite)||t[0]<previous||t[0]<0||t[1]<=t[0]||t[1]>Math.min(SEC,voiceDuration)+0.0001)
+      if(!Array.isArray(t)||t.length!==2||!t.every(Number.isFinite)||t[0]<previous||t[0]<0||t[1]<=t[0]||t[1]>Math.min(duration,voiceDuration)+0.0001)
         throw Error("Tempo de legenda fora da narração original.");
       previous=t[0];
       if(current.length>=2||current.length>=1&&(current.map(w=>w.text).join(" ").length+1+words[i].length>20||t[0]-current.at(-1).end>0.10))flush();
@@ -196,8 +196,8 @@
   const CAPTION_SAFE=Object.freeze({left:0.18,right:0.18,centerY:0.67});
   // Draw exactly one audible word at a time. No invisible future word reserves
   // width, no previous word reappears after a newer onset, no CTA end hold.
-  function captionFrame(blocks,time){
-    if(!blocks?.length||!Number.isFinite(time)||time<0||time>=SEC)return null;
+  function captionFrame(blocks,time,duration=SEC){
+    if(!blocks?.length||!Number.isFinite(time)||time<0||time>=duration)return null;
     let latest=null;
     for(const b of blocks)for(const w of b.words){
       if(w.start>time)break;
@@ -205,9 +205,9 @@
     }
     return latest&&time<latest.end?{start:latest.start,end:latest.end,words:[latest]}:null;
   }
-  function drawCaption(ctx,width,height,blocks,time,style,size){
+  function drawCaption(ctx,width,height,blocks,time,style,size,duration=SEC){
     if(!style||style==="none")return;
-    const b=captionFrame(blocks,time);
+    const b=captionFrame(blocks,time,duration);
     if(!b)return;
     const u=width/WIDTH, native=style==="tiktok_native",pill=style==="capcut_pill";
     const words=b.words.map(w=>({...w,label:native?w.text:w.text.toUpperCase()}));
@@ -262,13 +262,14 @@
       }
     }finally{ctx.restore();}
   }
-  function planMusic(buffer,voiceEnd){
+  function planMusic(buffer,voiceEnd,duration=SEC){
+    if(![10,15,20,30].includes(duration))throw Error("Duração de pós-produção não suportada.");
     if(!buffer||!Number.isFinite(buffer.sampleRate)||buffer.sampleRate<=0||
        !Number.isInteger(buffer.numberOfChannels)||buffer.numberOfChannels<1||
-       !Number.isFinite(buffer.duration)||buffer.duration<SEC)throw Error("A trilha não cobre 10 segundos.");
+       !Number.isFinite(buffer.duration)||buffer.duration<duration)throw Error("A trilha não cobre "+duration+" segundos.");
     const sr=buffer.sampleRate,channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
     const win=Math.round(sr),extent=Math.min(...channels.map(c=>c.length)),windows=Math.min(Math.floor(extent/win),40),stats=[];
-    if(windows<SEC)throw Error("A trilha não cobre 10 segundos.");
+    if(windows<duration)throw Error("A trilha não cobre "+duration+" segundos.");
     for(let i=0;i<windows;i++){
       let sum=0,peak=0,n=0;
       for(const c of channels)for(let j=i*win;j<(i+1)*win;j+=4){
@@ -278,30 +279,30 @@
       stats.push({power:sum/n,peak});
     }
     let best=null;
-    for(let i=0;i+SEC<=windows;i++){
-      const part=stats.slice(i,i+SEC),min=Math.min(...part.map(x=>x.power)),rms=Math.sqrt(part.reduce((a,x)=>a+x.power,0)/SEC),peak=Math.max(...part.map(x=>x.peak));
+    for(let i=0;i+duration<=windows;i++){
+      const part=stats.slice(i,i+duration),min=Math.min(...part.map(x=>x.power)),rms=Math.sqrt(part.reduce((a,x)=>a+x.power,0)/duration),peak=Math.max(...part.map(x=>x.peak));
       if(min<10**(-42/10)||rms<0.008||peak<0.01)continue;
       best={offset:i,rms,peak};break;
     }
-    if(!best)throw Error("A trilha selecionada não tem 10 segundos contínuos de áudio audível. Escolha outra.");
+    if(!best)throw Error("A trilha selecionada não tem "+duration+" segundos contínuos de áudio audível. Escolha outra.");
     const fullGain=MUSIC_REDUCTION*Math.min(0.8,10**(-18/20)/best.rms,0.65/best.peak);
-    const end=Number.isFinite(voiceEnd)?Math.max(0,Math.min(SEC,voiceEnd)):SEC;
+    const end=Number.isFinite(voiceEnd)?Math.max(0,Math.min(duration,voiceEnd)):duration;
     return {...best,fullGain,duckGain:fullGain*0.71,voiceEnd:end};
   }
-  async function loadMusic(ctx,choice,signal,fetcher=fetch){
+  async function loadMusic(ctx,choice,signal,fetcher=fetch,duration=SEC){
     if(choice==="none")return null;
     if(!Object.prototype.hasOwnProperty.call(MUSIC_CHOICES,choice))throw Error("Trilha não cadastrada.");
     const track=MUSIC_CHOICES[choice];
     const response=await fetcher(track.file,{signal,cache:"force-cache"});
     if(!response.ok||String(response.headers.get("content-type")||"").includes("text/html"))throw Error("Trilha local indisponível. Escolha outra ou desative a trilha adicional.");
     const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
-    planMusic(buffer,SEC);
+    planMusic(buffer,duration,duration);
     return {buffer,label:track.label};
   }
-  function scheduleMusic(ctx,dest,music,voiceEnd){
-    const p=planMusic(music.buffer,voiceEnd),src=ctx.createBufferSource(),g=ctx.createGain();
+  function scheduleMusic(ctx,dest,music,voiceEnd,duration=SEC){
+    const p=planMusic(music.buffer,voiceEnd,duration),src=ctx.createBufferSource(),g=ctx.createGain();
     src.buffer=music.buffer;src.connect(g);g.connect(dest);
-    const tail=SEC-0.40,initial=p.voiceEnd>0?p.duckGain:p.fullGain;
+    const tail=duration-0.40,initial=p.voiceEnd>0?p.duckGain:p.fullGain;
     g.gain.setValueAtTime(0,0);
     g.gain.linearRampToValueAtTime(initial,0.025);
     const hold=p.voiceEnd>=tail?p.duckGain:p.fullGain;
@@ -310,8 +311,8 @@
       g.gain.linearRampToValueAtTime(p.fullGain,Math.min(tail,p.voiceEnd+0.22));
     }
     g.gain.linearRampToValueAtTime(hold,tail);
-    g.gain.linearRampToValueAtTime(0,SEC);
-    src.start(0,p.offset,SEC);
+    g.gain.linearRampToValueAtTime(0,duration);
+    src.start(0,p.offset,duration);
     return p;
   }
   const WHOOSH_FILE="./assets/whoosh-capcut-1213.wav";
@@ -357,14 +358,39 @@
     if(peak<.01||!Number.isFinite(rms)||rms<.001)throw Error("Whoosh aprovado silencioso.");
     return {buffer,gain:Math.min(WHOOSH_RMS/rms,WHOOSH_PEAK/peak)};
   }
-  function scheduleWhoosh(ctx,dest,whoosh,times){
+  function scheduleWhoosh(ctx,dest,whoosh,times,duration=SEC){
     for(const time of times){
       const src=ctx.createBufferSource(),g=ctx.createGain();
       src.buffer=whoosh.buffer;g.gain.value=whoosh.gain;src.connect(g);g.connect(dest);
-      src.start(time,0,Math.min(whoosh.buffer.duration,SEC-time));
+      src.start(time,0,Math.min(whoosh.buffer.duration,duration-time));
     }
     return times.length;
   }
-  const api={SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
+  // Superprodução: use the very same frame grid as the visual compositor
+  // (frame f displays the segment containing f/FPS). Never synthesize variants.
+  function timelineWhooshes(segments,duration,offset=0){
+    if(![10,15,20,30].includes(duration)||!Array.isArray(segments)||!segments.length)throw Error("Timeline de cortes inválida.");
+    const picks=[];
+    for(let i=0;i<segments.length;i++){
+      const start=Number(segments[i]?.start);
+      if(!Number.isFinite(start)||start<0||start>=duration||(i&&start<=segments[i-1].start))throw Error("Cortes fora da timeline.");
+      const frame=Math.ceil(start*FPS-1e-8);
+      const time=Math.max(0,frame/FPS+offset);
+      if(time+WHOOSH_DURATION>duration||picks.length&&time-picks.at(-1)<0.50)continue;
+      picks.push(time);
+    }
+    return picks;
+  }
+  function captionTimes(chunks,rate,offset,trim,duration){
+    if(!Array.isArray(chunks)||!chunks.length||!Number.isFinite(rate)||rate<=0||!Number.isFinite(offset)||offset<0||!Number.isFinite(trim)||trim<0)throw Error("Sincronize a narração antes de montar. Nenhum tempo estimado será usado.");
+    return chunks.map(c=>{
+      const ts=c?.timestamp;
+      if(!Array.isArray(ts)||ts.length!==2||!ts.every(Number.isFinite)||ts[0]<0||ts[1]<=ts[0]||ts[1]<=trim)throw Error("O reconhecimento não contém tempos reais válidos.");
+      const start=offset+Math.max(0,ts[0]-trim)/rate,end=offset+(ts[1]-trim)/rate;
+      if(end>duration+0.0001)throw Error("A legenda ultrapassa a duração do vídeo. Revise a narração antes de exportar.");
+      return {...c,timestamp:[start,end]};
+    });
+  }
+  const api={timelineWhooshes,captionTimes,SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);
