@@ -10995,7 +10995,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       document.getElementById("labVoiceReady").textContent=labVoiceFileInput.files[0]?"Narração selecionada.":"Nenhuma narração selecionada.";
       labSyncStatus.textContent="Sincronize as legendas para esta narração.";
     });
-    labVoiceScript.addEventListener("input", () => {labLocalCaptionDoc=null;labSyncStatus.textContent="Confira e sincronize as legendas para o roteiro atual.";});
+    labVoiceScript.addEventListener("input", () => {
+      if(labVoiceFileInput.files[0] && labLocalCaptionDoc){
+        // Word timestamps belong to the immutable audio, not to edited text. The renderer verifies wording.
+        labSyncStatus.textContent="Roteiro alterado. Confira com a fala; a montagem validará a transcrição local.";
+      }else{
+        labLocalCaptionDoc=null;labSyncStatus.textContent="Confira e sincronize as legendas para o roteiro atual.";
+      }
+    });
     document.getElementById("labCaptionLanguage").addEventListener("change",()=>{labLocalCaptionDoc=null;labCaptionFileInput.value="";labSyncStatus.textContent="Sincronize no idioma selecionado.";});
     document.getElementById("btnLabSyncLocal")?.addEventListener("click",async () => {
       if(activeRunController)return;
@@ -11010,7 +11017,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const doc=await window.NX_LOCAL_CAPTION.request(source,language);
         if(source!==getLabVoiceSource()||scriptAtStart!==labVoiceScript.value.trim()||language!==document.getElementById("labCaptionLanguage").value)throw Error("A narração mudou. Sincronize novamente.");
         labLocalCaptionDoc=doc;labCaptionFileInput.value="";
-        labSyncStatus.textContent=doc.chunks.length+" palavras sincronizadas. Nenhuma API de legenda.";
+        // A saved audio file may have no written script. Use only the actual local recognition.
+        if(!scriptAtStart && labVoiceFileInput.files[0]){
+          labVoiceScript.value=doc.chunks.map(c=>c.text.trim()).join(" ");
+          updateLabCharUI();
+        }
+        labSyncStatus.textContent=doc.chunks.length+" palavras sincronizadas. Confira o roteiro. Nenhuma API de legenda.";
       } catch(e){labSyncStatus.textContent=e.message;}
       finally{btn.disabled=false;}
     });
@@ -11026,11 +11038,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if(!source){stage.textContent="Selecione a narração existente. Nenhuma voz será gerada automaticamente.";return;}
       const sourceVideo=importedLabFile, sourceVideoBytes=importedLabArrayBuf;
       const sourceCaption=labCaptionFileInput.files[0]||labLocalCaptionDoc;
-      const scriptText = labVoiceScript.value.trim();
-      if (!scriptText) {
-        stage.innerHTML = `<div class="err-msg">Informe o texto exato da narração existente, no idioma escolhido.</div>`;
-        return;
-      }
+      let scriptText = labVoiceScript.value.trim();
 
       const voiceLabel = labStudioVoice ? labStudioVoice.label : "Narração original importada";
       const voiceEngine=labStudioVoice ? labStudioVoice.engine+" + sincronização local" : "Áudio existente + sincronização local";
@@ -11072,6 +11080,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (local.duration > 10) throw Error("Use uma narração que caiba no vídeo original.");
         const voiceArrayBuf = local.bytes;
         const whisperChunks = local.chunks;
+        if(!scriptText && whisperChunks?.length){
+          scriptText=whisperChunks.map(c=>c.text.trim()).join(" ");
+        }
+        if(subStyle!=="none"&&!scriptText)throw Error("Informe o texto exato da narração existente.");
 
         clearInterval(uiClock); uiClock = null;
 

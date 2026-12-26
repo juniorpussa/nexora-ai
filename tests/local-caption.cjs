@@ -30,3 +30,16 @@ const bridge=fs.readFileSync(require("node:path").join(__dirname,"../nexora-loca
 assert.match(bridge,/event.origin!==LOCAL\|\|event.source!==popup\|\|event.data\?\.nonce!==nonce/);
 assert.match(bridge,/popup.postMessage\(\{type:"nx-caption-input",nonce,blob:voice,language\},LOCAL\)/);
 console.log("Ponte da voz original: transferência do Blob e sincronização local isoladas do provedor de síntese.");
+
+// Empty script is populated from the validated local words; a supplied script is preserved.
+const vm=require("node:vm");
+const fillCode=sync.match(/if\(!scriptAtStart && labVoiceFileInput\.files\[0\]\)\{[\s\S]*?\n        \}/)?.[0];
+assert.ok(fillCode);
+for(const [scriptAtStart,uploaded,expected,updates] of [["",true,"Olá agora",1],["Roteiro original",true,"Roteiro original",0],["Roteiro do Studio",false,"Roteiro do Studio",0],["",false,"",0]]){
+  const labVoiceScript={value:scriptAtStart};let calls=0;
+  vm.runInNewContext(fillCode,{scriptAtStart,labVoiceFileInput:{files:uploaded?[{}]:[]},labVoiceScript,doc,updateLabCharUI:()=>calls++});
+  assert.equal(labVoiceScript.value,expected);assert.equal(calls,updates);
+}
+assert.match(lab,/if\(!scriptText && whisperChunks\?\.length\)/);
+assert.match(lab,/subStyle!=="none"&&!scriptText/);
+console.log("Preenchimento pelo áudio real: quatro casos aprovados; roteiro original preservado.");
