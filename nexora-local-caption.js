@@ -1,4 +1,4 @@
-/* Local caption contract: no API, no replacement voice, no silent fallback. */
+/* Caption contract: local audio, verified word timestamps, no paid API or replacement voice. */
 (function (root) {
   "use strict";
   const audioLimit = 20 * 1024 * 1024;
@@ -34,13 +34,13 @@
     let chunks = null;
     if (requireCaptions) {
       if (!captionFile || (captionFile instanceof Blob && (!captionFile.size || captionFile.size > 1024 * 1024)))
-        throw Error("Sincronize as legendas no motor Faster-Whisper local.");
+        throw Error("Sincronize as legendas no navegador ou no motor local.");
       const hash = await audioHash(bytes);
       chunks = validate(captionFile instanceof Blob ? JSON.parse(await captionFile.text()) : captionFile, hash, decoded.duration);
     }
     return {bytes, chunks, duration: decoded.duration};
   }
-  function request(voice,language="pt") {
+  function requestLocal(voice,language="pt") {
     const LOCAL="http://127.0.0.1:8765";
     if (!(voice instanceof Blob) || !voice.size || voice.size > audioLimit || !["pt","en","es"].includes(language))
       return Promise.reject(Error("Narração inválida."));
@@ -74,7 +74,89 @@
       timer=root.setTimeout(()=>finish(Error("Motor local indisponível. Nenhuma API paga acionada.")),10000);
     });
   }
-  const api = {validate, load, request};
+  // The ASR worker is same-origin; the model/runtime are pinned public assets.
+  // Only model downloads leave the device. The decoded speech stays in this worker.
+  let worker=null, pending=null, seq=0, ready=false;
+  const workerUrl="./nexora-caption-worker.js?v=2";
+  function resetWorker(error) {
+    const job=pending;pending=null;ready=false;
+    if(worker){worker.terminate();worker=null;}
+    if(job){root.clearTimeout(job.timer);job.cleanup();job.reject(error);}
+  }
+  function callWorker(type, args={}, options={}) {
+    if(pending)return Promise.reject(Error("Já existe uma sincronização em andamento."));
+    if(options.signal?.aborted)return Promise.reject(Error("Sincronização cancelada."));
+    if(typeof root.Worker!=="function")return Promise.reject(Error("Reconhecimento no navegador indisponível neste dispositivo. Use um JSON verificado ou o motor instalado."));
+    try {
+      if(!worker) {
+        worker=new root.Worker(workerUrl,{type:"module"});
+        worker.onerror=()=>resetWorker(Error("Modelo de legenda indisponível neste navegador. Nenhuma API paga acionada."));
+        worker.onmessageerror=()=>resetWorker(Error("Resposta do motor de legenda inválida."));
+        worker.onmessage=({data:m})=>{
+          const job=pending;
+          if(!job||m?.id!==job.id)return;
+          if(m.type==="progress"){try{job.progress?.(String(m.message||"Preparando a legenda…"));}catch{}return;}
+          if(m.type==="error"){resetWorker(Error(String(m.message||"Reconhecimento não concluído.")));return;}
+          if(m.type!=="result")return;
+          pending=null;root.clearTimeout(job.timer);job.cleanup();
+          if(job.type==="prepare")ready=true;
+          job.resolve(m.result);
+        };
+      }
+    }catch(e){return Promise.reject(Error("Não foi possível iniciar o reconhecimento no navegador."));}
+    return new Promise((resolve,reject)=>{
+      const id=++seq;
+      const abort=()=>resetWorker(Error("Sincronização cancelada."));
+      const cleanup=()=>options.signal?.removeEventListener("abort",abort);
+      const timer=root.setTimeout(()=>resetWorker(Error("Tempo de reconhecimento excedido. Arquivos preservados; nenhuma nova cobrança.")),300000);
+      pending={id,type,resolve,reject,timer,cleanup,progress:options.onProgress};
+      options.signal?.addEventListener("abort",abort,{once:true});
+      if(options.signal?.aborted){abort();return;}
+      try {worker.postMessage({id,type,...args},args.audio?[args.audio.buffer]:[]);}
+      catch(e){resetWorker(Error("Não foi possível enviar o áudio ao motor do navegador."));}
+    });
+  }
+  function mode(){return root.document?.getElementById("nxCaptionEngine")?.value==="installed"?"installed":"browser";}
+  async function prepare(options={}) {
+    if((options.mode||mode())==="installed")return;
+    if(!ready)await callWorker("prepare",{},options);
+  }
+  function browserDocument(chunks,hash,duration){
+    if(!Array.isArray(chunks))throw Error("Nenhum tempo de palavra foi retornado.");
+    const doc={version:1,audioSha256:hash,duration,chunks:chunks.map(c=>{
+      if(!Array.isArray(c?.timestamp)||c.timestamp.length!==2||!c.timestamp.every(Number.isFinite))throw Error("Palavra sem tempo de áudio real.");
+      const [start,end]=c.timestamp;
+      // Allow only sub-frame timestamp rounding at the edge of the actual audio.
+      if(start<0||end>duration+.05)throw Error("Legenda fora da duração da narração.");
+      return {text:c.text,timestamp:[start,Math.min(end,duration)]};
+    })};
+    doc.chunks=validate(doc,hash,duration);
+    return doc;
+  }
+  async function requestBrowser(voice,language="pt",options={}){
+    if(!(voice instanceof Blob)||!voice.size||voice.size>audioLimit||!["pt","en","es"].includes(language))throw Error("Narração inválida.");
+    const AC=root.AudioContext||root.webkitAudioContext, OC=root.OfflineAudioContext||root.webkitOfflineAudioContext;
+    if(!AC||!OC)throw Error("Decodificação do áudio indisponível neste navegador.");
+    const bytes=await voice.arrayBuffer();
+    const ctx=new AC();let decoded;
+    try{decoded=await ctx.decodeAudioData(bytes.slice(0));}finally{try{await ctx.close();}catch{}}
+    const duration=decoded.duration;
+    if(!Number.isFinite(duration)||duration<=0||duration>60)throw Error("Narração inválida (máximo 60 s).");
+    const offline=new OC(1,Math.ceil(duration*16000),16000);
+    const node=offline.createBufferSource();node.buffer=decoded;node.connect(offline.destination);node.start(0);
+    const audio=new Float32Array((await offline.startRendering()).getChannelData(0));
+    const hash=await audioHash(bytes);
+    await prepare({...options,mode:"browser"});
+    options.onProgress?.("Reconhecendo as palavras da narração original…");
+    const chunks=await callWorker("transcribe",{audio,language},options);
+    return browserDocument(chunks,hash,duration);
+  }
+  function request(voice,language="pt",options={}){
+    return (options.mode||mode())==="installed"?requestLocal(voice,language):requestBrowser(voice,language,options);
+  }
+  // Release the heavy ASR model before software rendering on low-memory devices.
+  function release(){resetWorker(Error("Sincronização encerrada."));}
+  const api = {validate, load, request, requestLocal, requestBrowser, prepare, mode, browserDocument, release};
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.NX_LOCAL_CAPTION = api;
 })(typeof window !== "undefined" ? window : globalThis);

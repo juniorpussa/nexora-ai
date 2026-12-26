@@ -17,7 +17,7 @@ assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));asse
 const html=fs.readFileSync("index.html","utf8");
 assert.match(html,/await renderImported10sMp4\(vid, economySource\?10:rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
-assert.match(html,/nexora-import-10s\.js\?v=10/);
+assert.match(html,/nexora-import-10s\.js\?v=11/);
 assert.match(html,/inspectExactMp4\?\.\(videoArrayBuf/);
 assert.match(html,/MP4 original \(sem recodificação\)/);
 assert.match(html,/new Blob\(\[videoArrayBuf\],\{type:"video\/mp4"\}\)/);
@@ -206,7 +206,7 @@ assert.match(master,/q\.scheduleMusic\(/);assert.doesNotMatch(master,/scheduleTv
 const rendering=html.slice(html.indexOf("async function renderHollywoodMaster("),html.indexOf("async function remixLastSession("));
 assert.match(rendering,/q\.captionTimes\(/);assert.match(rendering,/NX_IMPORT_10S\.drawCaption\(/);
 assert.doesNotMatch(rendering,/holdWords|buildWordTimingsFromWhisperOrEstimate/);
-assert.match(html,/NX_LOCAL_CAPTION\.request\(audioBlob,"pt"\)/);
+assert.match(html,/NX_LOCAL_CAPTION\.request\(audioBlob,"pt",/);
 assert.match(html,/nxPreparedVoiceBuffers\.add\(exact\)/);
 console.log("Superprodução 10/15/20/30s: tempos válidos, última legenda sem repetição, trilha e whoosh compartilhados, transferência da voz calibrada; testes de contrato.");
 
