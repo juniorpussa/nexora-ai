@@ -9382,6 +9382,33 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         finally{if(activeRunController===ctrl)activeRunController=null;setAllButtonsDisabled(false);}
       });
     }
+    // Import verified word timestamps from the already installed local engine.
+    function nxEcoCaptionPicker(box,s){
+      const lab=document.createElement("label");lab.style.display="block";lab.style.marginTop="12px";
+      lab.textContent="Importar legendas sincronizadas (.json)";
+      const input=document.createElement("input");input.type="file";input.accept=".json,application/json";input.style.display="block";lab.append(input);box.append(lab);
+      if(s.captionDoc){
+        const p=document.createElement("p");p.textContent="Legendas verificadas para esta narração. Nenhuma API paga.";box.append(p);
+        nxEcoButton(box,"Baixar JSON de legendas verificadas",()=>downloadBlob(s.captionDoc instanceof Blob?s.captionDoc:new Blob([JSON.stringify(s.captionDoc)],{type:"application/json"}),"nexora-legendas-verificadas.json"));
+      }
+      input.addEventListener("change",async()=>{
+        const file=input.files?.[0];
+        if(activeRunController||s!==nxEcoSession||!file||!s.voice)return;
+        const ctrl=new AbortController();activeRunController=ctrl;setAllButtonsDisabled(true);
+        let ac=null;
+        try{
+          if(!file.size||file.size>1024*1024)throw Error("JSON vazio ou acima de 1 MB.");
+          const AC=window.AudioContext||window.webkitAudioContext;
+          if(!AC||!window.NX_LOCAL_CAPTION)throw Error("Motor de validação local indisponível.");
+          ac=new AC();await ac.resume();
+          const local=await window.NX_LOCAL_CAPTION.load(s.voice,file,ac,true);
+          if(local.duration>10)throw Error("A narração excede 10 segundos.");
+          s.captionDoc=file;if(s.readOnly)s.text="";
+          nxEcoRecovery(s,local.chunks.length+" palavras sincronizadas e verificadas para a voz original. Nenhuma cobrança.");
+        }catch(e){nxEcoRecovery(s,"JSON não aceito: "+String(e?.message||e)+" — arquivos anteriores preservados.");}
+        finally{if(ac)try{await ac.close();}catch{}if(activeRunController===ctrl)activeRunController=null;setAllButtonsDisabled(false);}
+      });
+    }
     async function nxEcoRetrieve(runId){
       if(activeRunController)return;
       const s=nxEcoSession?.readOnly&&nxEcoSession.runId===runId?nxEcoSession:nxEcoRecoveredSession(runId);
@@ -9431,7 +9458,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if(s.video)nxEcoButton(box,"Baixar vídeo-base (sem nova cobrança)",()=>downloadBlob(s.video,"nexora-base-economica.mp4"));
       if(s.voice)nxEcoButton(box,"Baixar narração existente",()=>downloadBlob(s.voice,"nexora-narracao-economica."+(s.voice.type.includes("wav")?"wav":"mp3")));
       if(s.readOnly){if(s.runId&&(!s.video||!s.voice))nxEcoButton(box,"Consultar arquivos desta produção",()=>nxEcoRetrieve(s.runId));if(!s.video)nxEcoFilePicker(box,s,"video");if(!s.voice)nxEcoFilePicker(box,s,"voice");}
-      if(s.video&&s.voice&&s.pace?.fits!==false)nxEcoButton(box,"Sincronizar e finalizar MP4 (grátis)",()=>nxEcoFinish(s));
+      if(s.voice)nxEcoCaptionPicker(box,s);
+      if(s.video&&s.voice&&s.pace?.fits!==false)nxEcoButton(box,s.captionDoc?"Finalizar MP4 com legendas verificadas (grátis)":"Sincronizar e finalizar MP4 (grátis)",()=>nxEcoFinish(s));
       else if(!s.readOnly&&(!s.voice||!s.video))nxEcoButton(box,"Consultar/continuar a mesma produção",()=>nxEconomyBuild(true));
     }
     async function nxEcoFinish(s){
@@ -9443,10 +9471,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const docPromise=s.captionDoc?Promise.resolve(s.captionDoc):window.NX_LOCAL_CAPTION.request(s.voice,s.lang);
         docPromise.catch(()=>{});
         ac=new AC();await ac.resume();
-        nxEcoStage("Sincronizando a voz real no motor local. Envie as legendas ao Studio.");
-        s.captionDoc=await docPromise;
-        const local=await window.NX_LOCAL_CAPTION.load(s.voice,s.captionDoc,ac,true);
-        if(local.duration>10)throw Error("A narração excede 10 segundos. Reveja a duração localmente; não será contratada outra voz.");
+        nxEcoStage(s.captionDoc?"Verificando legendas importadas para a voz original.":"Sincronizando a voz real no motor local. Envie as legendas ao Studio.");
+        const candidate=await docPromise;
+        let local;
+        try{local=await window.NX_LOCAL_CAPTION.load(s.voice,candidate,ac,true);if(local.duration>10)throw Error("A narração excede 10 segundos. Reveja a duração localmente; não será contratada outra voz.");}
+        catch(e){if(s.captionDoc===candidate)s.captionDoc=null;throw e;}
+        s.captionDoc=candidate;
         if(s.readOnly&&!s.text){const spoken=local.chunks.map(c=>c.text.trim()).join(" ");if(!spoken||!window.confirm("Confira a transcrição da voz existente antes de renderizar:\n\n"+spoken+"\n\nConfirma que está correta e corresponde ao produto?"))throw Error("Transcrição aguardando revisão.");s.text=spoken;}
         stage.innerHTML='<div class="status-msg">Finalizando Full HD, 300 quadros, trilha e whoosh aprovados.</div><div id="renderProgressSec"></div><div class="progress-bar-wrap"><div id="renderProgressFill" class="progress-bar-fill"></div></div>';
         const bytes=await s.video.arrayBuffer();
