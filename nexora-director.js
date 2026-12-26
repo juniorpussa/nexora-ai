@@ -429,7 +429,7 @@
   };
   var WPS = 2.7; // palavras por segundo da locução PT-BR a 1.0x (referência; a duração REAL é medida depois pelo áudio)
   function countWords(t) { return (String(t || "").match(/[A-Za-zÀ-ÿ0-9]+/g) || []).length; }
-  function wordRange(sec) { sec = Number(sec) || 15; var span = Math.max(3, sec - 1.5), w = WPS * 1.18; /* v7.8: referência = ritmo comercial padrão (1,18x) */ return { min: Math.round(w * 0.94 * span), max: Math.round(w * 1.3 * span), alvo: Math.round(w * 1.1 * span) }; }
+  function wordRange(sec) { sec = Number(sec) || 15; var span = Math.max(3, sec - 1.5), w = WPS * 1.20; /* ritmo comercial rápido (1,20x), duração real validada após a síntese */ return { min: Math.round(w * 0.94 * span), max: Math.round(w * 1.3 * span), alvo: Math.round(w * 1.1 * span) }; }
   function estSpeechSec(text, rate) { return Number((countWords(text) / (WPS * (rate || 1))).toFixed(2)); }
   var CTA_TEXT = "Clique na sacolinha aqui embaixo.";
   var HOOK_RX = /[?!]\s*$|^(?:pare|olha|olhe|presta|antes\s+de|quer\s+saber|conhe[cç]a|se\s+voc[eê]|chega|imagina|cansou|n[aã]o\s+escolha|aten[cç][aã]o|sem\s+enrola)/i;
@@ -554,7 +554,7 @@
     });
     return out.join(" ");
   }
-  function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 150, max: 200 } : sec <= 17 ? { min: 260, max: 320 } : sec <= 24 ? { min: 340, max: 420 } : { min: 500, max: 620 }; } // v7.8: locução de comercial de TV mais densa (~180–210 palavras/min a 1,18x)
+  function charRange(sec) { if(typeof globalThis!=="undefined" && globalThis.NX_VOICE_PACE) return globalThis.NX_VOICE_PACE.charRange(sec); var n=Number(sec); var s=Number.isFinite(n)&&n>0?n:10; return { min:Math.round(21*s),target:Math.round(22*s),max:Math.round(23*s) }; } // v7.8: 22 caracteres/s; duração real validada no áudio
   // CTA persuasiva (TikTok Shop): sempre exatamente 1 "sacolinha"; termina em "sacolinha aqui embaixo." para a legenda/CTA finais
   var CTA_VARIANTS = ["Garanta a sua agora: clique na sacolinha aqui embaixo.", "Leve para casa agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo.", "Chegou a hora de ter o seu: clique na sacolinha aqui embaixo.", "Faça a escolha certa para a sua rotina: clique na sacolinha aqui embaixo."];
   // vocabulário de DESCRIÇÃO VISUAL da embalagem (pertence ao prompt de imagem, nunca ao argumento de venda)
@@ -642,7 +642,7 @@
     add(0, hook); add(1, pres); add(2, proofs[0]); add(3, lex.uso[ui]); add(4, lex.emo[ei]);
     var more = [[2, proofs[1]], [3, lex.uso[(ui + 1) % lex.uso.length]], [4, lex.emo[(ei + 1) % lex.emo.length]], [2, proofs[2]], [3, lex.uso[(ui + 2) % lex.uso.length]], [4, lex.emo[(ei + 2) % lex.emo.length]]].filter(function (x) { return x[1]; });
     var cmax = charRange(sec).max, txt = function (a) { return a.slice().sort(function (x, y) { return x.r - y.r || x.k - y.k; }).map(function (x) { return x.t; }); }, wd = function (a) { return countWords(txt(a).concat([cta]).join(" ")); }, i;
-    var wcap = Math.floor(Math.max(3, sec - 0.8) * 1.21 / 0.33); /* teto de palavras p/ a locução não passar de 1,2x */
+    var wcap = Math.floor(Math.max(3, sec - 0.8) * 1.20 * 1.07 / 0.33); /* estimativa, incluindo ajuste local conservador; medição real prevalece */
     for (i = 0; i < more.length && wd(items) < rg.alvo * 0.97; i++) { var t2 = items.concat([{ r: more[i][0], t: more[i][1], k: k++ }]); if (wd(t2) <= rg.max && wd(t2) <= wcap && txt(t2).concat([cta]).join(" ").length <= cmax) items = t2; }
     var haveT = function (t) { return items.some(function (x) { return x.t === t; }); }; /* v9.3: garante a faixa MÍNIMA de caracteres da duração com linhas de benefício/objeção (sem fatos de rótulo) */
     var fillMin = function () { var topUp = more.concat(UGC_PROOF.slice().sort(function (x, y) { return x.length - y.length; }).map(function (t) { return [2, t]; })); for (i = 0; i < topUp.length && txt(items).concat([cta]).join(" ").length < (opts.minChars || charRange(sec).min); i++) { if (haveT(topUp[i][1])) continue; var t3 = items.concat([{ r: topUp[i][0], t: topUp[i][1], k: k++ }]); if (txt(t3).concat([cta]).join(" ").length <= cmax && wd(t3) <= rg.max && wd(t3) <= wcap) items = t3; } };
@@ -650,6 +650,17 @@
     var over = function () { return wd(items) > Math.min(rg.max, wcap) || txt(items).concat([cta]).join(" ").length > cmax; }; if (over()) items.forEach(function (x) { var pool = x.r === 3 ? lex.uso : x.r === 4 ? lex.emo : x.r === 1 ? UGC_PRES : null; if (pool && over()) x.t = pool.slice().sort(function (a, b) { return a.length - b.length; })[0]; }); /* troca por variantes mais curtas antes de cortar */
     while ((wd(items) > Math.min(rg.max, wcap) || txt(items).concat([cta]).join(" ").length > cmax) && items.length > 2) items.splice(items.length - 1, 1);
     fillMin(); /* após o corte por excesso, recompõe até a faixa mínima de caracteres */
+    // Ajuste editorial em texto, não síntese. Procura combinações mais próximas
+    // de 22 chars/s sem inventar benefícios nem exceder o teto de palavras.
+    var goal=charRange(sec).target, pools={1:UGC_PRES,2:UGC_PROOF,3:lex.uso,4:lex.emo};
+    var chars=function(a){return txt(a).concat([cta]).join(" ").length;};
+    for(var pass=0;pass<4;pass++){
+      var best=items,bestGap=Math.abs(chars(items)-goal);
+      var consider=function(a){var n=chars(a),w=wd(a),gap=Math.abs(n-goal);if(n<=cmax&&w<=Math.min(rg.max,wcap)&&gap<bestGap){best=a;bestGap=gap;}};
+      items.forEach(function(x,j){var pool=pools[x.r]||[];pool.forEach(function(t){if(t===x.t||haveT(t))return;var a=items.slice();a[j]={r:x.r,t:t,k:x.k};consider(a);});});
+      if(chars(items)<goal){Object.keys(pools).forEach(function(r){(pools[r]||[]).forEach(function(t){if(!haveT(t))consider(items.concat([{r:Number(r),t:t,k:k++}]));});});}
+      if(best===items)break;items=best;
+    }
     return { lines: txt(items), hook: { id: hid, tipo: arc, texto: hook }, arc: arc, dominio: dm, facts: F, curto: wd(items) < rg.min };
   }
   // roteiro final do diretor: gancho + (características VERIFICADAS do anúncio) + argumentos do domínio, encaixado na janela de palavras da duração + CTA única
@@ -664,7 +675,7 @@
     var hk = opts.hook === false ? null : ad.hook, lines = opts.hook === false ? ad.lines.slice(1) : ad.lines; // v8.7.2: estratégia publicitária a partir de fatos (sem "bridge" nem frases de preenchimento)
     var text = limitNameMentions(lines.concat([cta]).join(" "), p, nameMax(sec)); // v7.6: nome comercial sem repetição desnecessária (rede de segurança)
     OWN_TEXTS[norm(text)] = 1; if (Object.keys(OWN_TEXTS).length > 6000) OWN_TEXTS = {}; /* v8.7.2: roteiro do próprio diretor pode ser mais curto que a meta (qualidade > preenchimento) */
-    return { text: text, lines: lines.concat([cta]), gancho: hk, caracteres: text.length, faixaCaracteres: charRange(sec), palavras: countWords(text), faixa: rg, duracaoEstimadaS: estSpeechSec(text, 1.1), dominio: ad.dominio || cls.domain, nicho: cls.niche && cls.niche.name, nomeProduto: p, caracteristicasIgnoradas: allF.filter(function (f) { return feats.indexOf(f) < 0; }), fonte: "diretor", estrategia: ad.arc, fatos: ad.facts, curto: ad.curto, cta: cta, tom: dom.voice, interpretacao: "locução de comercial de TV: " + dom.voice + ", ritmo firme, ênfase no nome do produto e na CTA" };
+    return { text: text, lines: lines.concat([cta]), gancho: hk, caracteres: text.length, faixaCaracteres: charRange(sec), palavras: countWords(text), faixa: rg, duracaoEstimadaS: estSpeechSec(text, 1.20), dominio: ad.dominio || cls.domain, nicho: cls.niche && cls.niche.name, nomeProduto: p, caracteristicasIgnoradas: allF.filter(function (f) { return feats.indexOf(f) < 0; }), fonte: "diretor", estrategia: ad.arc, fatos: ad.facts, curto: ad.curto, cta: cta, tom: dom.voice, interpretacao: "locução de comercial de TV: " + dom.voice + ", ritmo firme, ênfase no nome do produto e na CTA" };
   }
   // aprova (ou substitui) um roteiro candidato — o texto aprovado é o ÚNICO que segue para voz, legenda e CTA
   function approveScript(candidate, input, sec, opts) {

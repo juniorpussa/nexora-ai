@@ -33,13 +33,20 @@ console.log("Ponte da voz original: transferência do Blob e sincronização loc
 
 // Empty script is populated from the validated local words; a supplied script is preserved.
 const vm=require("node:vm");
-const fillCode=sync.match(/if\(!scriptAtStart && labVoiceFileInput\.files\[0\]\)\{[\s\S]*?\n        \}/)?.[0];
+const fillCode=sync.match(/if\(!scriptAtStart && \(labVoiceFileInput\.files\[0\] \|\| labStudioVoice\?\.fromFile\)\)\{[\s\S]*?\n        \}/)?.[0];
 assert.ok(fillCode);
-for(const [scriptAtStart,uploaded,expected,updates] of [["",true,"Olá agora",1],["Roteiro original",true,"Roteiro original",0],["Roteiro do Studio",false,"Roteiro do Studio",0],["",false,"",0]]){
+for(const [scriptAtStart,uploaded,expected,updates,calibrated] of [["",true,"Olá agora",1],["Roteiro original",true,"Roteiro original",0],["Roteiro do Studio",false,"Roteiro do Studio",0],["",false,"",0],["",false,"Olá agora",1,true]]){
   const labVoiceScript={value:scriptAtStart};let calls=0;
-  vm.runInNewContext(fillCode,{scriptAtStart,labVoiceFileInput:{files:uploaded?[{}]:[]},labVoiceScript,doc,updateLabCharUI:()=>calls++});
+  vm.runInNewContext(fillCode,{scriptAtStart,labVoiceFileInput:{files:uploaded?[{}]:[]},labStudioVoice:calibrated?{fromFile:true,text:""}:null,labVoiceScript,doc,updateLabCharUI:()=>calls++});
   assert.equal(labVoiceScript.value,expected);assert.equal(calls,updates);
 }
 assert.match(lab,/if\(!scriptText && whisperChunks\?\.length\)/);
 assert.match(lab,/subStyle!=="none"&&!scriptText/);
-console.log("Preenchimento pelo áudio real: quatro casos aprovados; roteiro original preservado.");
+console.log("Preenchimento pelo áudio real: cinco casos aprovados; roteiro original preservado.");
+
+const paceClick=src.slice(src.indexOf('document.getElementById("btnLabCalibrateVoice").addEventListener'),src.indexOf('labVoiceFileInput.addEventListener("change"'));
+assert.match(paceClick,/NX_VOICE_PACE.prepare\(source/);
+assert.match(paceClick,/labLocalCaptionDoc=null;labCaptionFileInput.value=""/);
+assert.doesNotMatch(paceClick,/callApi\(|generateVoiceWithTripleFallback|fetchMediaBlob/);
+assert.match(paceClick,/prior\?\.calibrated/);
+console.log("Ajuste local gratuito mantém a fala e invalida legendas associadas aos bytes antigos.");

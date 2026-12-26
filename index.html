@@ -1098,6 +1098,7 @@ html.nx-landing-on #nxRecBar{display:none!important}
   } catch (e) {} })();
 </script>
 <link rel="stylesheet" href="./nexora-theme.css?v=36" />
+  <script src="./nexora-voice-pace.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.min.js" defer></script>
 <style>
@@ -1919,8 +1920,8 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
                     <select id="inlineVoiceSpeed">
                       <option value="1.08">Comercial Natural (1.08x)</option>
                       <option value="1.14">⚡ Dinâmico TikTok (1.14x)</option>
-                      <option value="1.18" selected>🔥 Ritmo Comercial TV (1.18x • Padrão)</option>
-                      <option value="1.20">🚀 Máximo Vibrante (1.20x)</option>
+                      <option value="1.18">🔥 Ritmo Comercial TV (1.18x)</option>
+                      <option value="1.20" selected>🚀 Comercial TV rápido (1.20x • Padrão)</option>
                     </select>
                   </div>
                 </div>
@@ -2025,9 +2026,9 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
                 <label for="labVoiceSpeed">3. Ritmo da Fala</label>
                 <select id="labVoiceSpeed">
                   <option value="1.05">Comercial Natural (1.05x)</option>
-                  <option value="1.14" selected>⚡ Dinâmico TikTok (1.14x • Padrão)</option>
+                  <option value="1.14">⚡ Dinâmico TikTok (1.14x)</option>
                   <option value="1.18">🔥 Rápido Viral (1.18x)</option>
-                  <option value="1.20">🚀 Máximo ElevenLabs (1.20x)</option>
+                  <option value="1.20" selected>🚀 Comercial TV rápido (1.20x • Padrão)</option>
                 </select>
               </div>
             </div>
@@ -2075,10 +2076,10 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
                 <label for="labScriptDuration">8. Calibração de Duração</label>
                 <select id="labScriptDuration">
                   <option value="auto" selected>🤖 Automático (Duração exata do vídeo)</option>
-                  <option value="10">⚡ Vídeo 10s (195–215 caracteres • alvo 205)</option>
-                  <option value="15">🔥 Vídeo 15s (~260–320 chars • Alvo 290)</option>
-                  <option value="20">💎 Vídeo 20s (~340–420 chars • Alvo 380)</option>
-                  <option value="30">🎬 Vídeo 30s (~500–620 chars • Alvo 560)</option>
+                  <option value="10">⚡ Vídeo 10s (210–230 caracteres • alvo 220)</option>
+                  <option value="15">🔥 Vídeo 15s (315–345 caracteres • alvo 330)</option>
+                  <option value="20">💎 Vídeo 20s (420–460 caracteres • alvo 440)</option>
+                  <option value="30">🎬 Vídeo 30s (630–690 caracteres • alvo 660)</option>
                 </select>
               </div>
             </div>
@@ -2106,7 +2107,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <label for="labVoiceScript">Roteiro da Narração &amp; Legenda (Grafia 100% Travada + Sync Whisper)</label>
               <textarea id="labVoiceScript" rows="4" placeholder="1º escreva o produto acima e clique em '✨ Gerar Narração Persuasiva', ou digite o seu próprio roteiro aqui..."></textarea>
               <div class="char-meta">
-                <span id="labCharInfo">0 caracteres • Calibrado p/ voz natural 1.14x</span>
+                <span id="labCharInfo">0 caracteres • Ideal para 10s: 210–230 caracteres (alvo 220)</span>
                 <span id="labSyncNote" style="color:#7dd3fc;">Sync por Clock de Áudio Real + Grafia Original Travada</span>
               </div>
             </div>
@@ -2118,6 +2119,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <button type="button" class="btn-rand" id="btnLabOpenVoice">Abrir catálogo de vozes atuais</button>
               <label for="labLocalVoiceFile">Ou reutilizar uma narração já salva (opcional)</label>
               <input type="file" id="labLocalVoiceFile" accept="audio/*" />
+              <button type="button" class="btn-rand" id="btnLabCalibrateVoice">Calibrar ritmo da narração (grátis)</button><small id="labPaceStatus" role="status"></small><audio id="labPacePreview" controls hidden></audio>
               <label for="labCaptionLanguage">Idioma da narração</label><select id="labCaptionLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select>
               <button type="button" class="btn-rand" id="btnLabSyncLocal">Sincronizar legendas no motor local</button>
               <small id="labSyncLocalStatus" role="status">Legendas sem cobrança de API, pelo motor Faster-Whisper do notebook.</small>
@@ -2165,10 +2167,10 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div>
                 <label for="studioVoiceDuration">2. Duração do Vídeo Alvo</label>
                 <select id="studioVoiceDuration">
-                  <option value="10" selected>Vídeo 10s (~150–200 chars • Alvo 175)</option>
-                  <option value="15">Vídeo 15s (~260–320 chars • Alvo 290)</option>
-                  <option value="20">Vídeo 20s (~340–420 chars • Alvo 380)</option>
-                  <option value="30">Vídeo 30s (~500–620 chars • Alvo 560)</option>
+                  <option value="10" selected>Vídeo 10s (210–230 caracteres • alvo 220)</option>
+                  <option value="15">Vídeo 15s (315–345 caracteres • alvo 330)</option>
+                  <option value="20">Vídeo 20s (420–460 caracteres • alvo 440)</option>
+                  <option value="30">Vídeo 30s (630–690 caracteres • alvo 660)</option>
                 </select>
               </div>
               <div>
@@ -2180,8 +2182,8 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
                 <select id="studioVoiceSpeed">
                   <option value="1.05">Comercial Natural (1.05x)</option>
                   <option value="1.14">⚡ Dinâmico TikTok (1.14x)</option>
-                  <option value="1.18" selected>🔥 Comercial TV dinâmico (1.18x • Padrão)</option>
-                  <option value="1.20">🚀 Máximo ElevenLabs (1.20x)</option>
+                  <option value="1.18">🔥 Comercial TV dinâmico (1.18x)</option>
+                  <option value="1.20" selected>🚀 Comercial TV rápido (1.20x • Padrão)</option>
                 </select>
               </div>
             </div>
@@ -2197,7 +2199,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <label for="studioVoiceScript">Roteiro em Português (PT-BR)</label>
               <textarea id="studioVoiceScript" rows="4" placeholder="Digite o texto da sua narração aqui ou gere uma persuasiva acima..."></textarea>
               <div class="char-meta">
-                <span id="studioCharInfo">0 caracteres • Ideal para 10s: 195 a 215 caracteres (alvo 205)</span>
+                <span id="studioCharInfo">0 caracteres • Ideal para 10s: 210 a 230 caracteres (alvo 220)</span>
                 <span style="color:#7dd3fc;">ElevenLabs Multilingual v2 + MiniMax Speech-02 HD</span>
               </div>
             </div>
@@ -2961,13 +2963,8 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
       } catch {}
     }
 
-    // Calibração Dinâmica Ritmo Anúncio Profissional (~20,5 chars/seg • 10s = ~205 chars | 15s = ~308 | 20s = ~410 | 30s = ~615)
-    const DURATION_CHAR_GUIDE = {
-      10: { min: 195, max: 215, target: 205 },
-      15: { min: 260, max: 290, target: 275 },
-      20: { min: 390, max: 435, target: 412 },
-      30: { min: 590, max: 650, target: 620 }
-    };
+    // Fonte única: 21–23 caracteres/s (alvo 22), com ajuste local antes da sincronização.
+    const nxVoiceCharRange = sec => window.NX_VOICE_PACE.charRange(sec);
 
     // =========================================================================
     // MOTOR DE ROTEIROS PERSUASIVOS ESPECÍFICOS POR PRODUTO (ANTI-REPETIÇÃO)
@@ -3316,7 +3313,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       } catch (e) {}
       const n = String(nome || "").trim() || "Creatina";
       const d = Number(sec) || 10;
-      const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 260, target: 275, max: 290 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
+      const range = nxVoiceCharRange(d);
       const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
       const base = hooks[Math.floor(Math.random() * hooks.length)];
       const cta = " Clique na sacolinha aqui embaixo.";
@@ -3582,7 +3579,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       const catPool = CATEGORY_BENEFITS[catKey] || CATEGORY_BENEFITS.universal;
       const univPool = CATEGORY_BENEFITS.universal;
       const dur = Number(sec) || 10;
-      const targetLen = dur <= 12 ? 205 : dur <= 17 ? 275 : dur <= 24 ? 412 : 620;
+      const targetLen = nxVoiceCharRange(dur).target;
       const hist = loadScriptHistory();
       const activePlat = document.getElementById("selAdPlatformInline")?.value || document.getElementById("selAdPlatform")?.value || "tiktok";
       const ctaList = getUrgencyPlatformCtaVariants(activePlat, meta);
@@ -3623,24 +3620,24 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         let candidate = "";
         let sig = "";
         if (dur <= 12) {
-          // 10s alvo ~205 chars (faixa 195–215): Gancho + Benefício encorpado + CTA urgência
+          // 10s alvo 220 chars (faixa 210–230): Gancho + Benefício encorpado + CTA urgência
           const raw10 = `${hook} ${ben1} ${cta}`;
-          candidate = raw10.length < 188 ? `${hook} ${ben1} Sofisticação e presença real. ${cta}` : raw10;
+          candidate = raw10.length < nxVoiceCharRange(dur).min ? `${hook} ${ben1} Sofisticação e presença real. ${cta}` : raw10;
           sig = `10-${catKey}-${th}-${tb}-${tc}`;
         } else if (dur <= 17) {
-          // 15s alvo ~308 chars (faixa 295–320)
+          // 15s alvo 330 chars (faixa 315–345)
           const raw15 = `${hook} ${ben1} ${proof} ${cta}`;
-          candidate = raw15.length < 260 ? `${hook} ${ben1} ${proof} ${te1} ${cta}` : raw15;
+          candidate = raw15.length < nxVoiceCharRange(dur).min ? `${hook} ${ben1} ${proof} ${te1} ${cta}` : raw15;
           sig = `15-${catKey}-${th}-${tb}-${tp}-${tc}`;
         } else if (dur <= 24) {
-          // 20s alvo ~410 chars (faixa 395–425)
+          // 20s alvo 440 chars (faixa 420–460)
           const raw20 = `${hook} ${bridge} ${ben1} ${proof} ${cta}`;
-          candidate = raw20.length < 385 ? `${hook} ${bridge} ${ben1} ${proof} ${te1} ${cta}` : raw20;
+          candidate = raw20.length < nxVoiceCharRange(dur).min ? `${hook} ${bridge} ${ben1} ${proof} ${te1} ${cta}` : raw20;
           sig = `20-${catKey}-${th}-${tbr}-${tb}-${tp}-${tc}`;
         } else {
-          // 30s alvo ~615 chars (faixa 595–635)
+          // 30s alvo 660 chars (faixa 630–690)
           const raw30 = `${hook} ${bridge} ${ben1} ${ben2} ${proof} ${te1} ${te2} ${cta}`;
-          candidate = raw30.length > 650 ? `${hook} ${bridge} ${ben1} ${ben2} ${proof} ${te1} ${cta}` : raw30;
+          candidate = raw30.length > nxVoiceCharRange(dur).max ? `${hook} ${bridge} ${ben1} ${ben2} ${proof} ${te1} ${cta}` : raw30;
           sig = `30-${catKey}-${th}-${tbr}-${tb}-${tb2}-${tp}-${tc}`;
         }
 
@@ -3914,17 +3911,17 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
 
     function updateStudioVoiceUI() {
       const sec = Number(studioVoiceDuration.value) || 10;
-      const g = DURATION_CHAR_GUIDE[sec] || DURATION_CHAR_GUIDE[10];
+      const g = nxVoiceCharRange(sec);
       const len = studioVoiceScript.value.trim().length;
-      studioCharInfo.textContent = `${len} caracteres • Ideal para ${sec}s: ${g.min} a ${g.max} caracteres`;
+      studioCharInfo.textContent = `${len} caracteres • Ideal para ${sec}s: ${g.min} a ${g.max} caracteres (alvo ${g.target})`;
       btnGenVoice.textContent = `🎙️ Gerar Narração PT-BR (${sec}s • ${studioGender === "male" ? "Voz Masculina" : "Voz Feminina"})`;
     }
 
     function updateInlineVoiceUI() {
       const sec = Number(minDuration.value) || 10;
-      const g = DURATION_CHAR_GUIDE[sec] || DURATION_CHAR_GUIDE[10];
+      const g = nxVoiceCharRange(sec);
       const len = inlineVoiceScript.value.trim().length;
-      inlineCharCount.textContent = `${len} caracteres (ideal p/ ${sec}s: ${g.min}–${g.max})`;
+      inlineCharCount.textContent = `${len} caracteres (ideal p/ ${sec}s: ${g.min}–${g.max}, alvo ${g.target})`;
       inlineVoiceReadyTag.textContent = savedVoiceBuf ? `✓ Áudio pronto carregado (${savedVoiceMeta})` : "";
     }
 
@@ -7273,7 +7270,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     window.NX_V5_HOOKS = {
       mix: nxV5MixPreview,
-      genVoice: async (text) => { const r = await generateVoiceWithTripleFallback(text, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, () => {}, null); return r && r.audioUrl ? r.audioUrl : ""; },
+      genVoice: async (text) => { const r = await generateVoiceWithTripleFallback(text, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.20, () => {}, null); return r && r.audioUrl ? r.audioUrl : ""; },
       captionBlocks: (text, buf) => buildWordTimingsFromWhisperOrEstimate(text, null, buf, 1, 0, 0),
       trackFile: () => (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || window.__nxPreselectedTrack || "",
       tighten: (ab) => window.NX_V5.tightenVoice(ab, 0.28),
@@ -8837,7 +8834,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             voiceBuf = savedVoiceBuf;
           } else if (inlineVoiceScript.value.trim()) {
             stage.innerHTML = `<div class="status-msg"><strong>Gerando narração PT-BR...</strong><br/><span id="remixVoiceSt">conectando...</span></div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:65%"></div></div>`;
-            const vRes = await generateVoiceWithTripleFallback(inlineVoiceScript.value.trim(), inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => {
+            const vRes = await generateVoiceWithTripleFallback(inlineVoiceScript.value.trim(), inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.20, (st) => {
               const el = document.getElementById("remixVoiceSt"); if (el) el.textContent = st;
             }, null);
             if (vRes && vRes.audioUrl) {
@@ -9046,7 +9043,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const sec = Number(studioVoiceDuration.value) || 10;
       const voiceId = studioVoiceStyle.value;
-      const speed = Number(studioVoiceSpeed.value) || 1.18;
+      const speed = Number(studioVoiceSpeed.value) || 1.20;
       const genderLabel = studioGender === "male" ? "Voz Masculina" : "Voz Feminina";
 
       activeRunController = new AbortController();
@@ -9062,32 +9059,43 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         clearInterval(uiClock); uiClock = null;
         if (!res || !res.audioUrl) throw new Error(res?.error || "Falha ao gerar narração.");
 
-        const audioBlob = await fetchMediaBlob(res.audioUrl);
+        const originalAudioBlob = await fetchMediaBlob(res.audioUrl);
+        let pace;
+        try { pace = await window.NX_VOICE_PACE.prepare(originalAudioBlob, sec, {dynamic:speed>=1.20}); }
+        catch(e){ pace={blob:originalAudioBlob,changed:false,fits:null,reason:"Calibração local indisponível; a narração original foi preservada."}; }
+        const audioBlob = pace.blob;
         const audioBlobUrl = URL.createObjectURL(audioBlob);
-        const audioArrayBuf = await audioBlob.arrayBuffer();
+        const audioExt = pace.changed ? "wav" : "mp3";
+        const paceReport = Number.isFinite(pace.duration) ? ` • Tempo real: ${pace.originalDuration.toFixed(2)}s → ${pace.duration.toFixed(2)}s` : "";
+        const audioArrayBuf = await originalAudioBlob.arrayBuffer();
 
         stage.innerHTML = `
           <div style="font-size:38px;">🎙️</div>
           <audio id="voicePreviewPlayer" class="voice-player" src="${audioBlobUrl}" controls></audio>
           <div class="dl-box">
             <div class="dl-title">Narração PT-BR Pronta • ${sec}s • ${genderLabel} (${res.engine})</div>
-            <div class="dl-dna">${text.length} caracteres • Velocidade ${speed}x</div>
+            <div class="dl-dna">${text.length} caracteres • Síntese ${speed}x${paceReport}${pace.changed ? " • Ajuste local gratuito" : ""}</div><div class="dl-dna" id="studioPaceInfo"></div>
             <div class="dl-grid">
-              <button type="button" id="btnDlVoice" class="dl-btn main">⬇️ Baixar Narração (.MP3)</button>
-              <button type="button" id="btnUseVoiceInVideo" class="dl-btn remix">🎬 Usar esta Narração no meu Vídeo (${sec}s)</button>
-              <button type="button" id="btnUseVoiceInImportedVideo" class="dl-btn remix">Usar esta mesma voz no vídeo importado</button>
+              <button type="button" id="btnDlVoice" class="dl-btn main">⬇️ Baixar Narração (.${audioExt.toUpperCase()})</button>
+              ${pace.changed ? '<button type="button" id="btnDlOriginalVoice" class="dl-btn">Baixar narração original</button>' : ""}
+              <button type="button" id="btnUseVoiceInVideo" class="dl-btn remix">🎬 Usar ${pace.changed ? "voz original" : "esta narração"} em Superprodução (${sec}s)</button>
+              <button type="button" id="btnUseVoiceInImportedVideo" class="dl-btn remix">Usar ${pace.changed ? "voz calibrada" : "esta mesma voz"} no vídeo importado</button>
             </div>
           </div>
         `;
+        document.getElementById("studioPaceInfo").textContent=pace.reason || (pace.changed ? "Ritmo ajustado no navegador; nenhuma nova síntese. Em Superprodução, o áudio original continua disponível." : "Narração original preservada.");
         document.getElementById("voicePreviewPlayer")?.play().catch(() => {});
-        document.getElementById("btnDlVoice")?.addEventListener("click", () => downloadBlob(audioBlob, `nexora-narracao-${studioGender}-${sec}s.mp3`));
+        document.getElementById("btnDlVoice")?.addEventListener("click", () => downloadBlob(audioBlob, `nexora-narracao-${studioGender}-${sec}s.${audioExt}`));
+        document.getElementById("btnDlOriginalVoice")?.addEventListener("click", () => downloadBlob(originalAudioBlob, `nexora-narracao-original-${studioGender}-${sec}s.mp3`));
         document.getElementById("btnUseVoiceInImportedVideo")?.addEventListener("click", () => {
-          labStudioVoice = {file:audioBlob, text:text, engine:res.engine, label:genderLabel};
+          if(pace.fits===false){document.getElementById("studioPaceInfo").textContent="A voz excede a duração alvo. Baixe a narração original ou revise o roteiro; não haverá nova cobrança automática.";return;}
+          clearLabPacePreview();
+          labStudioVoice = {file:audioBlob, text:text, engine:res.engine, label:genderLabel, calibrated:pace.changed, original:originalAudioBlob, targetSec:sec};
           labLocalCaptionDoc = null;
           document.getElementById("labLocalVoiceFile").value = "";
           document.getElementById("labLocalCaptionFile").value = "";
           labVoiceScript.value = labStudioVoice.text;
-          document.getElementById("labVoiceReady").textContent = "Narração atual recebida do Studio: " + genderLabel + " • " + res.engine;
+          document.getElementById("labVoiceReady").textContent = "Narração atual recebida do Studio: " + genderLabel + " • " + res.engine + (pace.changed?" • ritmo calibrado localmente":"");
           document.getElementById("labSyncLocalStatus").textContent = "Sincronize esta voz no motor local, sem nova síntese.";
           updateLabCharUI();
           setMode("videolab");
@@ -9744,7 +9752,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const lr = await window.NX_DIRECTOR.voiceLoop({
               script: voiceScriptText, input: dIn, sec: targetSec, maxSynth: 2,
               synth: async (text) => {
-                const r = await generateVoiceWithTripleFallback(text, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => { aiVoiceStatus = st; }, runSignal);
+                const r = await generateVoiceWithTripleFallback(text, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.20, (st) => { aiVoiceStatus = st; }, runSignal);
                 if (!r || !r.audioUrl) { if (r && r.error) noteMsg += ` | Aviso voz: ${r.error}`; return null; }
                 const ab = await fetchMediaBlob(r.audioUrl).then((b) => b.arrayBuffer()).catch(() => null);
                 return ab ? { url: r.audioUrl, engine: r.engine, buf: ab } : null;
@@ -9763,7 +9771,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               }
             } else res = { audioUrl: null, engine: "", error: lr.motivo || "falha na narração" };
           } else {
-            res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => { aiVoiceStatus = st; }, runSignal);
+            res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.20, (st) => { aiVoiceStatus = st; }, runSignal);
           }
           if (res && res.audioUrl) {
             aiVoiceUrl = res.audioUrl;
@@ -10839,10 +10847,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     function updateLabCharUI() {
       const dur = getEffectiveLabDuration();
-      const idealMin = Math.round(dur * 19.5);
-      const idealMax = Math.round(dur * 21.5);
+      const guide = nxVoiceCharRange(dur);
       const len = labVoiceScript.value.trim().length;
-      labCharInfo.textContent = `${len} caracteres • Vídeo ${dur}s (roteiro dinâmico ideal: ${idealMin} a ${idealMax} chars)`;
+      labCharInfo.textContent = `${len} caracteres • Vídeo ${dur}s (roteiro dinâmico ideal: ${guide.min} a ${guide.max} caracteres • alvo ${guide.target})`;
     }
 
     labVoiceGender.addEventListener("change", () => populateVoiceSelectWithCloneLabel(labVoiceStyle, labVoiceGender.value));
@@ -10997,7 +11004,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const labSyncStatus = document.getElementById("labSyncLocalStatus");
     function getLabVoiceSource() {
       if (labVoiceFileInput.files[0]) return labVoiceFileInput.files[0];
-      if (labStudioVoice && labVoiceScript.value.trim() === labStudioVoice.text.trim()) return labStudioVoice.file;
+      if (labStudioVoice && (labStudioVoice.fromFile || labVoiceScript.value.trim() === labStudioVoice.text.trim())) return labStudioVoice.file;
       return null;
     }
     document.getElementById("btnLabOpenVoice")?.addEventListener("click", () => {
@@ -11006,8 +11013,36 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       updateStudioVoiceUI();
       setMode("voice");
     });
+    const labPaceStatus=document.getElementById("labPaceStatus"), labPacePreview=document.getElementById("labPacePreview");
+    let labPacePreviewUrl="";
+    function clearLabPacePreview(){if(labPacePreviewUrl)URL.revokeObjectURL(labPacePreviewUrl);labPacePreviewUrl="";labPacePreview.pause();labPacePreview.removeAttribute("src");labPacePreview.hidden=true;labPaceStatus.textContent="";}
+    document.getElementById("btnLabCalibrateVoice").addEventListener("click",async()=>{
+      if(activeRunController||document.getElementById("btnLabSyncLocal").disabled)return;
+      const selected=getLabVoiceSource(), script=labVoiceScript.value.trim();
+      if(!selected){labPaceStatus.textContent="Selecione uma narração existente primeiro.";return;}
+      const prior=labStudioVoice;
+      const target=importedLabFile?Number(importedLabDurationSec):getEffectiveLabDuration();
+      if(prior?.calibrated&&prior.targetSec===target){labPaceStatus.textContent="Esta voz já foi calibrada. Sincronize as legendas com este áudio.";return;}
+      const source=prior?.original||selected, ctrl=new AbortController();activeRunController=ctrl;
+      const btn=document.getElementById("btnLabCalibrateVoice");btn.disabled=true;setAllButtonsDisabled(true);labVoiceFileInput.disabled=true;
+      try{
+        labPaceStatus.textContent="Ajustando pausas e ritmo localmente...";
+        const r=await window.NX_VOICE_PACE.prepare(source,target,{dynamic:true});
+        if(ctrl.signal.aborted||getLabVoiceSource()!==selected||labVoiceScript.value.trim()!==script)throw Error("A seleção mudou. Calibre novamente.");
+        if(!r.fits)throw Error(r.reason||"A voz é longa demais para o vídeo. O áudio original foi preservado.");
+        if(!r.changed){labPaceStatus.textContent=r.reason||"Áudio original preservado.";return;}
+        clearLabPacePreview();
+        labStudioVoice={file:r.blob,text:script,engine:prior?.engine||"Narração existente",label:prior?.label||"Narração existente",calibrated:true,original:source,targetSec:target,fromFile:!prior||prior.fromFile};
+        labVoiceFileInput.value="";labLocalCaptionDoc=null;labCaptionFileInput.value="";
+        labPacePreviewUrl=URL.createObjectURL(r.blob);labPacePreview.src=labPacePreviewUrl;labPacePreview.hidden=false;
+        document.getElementById("labVoiceReady").textContent="Narração calibrada localmente (voz original preservada).";
+        labPaceStatus.textContent=`${r.originalDuration.toFixed(2)}s → ${r.duration.toFixed(2)}s. Ouça o resultado. 0 créditos.`;
+        labSyncStatus.textContent="O áudio mudou: sincronize novamente as legendas antes da montagem.";
+      }catch(e){labPaceStatus.textContent=String(e.message||"Não foi possível calibrar; a voz original foi preservada.");}
+      finally{if(activeRunController===ctrl)activeRunController=null;labVoiceFileInput.disabled=false;setAllButtonsDisabled(false);btn.disabled=false;}
+    });
     labVoiceFileInput.addEventListener("change", () => {
-      labStudioVoice=null;labLocalCaptionDoc=null;labCaptionFileInput.value="";
+      clearLabPacePreview();labStudioVoice=null;labLocalCaptionDoc=null;labCaptionFileInput.value="";
       document.getElementById("labVoiceReady").textContent=labVoiceFileInput.files[0]?"Narração selecionada.":"Nenhuma narração selecionada.";
       labSyncStatus.textContent="Sincronize as legendas para esta narração.";
     });
@@ -11034,8 +11069,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if(source!==getLabVoiceSource()||scriptAtStart!==labVoiceScript.value.trim()||language!==document.getElementById("labCaptionLanguage").value)throw Error("A narração mudou. Sincronize novamente.");
         labLocalCaptionDoc=doc;labCaptionFileInput.value="";
         // A saved audio file may have no written script. Use only the actual local recognition.
-        if(!scriptAtStart && labVoiceFileInput.files[0]){
+        if(!scriptAtStart && (labVoiceFileInput.files[0] || labStudioVoice?.fromFile)){
           labVoiceScript.value=doc.chunks.map(c=>c.text.trim()).join(" ");
+          if(labStudioVoice?.fromFile)labStudioVoice.text=labVoiceScript.value.trim();
           updateLabCharUI();
         }
         labSyncStatus.textContent=doc.chunks.length+" palavras sincronizadas. Confira o roteiro. Nenhuma API de legenda.";
@@ -13361,7 +13397,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const isPerfumeScript = /\b(perfume|parfum|eau\s*de|colonia|fragrancia|body\s*splash|essencia|desodorante|sabah\s*al\s*ward|lattafa|oud)\b/i.test(normProdDesc);
         const scriptCat = isPerfumeScript ? "perfume" : ((window.NX_IS_SOLID && window.NX_IS_SOLID(normProdDesc)) ? "solid_tool" : cat);
         const dur = Number(vidSec) || 10;
-        const targetLen = dur <= 12 ? 200 : dur <= 17 ? 275 : dur <= 24 ? 412 : 620;
+        const targetLen = nxVoiceCharRange(dur).target;
 
         const stripDanglingTailPt = (phrase) => {
           let p = String(phrase || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
@@ -14181,15 +14217,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
           let raw = "";
           if (dur <= 12) {
-            // 10s -> alvo ~205 caracteres (faixa 195–215 chars • SOMENTE b10, zero repetição!)
+            // 10s -> alvo 220 caracteres (faixa 210–230 chars • SOMENTE b10, zero repetição!)
             raw = `${hook} ${b10} ${cta}`;
-            if (raw.length < 190) {
+            if (raw.length < nxVoiceCharRange(dur).min) {
               raw = `${hook} ${b10} Qualidade real em cada detalhe. ${cta}`;
-            } else if (raw.length > 220) {
+            } else if (raw.length > nxVoiceCharRange(dur).max) {
               raw = `${hook} ${b10} ${cta}`;
             }
           } else if (dur <= 17) {
-            // 15s -> alvo ~308 caracteres (faixa 295–320 chars • variações reais b1/b2/b3!)
+            // 15s -> alvo 330 caracteres (faixa 315–345 chars • variações reais b1/b2/b3!)
             const opt15A = `${hook} ${s1} ${s2} ${cta}`;
             const opt15B = `${hook} ${s1} ${exS} ${cta}`;
             const opt15C = `${hook} ${b10} ${s2} ${cta}`;
@@ -14198,7 +14234,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const rankFn = (s) => Math.abs(s.length - targetLen) + countRepeatedContentWordsPt(s, prodName) * 65;
             raw = cands15.sort((a, z) => rankFn(a) - rankFn(z))[0] || opt15A;
           } else if (dur <= 24) {
-            // 20s -> alvo ~410 caracteres (faixa 395–425 chars • combinações sorteadas!)
+            // 20s -> alvo 440 caracteres (faixa 420–460 chars • combinações sorteadas!)
             const opt20A = `${hook} ${s1} ${s2} ${s3} ${cta}`;
             const opt20B = `${hook} ${b10} ${s2} ${s3} ${cta}`;
             const opt20C = `${hook} ${s1} ${s2} ${s4} ${cta}`;
@@ -14207,7 +14243,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const rankFn = (s) => Math.abs(s.length - targetLen) + countRepeatedContentWordsPt(s, prodName) * 65;
             raw = cands20.sort((a, z) => rankFn(a) - rankFn(z))[0] || opt20A;
           } else {
-            // 30s -> alvo ~615 caracteres (faixa 595–635 chars • b1+b2+b3+b4 todos variados!)
+            // 30s -> alvo 660 caracteres (faixa 630–690 chars • b1+b2+b3+b4 todos variados!)
             const opt30A = `${hook} ${s1} ${s2} ${s3} ${s4} ${cta}`;
             const opt30B = `${hook} ${s1} ${s2} ${s3} ${s4} ${exS} ${cta}`;
             const opt30C = `${hook} ${s1} ${s2} ${s3} ${s4} ${exL} ${cta}`;
@@ -16019,7 +16055,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               if (typeof payload.text === "string" && payload.text.trim()) {
                 payload.text = expandPtBrUnitsForSpeech(fixPtAccents(payload.text)).slice(0, 900);
               }
-              payload.speed = Math.min(1.20, Math.max(1.05, Number(payload.speed) || 1.18));
+              payload.speed = Math.min(1.20, Math.max(1.05, Number(payload.speed) || 1.20));
               init = { ...init, body: JSON.stringify(payload) };
             }
 
@@ -17592,13 +17628,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   window.NX_SCRIPT_FIT_SENTENCES = nxFitSentencesToMax;
   function enforceTvCommercialRange(rawText, sec, plat, meta, extraFillers = []) {
     const d = Number(sec) || 10;
-    const lim = d <= 12
-      ? { min: 185, target: 200, max: 215 }
-      : d <= 17
-        ? { min: 260, target: 275, max: 290 }
-        : d <= 24
-          ? { min: 390, target: 412, max: 435 }
-          : { min: 590, target: 620, max: 650 };
+    const lim = window.NX_VOICE_PACE.charRange(d);
     const isTikTok = !plat || String(plat).toLowerCase().includes("tiktok");
     const poss = (meta && meta.poss) ? meta.poss : "o seu";
     // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
@@ -18122,7 +18152,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const nxUgcPlat = { tiktok: "tiktok", instagram: "reels" }[($("selAdPlatformInline") || {}).value || "tiktok"];
       if (window.NX_UGC && nxDirScript && !nxSportSupp && nxUgcPlat && sec <= 12 && localStorage.getItem("nxUgc") === "1") {
         const ug = window.NX_UGC.roteiro(nxDirInput, { plataforma: nxUgcPlat, duracao: 12, seed: window.__nxVariationSeed || Date.now() });
-        const rg = window.NX_DIRECTOR.charRange ? window.NX_DIRECTOR.charRange(sec) : { min: 150, max: 200 };
+        const rg = window.NX_VOICE_PACE.charRange(sec);
         if (ug.ok && ug.texto.length >= rg.min && ug.texto.length <= rg.max && !window.NX_DIRECTOR.clicheHits(ug.texto, prod).length) nxDirScript = { text: ug.texto, gancho: null, ugc: ug.arquetipo.nome };
       }
     } catch (e) { /* mantém o roteiro do diretor */ }
@@ -18207,7 +18237,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (D.labelHits) D.labelHits(t, prod).forEach((h) => why.push(h));
       if (D.clicheHits) D.clicheHits(t, prod).forEach((h) => why.push(h));
       if (D.VISUAL_ONLY && D.VISUAL_ONLY.test(x)) why.push("descrição visual");
-      if (sec && D.charRange) { const r = D.charRange(sec); if (sec <= 12) r.min = 185; /* botão Narração Persuasiva: 10 s = 185–200 */ if (t.length < r.min || t.length > r.max) why.push("fora da faixa " + r.min + "–" + r.max); }
+      if (sec && D.charRange) { const r = D.charRange(sec); if (t.length < r.min || t.length > r.max) why.push("fora da faixa " + r.min + "–" + r.max); }
     }
     return { ok: why.length === 0, why: why };
   };
@@ -18215,7 +18245,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const D = window.NX_DIRECTOR; if (!D) return "";
     const inp = input || { title: prod, description: "" };
     for (let i = 0; i < 24; i++) {
-      try { const r = D.scriptFor(inp, sec, { seed: String(window.__nxVariationSeed || Date.now()) + ":ugc" + i, minChars: sec <= 12 ? 185 : 0, usedHooks: window.__nxUsedHooks || [] }); if (r && r.text && window.nxUgcGate(r.text, prod, sec).ok) return r.text; } catch (_) {}
+      try { const r = D.scriptFor(inp, sec, { seed: String(window.__nxVariationSeed || Date.now()) + ":ugc" + i, minChars: window.NX_VOICE_PACE.charRange(sec).min, usedHooks: window.__nxUsedHooks || [] }); if (r && r.text && window.nxUgcGate(r.text, prod, sec).ok) return r.text; } catch (_) {}
     }
     return "";
   };
@@ -19678,7 +19708,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./creative-intelligence-embed.js?v=40"></script>
   <script src="./social-publisher.js?v=41"></script>
   <script src="./media-library.js?v=40"></script>
-  <script src="./nexora-director.js?v=36"></script>
+  <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
   <script src="./nexora-import-10s.js?v=4"></script>

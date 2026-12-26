@@ -108,7 +108,7 @@ assert.match(html,/q\.scheduleMusic\(off,comp,music/);
 assert.match(html,/localOnly===true\?await q\.loadMusic/);
 assert.match(html,/audioCtx, false, true, musicChoice/);
 assert.match(html,/audioCtx, false, true, newMusicChoice/);
-assert.match(html,/<select id="studioVoiceSpeed">[\s\S]*?<option value="1\.18" selected>/);
+assert.match(html,/<select id="studioVoiceSpeed">[\s\S]*?<option value="1\.20" selected>/);
 (async()=>{
  const requests=[];
  const mock={decodeAudioData:async()=>good};
