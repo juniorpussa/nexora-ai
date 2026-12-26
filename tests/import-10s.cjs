@@ -17,7 +17,7 @@ assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));asse
 const html=fs.readFileSync("index.html","utf8");
 assert.match(html,/await renderImported10sMp4\(vid, economySource\?10:rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
-assert.match(html,/nexora-import-10s\.js\?v=9/);
+assert.match(html,/nexora-import-10s\.js\?v=10/);
 assert.match(html,/inspectExactMp4\?\.\(videoArrayBuf/);
 assert.match(html,/MP4 original \(sem recodificação\)/);
 assert.match(html,/new Blob\(\[videoArrayBuf\],\{type:"video\/mp4"\}\)/);
@@ -235,3 +235,18 @@ assert.equal(premiumPlan.fullGain,.96);assert.equal(premiumPlan.duckGain,.86);
 assert.deepEqual(premiumEvents,[[0,0,10]]);
 assert.throws(()=>q.scheduleMusic(premiumCtx,{}, {buffer:good,premium:true},14,15),/somente para 10/);
 console.log("Padrão premium: grupos curtos, fim silencioso sem legendas e trilha original de 10s verificados.");
+
+// Gapless MP3 browser decoding may return just under ten seconds.
+(async()=>{
+ const decoded=musicFixture(9.973,t=>.2*Math.sin(t*57));
+ const factory=(n,length,sr)=>{const channels=Array.from({length:n},()=>new Float32Array(length));return {duration:length/sr,sampleRate:sr,numberOfChannels:n,getChannelData:i=>channels[i]};};
+ const fetcher=async()=>({ok:true,headers:{get:()=>"audio/mpeg"},arrayBuffer:async()=>new ArrayBuffer(1)});
+ const c={decodeAudioData:async()=>decoded,createBuffer:factory};
+ const m=await q.loadMusic(c,"premium",null,fetcher,10);
+ assert.equal(m.buffer.duration,10);assert.equal(m.buffer.getChannelData(0).length,10000);assert.equal(m.buffer.getChannelData(0).at(-1),0);
+ assert.equal(q.planMusic(m.buffer,9).offset,0);
+ assert.throws(()=>q.planMusic(decoded,9),/não cobre/);
+ await assert.rejects(q.loadMusic({...c,decodeAudioData:async()=>musicFixture(9.8,t=>.2*Math.sin(t*57))},"premium",null,fetcher,10),/não cobre/);
+ await assert.rejects(q.loadMusic({...c,decodeAudioData:async()=>musicFixture(9.98,()=>0)},"premium",null,fetcher,10),/contínuos/);
+ console.log("Regressão MP3 gapless: tolerância curta no fade-out, trilha curta/silenciosa ainda rejeitada.");
+})().catch(e=>{console.error(e);process.exitCode=1});

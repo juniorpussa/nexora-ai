@@ -314,7 +314,28 @@
     const track=MUSIC_CHOICES[choice];
     const response=await fetcher(track.file,{signal,cache:"force-cache"});
     if(!response.ok||String(response.headers.get("content-type")||"").includes("text/html"))throw Error("Trilha local indisponível. Escolha outra ou desative a trilha adicional.");
-    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+    let buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+    // Chrome resamples gapless MP3 to the audio context's sample rate.
+    // A fractional sample/MP3 decoder trim can otherwise reject a valid 10s master.
+    // Only tolerate up to 100ms on the exact approved asset, under its existing
+    // 200ms fade-out. Never loop, substitute music or accept a short/silent track.
+    if(choice==="premium"&&duration===10&&buffer&&
+       Number.isInteger(buffer.sampleRate)&&buffer.sampleRate>0&&
+       Number.isInteger(buffer.numberOfChannels)&&buffer.numberOfChannels>0){
+      const wanted=buffer.sampleRate*duration;
+      const available=Math.min(...Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i).length));
+      const missing=wanted-available;
+      if(missing>0&&missing<=Math.ceil(buffer.sampleRate*.10)){
+        const normalized=ctx.createBuffer(buffer.numberOfChannels,wanted,buffer.sampleRate);
+        const fade=Math.min(available,Math.round(buffer.sampleRate*.01));
+        for(let ch=0;ch<buffer.numberOfChannels;ch++){
+          const out=normalized.getChannelData(ch);
+          out.set(buffer.getChannelData(ch).subarray(0,available));
+          for(let j=0;j<fade;j++)out[available-fade+j]*=(fade-j-1)/Math.max(1,fade);
+        }
+        buffer=normalized;
+      }
+    }
     planMusic(buffer,duration,duration);
     return {buffer,label:track.label,premium:choice==="premium"};
   }
