@@ -6292,6 +6292,55 @@ async function nxEcoQuote(items,key){
   if(prices.reduce((a,b)=>a+b,0)>NX_ECO_TOTAL)throw Error("Teto de produção excedido.");
   return prices;
 }
+// NX_ECO_RECOVERY: authenticated, read-only, no generation/debit/refund.
+async function nxEcoHistory(body,{env,falKey,user}){
+  const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const runId=body.runId==null?"":String(body.runId);
+  if(runId&&!valid.test(runId))return jsonResponse({error:"Identificação inválida."},400);
+  const params=new URLSearchParams({user_id:"eq."+user.id,client_run:runId?"eq.eco:"+runId:"like.eco:*",step:"in.(eco_video,eco_voice)",select:"client_run,step,state,status_url,response_url,video_url,charged,updated_at",order:"updated_at.desc",limit:runId?"2":"60"});
+  const safeMedia=value=>{
+    try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&["fal.media","storage.googleapis.com","fal.run"].some(h=>u.hostname===h||u.hostname.endsWith("."+h))?u.href:"";}catch{return "";}
+  };
+  const safeQueue=value=>{
+    try{const u=new URL(normalizeFalQueueUrl(value));return u.origin==="https://queue.fal.run"&&!u.username&&!u.password&&!u.search&&!u.hash&&/\/requests\/[A-Za-z0-9_-]+(?:\/status)?\/?$/.test(u.pathname)?u.href:"";}catch{return "";}
+  };
+  try{
+    const response=await fetch(env.SUPABASE_URL+"/rest/v1/nx_v5_jobs?"+params,{method:"GET",headers:v5JobHeaders(env),signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error("history");
+    const rows=(await response.json()).filter(row=>typeof row.client_run==="string"&&row.client_run.startsWith("eco:")&&valid.test(row.client_run.slice(4))&&["eco_video","eco_voice"].includes(row.step)&&(!runId||row.client_run==="eco:"+runId));
+    const jobs=new Map();
+    for(const row of rows){
+      const id=row.client_run.slice(4), job=jobs.get(id)||{runId:id,updatedAt:row.updated_at,video:null,voice:null};
+      const part={state:row.state,credits:Number(row.charged)||0,mediaAvailable:!!safeMedia(row.video_url)||!!safeQueue(row.status_url)};
+      if(runId&&["submitted","done"].includes(row.state)){
+        part.url=safeMedia(row.video_url);
+        if(!part.url&&falKey){
+          const statusUrl=safeQueue(row.status_url);
+          if(statusUrl&&/\/status\/?$/.test(statusUrl)){
+            const expected=statusUrl.replace(/\/status\/?$/,"");
+            const resultUrl=safeQueue(row.response_url)||expected;
+            if(resultUrl.replace(/\/$/,"")===expected.replace(/\/$/,"")){
+              try{
+                const get=url=>fetch(url,{method:"GET",redirect:"error",headers:{Authorization:"Key "+falKey},signal:AbortSignal.timeout(8000)});
+                const st=await get(statusUrl);
+                const status=st.ok?await st.json():null;
+                part.providerStatus=status?.status||"UNAVAILABLE";
+                if(status?.status==="COMPLETED"){
+                  const res=await get(resultUrl);
+                  if(res.ok){const media=extractMediaUrls(await res.json());part.url=safeMedia(row.step==="eco_video"?media.videoUrl:media.audioUrl);}
+                }
+              }catch{part.providerStatus="UNAVAILABLE";}
+            }
+          }
+        }
+      }
+      job[row.step==="eco_video"?"video":"voice"]=part;jobs.set(id,job);
+    }
+    if(runId&&!jobs.has(runId))return jsonResponse({error:"Produção não encontrada na sua conta."},404);
+    return jsonResponse({ok:true,jobs:Array.from(jobs.values()),charged:0});
+  }catch{return jsonResponse({error:"Histórico indisponível. Use os arquivos já baixados; não gere novamente."},503);}
+}
+
 async function nxEcoAction(action,body,{env,falKey,user}){
   const fail=(error,code="NX_ECO_BLOCKED",status=409)=>jsonResponse({error,code},status);
   try{
@@ -6430,7 +6479,7 @@ export async function onRequestPost(context) {
       "proxy_image",
     ]);
     const falKey = String(env.FAL_KEY || "").trim();
-    if (!falKey && !OPENROUTER_ONLY_ACTIONS.has(action)) {
+    if (!falKey && action !== "nx_economy_history" && !OPENROUTER_ONLY_ACTIONS.has(action)) {
       return jsonResponse({ error: "Chave de geração fal.ai não configurada no servidor." }, 500);
     }
 
@@ -6444,6 +6493,7 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "Faça login para gerar imagens, vídeos ou narrações." }, 401);
     }
 
+    if (action === "nx_economy_history") return nxEcoHistory(body,{env,falKey,user});
     if (action === "nx_economy_quote" || action === "nx_economy_clip" || action === "nx_economy_voice") return nxEcoAction(action,body,{env,falKey,user});
     if (["v5_step","submit_clip","homolog_step"].includes(action)) return jsonResponse({error:"Motor legado bloqueado pelo teto de US$ 0,60. Use a produção econômica de 10 segundos ou importe vídeo existente.",code:"NX_ECO_LEGACY_BLOCKED",charged:0},402);
     if (String(body.clientRun||"").startsWith("eco:")) return jsonResponse({error:"Registro financeiro reservado ao motor econômico.",charged:0},403);
