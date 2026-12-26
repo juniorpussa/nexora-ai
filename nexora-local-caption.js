@@ -77,7 +77,7 @@
   // The ASR worker is same-origin; the model/runtime are pinned public assets.
   // Only model downloads leave the device. The decoded speech stays in this worker.
   let worker=null, pending=null, seq=0, ready=false;
-  const workerUrl="./nexora-caption-worker.js?v=1";
+  const workerUrl="./nexora-caption-worker.js?v=2";
   function resetWorker(error) {
     const job=pending;pending=null;ready=false;
     if(worker){worker.terminate();worker=null;}
@@ -154,7 +154,9 @@
   function request(voice,language="pt",options={}){
     return (options.mode||mode())==="installed"?requestLocal(voice,language):requestBrowser(voice,language,options);
   }
-  const api = {validate, load, request, requestLocal, requestBrowser, prepare, mode, browserDocument};
+  // Release the heavy ASR model before software rendering on low-memory devices.
+  function release(){resetWorker(Error("Sincronização encerrada."));}
+  const api = {validate, load, request, requestLocal, requestBrowser, prepare, mode, browserDocument, release};
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.NX_LOCAL_CAPTION = api;
 })(typeof window !== "undefined" ? window : globalThis);

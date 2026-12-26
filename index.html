@@ -6420,13 +6420,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         throw Error("A base não cobre 10s ou exige recorte maior que 2%. Preserve o vídeo existente; nenhuma nova geração automática.");
       return {duration:10, width:1080, height:1920};
     }
-    async function renderImported10sMp4(vid, duration, voice, original, origVol, script, captions, style, size, baseOnly=false, music=null, whoosh=null) {
+    async function renderImported10sMp4(...args) {
+      try{return await renderImported10sMp4Once(...args);}
+      catch(e){
+        if(!e?.nxCodecFailure||activeRunController?.signal.aborted)throw e;
+        const el=document.getElementById("renderProgressSec");if(el)el.textContent="Reutilizando exatamente os mesmos arquivos no codificador alternativo.";
+        const retry=args.slice();while(retry.length<12)retry.push(undefined);retry.push(true);return renderImported10sMp4Once(...retry);
+      }
+    }
+    async function renderImported10sMp4Once(vid, duration, voice, original, origVol, script, captions, style, size, baseOnly=false, music=null, whoosh=null, forceSoftware=false) {
       const q=window.NX_IMPORT_10S;
       q.assertInput(duration,voice?.duration,origVol>0.01,Boolean(original),baseOnly);
       if(baseOnly===true && (style!=="none" || Math.abs(vid.videoWidth/vid.videoHeight-9/16)>0.005))throw Error("O teste de base requer vídeo vertical 9:16, sem nova legenda.");
       if(origVol>0.01 && original.duration<9.95)throw Error("O áudio original não cobre os 10 segundos; revise o arquivo de origem.");
       let blocks=[];
       if(style!=="none"){
+        // Exact domain-specific spelling correction for the verified CTA:
+        // the ASR sometimes spells "sacolinha" as "sacóline". Preserve
+        // measured timestamps and only correct when every other word agrees.
+        captions=q.lockKnownCtaSpelling(captions,script,stripAccentsUpper);
         const spoken=(captions||[]).map(c=>String(c.text||"").trim()).join(" ");
         const words=t=>String(t).replace(/[—–]/g," ").trim().split(/\s+/).map(stripAccentsUpper).filter(Boolean).join(" ");
         if(words(spoken)!==words(script)){
@@ -6436,13 +6448,24 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         blocks=q.captions(captions,script,voice.duration,TIKTOK_CTA_WORDS,stripAccentsUpper);
       }
       if(canvas.width!==q.WIDTH||canvas.height!==q.HEIGHT)throw Error("Canvas fora do padrão Full HD 9:16.");
+      const sig=activeRunController?.signal;
+      const OfflineCtx=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+      if(!OfflineCtx)throw Error("Mixagem de áudio indisponível neste dispositivo.");
       const lib=await ensureMp4MuxerLoaded();
       const vc=await pickSupportedWebCodecsVideoConfig(q.WIDTH,q.HEIGHT,q.FPS,12000000);
       const ac=await pickSupportedWebCodecsAudioConfig(q.SR,2);
-      if(!lib||!vc||!ac||typeof OfflineAudioContext==="undefined")throw Error("MP4 H.264/AAC indisponível no navegador. Tente no Edge/Chrome compatível do notebook. Não será exportado WebM como comercial homologado.");
-      const sig=activeRunController?.signal;
+      const software=forceSoftware||!(lib&&vc&&ac);
+      // Preserve exact same canvas frames and offline audio mix in both paths.
+      let sw=null;
+      const progress=msg=>{const el=document.getElementById("renderProgressSec");if(el)el.textContent=msg;};
+      if(software){
+        if(!window.NX_SOFTWARE_MP4)throw Error("Codificador de software indisponível.");
+        window.NX_LOCAL_CAPTION?.release?.();
+        sw=await window.NX_SOFTWARE_MP4.create({signal:sig,onProgress:progress});
+      }
       const aborted=()=>{if(sig?.aborted)throw Error("ABORTED_RUN");};
-      const off=new OfflineAudioContext(2,q.SEC*q.SR,q.SR);
+      try {
+      const off=new OfflineCtx(2,q.SEC*q.SR,q.SR);
       const comp=off.createDynamicsCompressor();
       comp.threshold.value=-8;comp.knee.value=12;comp.ratio.value=4;comp.connect(off.destination);
       function add(buffer,gain){
@@ -6452,8 +6475,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if(original&&origVol>0.01)add(original,origVol);
       if(voice)add(voice,music?.premium?1.88:1.16);
       if(!baseOnly&&music)q.scheduleMusic(off,comp,music,captions?.at(-1)?.timestamp?.[1]??voice?.duration);
-      const target=new lib.ArrayBufferTarget();
-      const muxer=new lib.Muxer({target,video:{codec:"avc",width:q.WIDTH,height:q.HEIGHT},audio:{codec:"aac",sampleRate:q.SR,numberOfChannels:2},fastStart:"in-memory",firstTimestampBehavior:"offset"});
+      const target=software?null:new lib.ArrayBufferTarget();
+      const muxer=software?null:new lib.Muxer({target,video:{codec:"avc",width:q.WIDTH,height:q.HEIGHT},audio:{codec:"aac",sampleRate:q.SR,numberOfChannels:2},fastStart:"in-memory",firstTimestampBehavior:"offset"});
       let ve,ae,encErr=null,vFrames=0,aChunks=0;
       const check=()=>{aborted();if(encErr)throw encErr;};
       const waitQueue=async encoder=>{
@@ -6475,9 +6498,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if(vid.seeking||vid.readyState<2||Math.abs(vid.currentTime-t)>0.005)throw Error("Quadro original não confirmado.");
       }
       try {
-        ve=new VideoEncoder({output:(chunk,meta)=>{try{muxer.addVideoChunk(chunk,meta);vFrames++;}catch(e){encErr=e;}},error:e=>{encErr=e;}});
-        ae=new AudioEncoder({output:(chunk,meta)=>{try{muxer.addAudioChunk(chunk,meta);aChunks++;}catch(e){encErr=e;}},error:e=>{encErr=e;}});
-        ve.configure(vc);ae.configure(ac);
+        if(!software){
+          ve=new VideoEncoder({output:(chunk,meta)=>{try{muxer.addVideoChunk(chunk,meta);vFrames++;}catch(e){encErr=e;}},error:e=>{encErr=e;}});
+          ae=new AudioEncoder({output:(chunk,meta)=>{try{muxer.addAudioChunk(chunk,meta);aChunks++;}catch(e){encErr=e;}},error:e=>{encErr=e;}});
+          ve.configure(vc);ae.configure(ac);
+        }
         vid.pause();vid.loop=false;
         const crop={sx:0,sy:0,sw:vid.videoWidth,sh:vid.videoHeight};
         const scores=[];
@@ -6497,9 +6522,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             scores.push(q.sceneDifference(prev,now));prev=now;
           }
           if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec+0.5/q.FPS,style,size,q.SEC,Boolean(music?.premium));
-          const vf=new VideoFrame(canvas,{timestamp:frame.timestamp,duration:frame.duration});
-          try{ve.encode(vf,{keyFrame:i%q.FPS===0});}finally{vf.close();}
-          await waitQueue(ve);
+          if(software){await sw.putFrame(canvas,i);}else{
+            const vf=new VideoFrame(canvas,{timestamp:frame.timestamp,duration:frame.duration});
+            try{ve.encode(vf,{keyFrame:i%q.FPS===0});}finally{vf.close();}
+            await waitQueue(ve);
+          }
           if(i%3===0||i===q.FRAMES-1){if(fill)fill.style.width=`${Math.round((i+1)*100/q.FRAMES)}%`;if(label)label.textContent=`Quadro ${i+1}/300 • MP4 10 s`;}
         }
         const fxTimes=whoosh?q.selectCuts(scores):[];
@@ -6511,18 +6538,27 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const mixed=await off.startRendering();check();
         const left=mixed.getChannelData(0),right=mixed.getChannelData(1);
         if(music?.premium){let peak=0;for(let i=0;i<left.length;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));const gain=peak>0?Math.min(1,10**(-2.4/20)/peak):1;for(let i=0;i<left.length;i++){left[i]*=gain;right[i]*=gain;}}
+        let outputBytes,softwareMeta=null;
+        if(software){
+          const result=await sw.encode(mixed);outputBytes=result.bytes;softwareMeta=result.meta;
+          vFrames=softwareMeta.videoFrames;aChunks=softwareMeta.audioChunks;
+        }else{
         for(let off=0;off<mixed.length;off+=4800){
           check();const count=Math.min(4800,mixed.length-off), data=new Float32Array(count*2);
           data.set(left.subarray(off,off+count));data.set(right.subarray(off,off+count),count);
           const a=new AudioData({format:"f32-planar",sampleRate:q.SR,numberOfFrames:count,numberOfChannels:2,timestamp:Math.round(off*1e6/q.SR),data});
           try{ae.encode(a);}finally{a.close();}await waitQueue(ae);
         }
-        await Promise.all([ve.flush(),ae.flush()]);check();muxer.finalize();
-        const h=new Uint8Array(target.buffer,0,12);
+        await Promise.all([ve.flush(),ae.flush()]);check();muxer.finalize();outputBytes=new Uint8Array(target.buffer);
+        }
+        check();const h=outputBytes.subarray(0,12);
         if(String.fromCharCode(h[4],h[5],h[6],h[7])!=="ftyp")throw Error("Contêiner MP4 inválido.");
-        const blob=new Blob([target.buffer],{type:"video/mp4"}),url=URL.createObjectURL(blob),probe=document.createElement("video");
+        const blob=new Blob([outputBytes],{type:"video/mp4"}),url=URL.createObjectURL(blob),probe=document.createElement("video");
         try{
-          const meta=await new Promise((resolve,reject)=>{
+          // The software result has already been parsed for frame count, AAC,
+          // track duration and dimensions; lack of a preview decoder does not
+          // prevent download of a correctly encoded MP4.
+          const meta=softwareMeta||await new Promise((resolve,reject)=>{
             const timer=setTimeout(()=>reject(Error("MP4 final não pôde ser lido.")),10000);
             probe.onloadedmetadata=()=>{clearTimeout(timer);resolve({duration:probe.duration,width:probe.videoWidth,height:probe.videoHeight});};
             probe.onerror=()=>{clearTimeout(timer);reject(Error("MP4 final não pôde ser lido."));};
@@ -6533,7 +6569,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           activeVideoBlobUrl=url;
           return {videoUrl:url,videoBlob:blob,ext:"mp4",label:"Full HD H.264/AAC • 300 quadros • " + meta.duration.toFixed(3)+"s medidos",sec:meta.duration,captionCount:blocks.length,origAudioMixedOk:Boolean(original&&origVol>0.01),musicMixedOk:Boolean(music&&!baseOnly),musicLabel:music&&!baseOnly?music.label:"",whooshCount:fxTimes.length};
         }catch(e){URL.revokeObjectURL(url);throw e;}finally{probe.removeAttribute("src");probe.load();}
+      }catch(e){
+        if(!software&&!sig?.aborted&&(encErr||["NotSupportedError","EncodingError","OperationError"].includes(e?.name)||/Codificador bloqueado|MP4 final não pôde ser lido|Contêiner MP4 inválido|MP4 não atingiu/.test(String(e?.message||"")))){
+          const failed=Error("Codificação nativa não concluída.");failed.nxCodecFailure=true;throw failed;
+        }
+        throw e;
       }finally{try{if(ve&&ve.state!=="closed")ve.close();}catch{}try{if(ae&&ae.state!=="closed")ae.close();}catch{}}
+      }finally{sw?.dispose();}
     }
 
     async function renderImportedVideoWithVoiceAndCaptions(videoFile, videoArrayBuf, voiceArrayBuf, scriptText, whisperChunks, subStyle, subPos, subSize, origVolScale, audioCtx, baseOnly=false, localOnly=false, musicChoice="none", fxMode="original", economySource=false) {
@@ -9504,7 +9546,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if(resume&&nxEcoSession?.readOnly){nxEcoRecovery(nxEcoSession,"Recuperação não permite nova geração paga.");return;}
       const sec=Number(minDuration.value)||10;
       const photo=uploadedDataUrl,product=inlineProductName.value.trim(),script=inlineVoiceScript.value.trim();
-      if(!window.NX_IMPORT_10S||!window.NX_LOCAL_CAPTION||!window.NX_VOICE_PACE||!window.VideoEncoder||!window.AudioEncoder){nxEcoStage("Preparação local indisponível neste navegador. Use o Chrome do notebook; nenhuma geração foi iniciada.");return;}
+      if(!window.NX_IMPORT_10S||!window.NX_LOCAL_CAPTION||!window.NX_VOICE_PACE||!window.NX_SOFTWARE_MP4){nxEcoStage("Preparação local indisponível neste navegador. Use o Chrome do notebook; nenhuma geração foi iniciada.");return;}
       if(sec!==10){nxEcoStage("O teto de US$ 0,60 está disponível para 10s. As durações maiores foram bloqueadas neste fluxo.");return;}
       if(!photo||!product||!script){nxEcoStage("Envie uma foto real limpa de uma unidade, preencha o nome e gere/revise o roteiro local antes de produzir.");return;}
       if(script.length>250){nxEcoStage("O roteiro de 10s precisa ter até 250 caracteres. Revise o texto sem cortar palavras.");return;}
@@ -9522,7 +9564,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const muxer=await ensureMp4MuxerLoaded();
           const videoConfig=await pickSupportedWebCodecsVideoConfig(1080,1920,30,12000000);
           const audioConfig=await pickSupportedWebCodecsAudioConfig(48000,2);
-          if(!muxer||!videoConfig||!audioConfig||typeof OfflineAudioContext==="undefined")throw Error("MP4 Full HD com áudio AAC indisponível. Nenhuma geração contratada.");
+          if(!(window.OfflineAudioContext||window.webkitOfflineAudioContext))throw Error("Mixagem de áudio indisponível. Nenhuma geração contratada.");
+          if(!muxer||!videoConfig||!audioConfig)await window.NX_SOFTWARE_MP4.prepare({signal:ctrl.signal,onProgress:msg=>nxEcoStage(msg)});
           const captionMode=window.NX_LOCAL_CAPTION.mode();
           await window.NX_LOCAL_CAPTION.prepare({mode:captionMode,signal:ctrl.signal,onProgress:msg=>nxEcoStage(msg)});
           if(ctrl.signal.aborted)throw Error("Preparação cancelada, sem geração.");
@@ -19756,8 +19799,9 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
-  <script src="./nexora-import-10s.js?v=10"></script>
-  <script src="./nexora-local-caption.js?v=2"></script>
+  <script src="./nexora-import-10s.js?v=11"></script>
+  <script src="./nexora-local-caption.js?v=4"></script>
+  <script src="./nexora-software-mp4.js?v=2"></script>
   <script src="./nexora-ugc.js?v=36"></script>
   <script src="./nexora-v5-commercial.js?v=36"></script>
   <script src="./nexora-homologacao.js?v=36"></script>

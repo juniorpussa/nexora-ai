@@ -36,7 +36,7 @@ const q=win.NX_LOCAL_CAPTION;
  await assert.rejects(p,/cancelada/);assert.equal(closed,1);
  await q.prepare();assert.equal(events.at(-1),"prepare");
  assert.match(workerCode,/return_timestamps:"word"/);assert.match(workerCode,/task:"transcribe"/);assert.match(workerCode,/device:"wasm"/);
- assert.match(html,/nexora-local-caption\.js\?v=2/);assert.match(html,/await window\.NX_LOCAL_CAPTION\.prepare/);
+ assert.match(html,/nexora-local-caption\.js\?v=4/);assert.match(html,/await window\.NX_LOCAL_CAPTION\.prepare/);
  assert.ok(html.indexOf("await window.NX_LOCAL_CAPTION.prepare")<html.indexOf('task:"nx_economy_quote"'));
  assert.match(html,/if\(autoFinish&&!ctrl\.signal\.aborted\)await nxEcoFinish\(s\)/);
  console.log("Browser captions: PT/EN/ES dispatch, byte hash, resampling, abort, reuse, invalid timestamps rejected; mocked ASR only.");

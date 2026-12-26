@@ -1,3 +1,4 @@
+import {LAUNCH_PRICES,minimumPackCents} from "./launch-economics.js";
 export const PLANS = Object.freeze({
   inicial_60: {name:"Pacote Inicial",credits:60,legacyBrl:4000},
   criador_180: {name:"Plano Criador Pro",credits:180,legacyBrl:9700},
@@ -21,14 +22,14 @@ export function json(payload,status=200) {
 export function enabledPlans(env) {
   if(String(env.NX_CHECKOUT_ENABLED)!=="true") return [];
   try {
-    const amounts=JSON.parse(env.NX_STRIPE_PRICES_JSON||"{}");
+    const amounts=JSON.parse(env.NX_STRIPE_PRICES_JSON||JSON.stringify(LAUNCH_PRICES));
     const minimum=JSON.parse(env.NX_STRIPE_MIN_CREDIT_CENTS_JSON||"{}");
     return CURRENCIES.flatMap(currency=>{
       const min=minimum[currency];
       if(!Number.isSafeInteger(min)||min<=0) return [];
       return Object.entries(PLANS).flatMap(([id,p])=>{
         const cents=amounts[currency]?.[id];
-        if(!Number.isSafeInteger(cents)||cents<min*p.credits||cents>99999999)return [];
+        if(!Number.isSafeInteger(cents)||cents<Math.max(min*p.credits,minimumPackCents(p.credits,currency))||cents>99999999)return [];
         return [{id,name:p.name,credits:p.credits,currency,amountCents:cents}];
       });
     });

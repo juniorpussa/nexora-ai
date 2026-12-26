@@ -22,6 +22,16 @@
        !Number.isFinite(duration)||Math.abs(duration-SEC)>1/FPS||
        width!==WIDTH||height!==HEIGHT)throw Error("MP4 não atingiu o padrão técnico de 10 s, Full HD, 300 quadros e áudio.");
   }
+  function lockKnownCtaSpelling(chunks,script,norm){
+    if(!Array.isArray(chunks))return chunks;
+    const words=String(script||"").replace(/[—–]/g," ").trim().split(/\s+/).filter(w=>norm(w));
+    if(words.length!==chunks.length)return chunks;
+    const diffs=words.map((w,i)=>norm(w)===norm(chunks[i].text)?-1:i).filter(i=>i>=0);
+    if(diffs.length!==1)return chunks;
+    const i=diffs[0],cta=words.slice(i-2,i+3).map(norm).join(" ");
+    if(i<2||cta!=="CLIQUE NA SACOLINHA AQUI EMBAIXO"||norm(chunks[i].text)!=="SACOLINE")return chunks;
+    return chunks.map((c,j)=>j===i?{...c,text:words[i]}:c);
+  }
   function captions(chunks,script,voiceDuration,ctaWords,norm,duration=SEC){
     // The spelling lock may not fabricate timecodes or silently caption a different script.
     const words=String(script||"").replace(/[—–]/g," ").trim().split(/\s+/).filter(w=>norm(w));
@@ -441,6 +451,6 @@
       return {...c,timestamp:[start,end]};
     });
   }
-  const api={compactCaptionFrame,timelineWhooshes,captionTimes,SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
+  const api={lockKnownCtaSpelling,compactCaptionFrame,timelineWhooshes,captionTimes,SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);
