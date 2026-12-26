@@ -839,7 +839,7 @@ const ACTION_CREDIT_COSTS = {
   remove_bg: 1,
 };
 
-const NX_PAID_INTENT = new Set(["v5_step", "submit_scene", "generate_angle", "submit_clip", "submit_music", "clone_voice", "submit_tts", "remove_bg", "sport_scene_still"]);
+const NX_PAID_INTENT = new Set(["v5_step", "submit_scene", "generate_angle", "submit_clip", "submit_music", "clone_voice", "submit_tts", "remove_bg", "sport_scene_still", "nx_economy_clip", "nx_economy_voice"]);
 const ACTION_DESCRIPTIONS = {
   get_options: "Listagem de modelos de conversão e trilhas",
   select_prompt: "Seleção inteligente de prompt e prévia de exemplo",
@@ -6034,7 +6034,7 @@ async function v5RunList(env, userId) {
 // ============================================================================
 const V5_USD_STEP = { hand: 0.03, cutout: 0.01, still_hook: 0.05, still_stage: 0.05, still_studio: 0.05, still_platform: 0.05, still_action: 0.05, mockup: 0.15, video_b1: 0.70, video_b2: 0.35, video_bp: 0.35, video_b3: 0.35, video_ugc: 0.35 }; // video_ugc: Kling 2.6 Pro de 5 s (a fal cobra 5 s; a montagem usa a janela de 1,5–2,5 s)
 function v5UsdCost(base, body) { if (base === "mockup" && String(body?.engine || "") === "flux2") return 0.03; const c = V5_USD_STEP[base]; return Number.isFinite(c) ? c : 0.05; }
-function v5UsdCfg(env) { const p = Number(env?.V5_USD_BUDGET), r = Number(env?.V5_USD_PER_RUN); return { pool: p > 0 ? p : 0, run: r > 0 ? r : 0 }; }
+function v5UsdCfg(env) { const p = Number(env?.V5_USD_BUDGET), r = Number(env?.V5_USD_PER_RUN); return { pool: p > 0 ? p : 0, run: Math.min(0.60, r > 0 ? r : 0.60) }; }
 function v5UsdParse(step) { const m = /^u[a-z0-9]+\|([a-z0-9_]+)\|([a-f0-9]{0,8})\|(\d{1,4})$/.exec(String(step || "")); return m ? { base: m[1], run: m[2], cost: Number(m[3]) / 100 } : null; }
 async function v5UsdRows(env) {
   try {
@@ -6056,12 +6056,6 @@ function v5IsAdmin(env, user) {
   return [env?.ADMIN_EMAIL, ...String(env?.ADMIN_EMAILS || "").split(/[,;\s]+/), "comercial@jcaatacadista.com"].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean).includes(e);
 }
 async function v5UsdReserve(env, user, tk, base, body) {
-  if (v5IsAdmin(env, user)) {
-    const cost = v5UsdCost(base, body), run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase();
-    const key = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4) + "|" + base + "|" + run8 + "|" + Math.round(cost * 100);
-    const ok = await v5JobPut(env, user.id, "usdpool", key, { state: "reserved" }).catch(() => false);
-    return { enabled: false, ok: true, admin: true, cost, cfg: { pool: 0, run: 0 }, release: ok ? () => v5JobPut(env, user.id, "usdpool", key, { state: "failed" }) : null };
-  }
   const cfg = v5UsdCfg(env); if (!cfg.pool && !cfg.run) return { enabled: false, ok: true };
   const cost = v5UsdCost(base, body), run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase();
   const key = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4) + "|" + base + "|" + run8 + "|" + Math.round(cost * 100);
@@ -6106,7 +6100,7 @@ async function handleV5Action(action, body, ctx) {
     } catch (_) { return jsonResponse({ ok: true, manifest: null, charged: 0 }); }
   }
   if (action === "v5_budget") { // v8.3.2: consulta PRÉVIA (somente leitura, sem reserva e sem custo) do saldo do orçamento em US$
-    if (v5IsAdmin(env, user)) return jsonResponse({ ok: true, enabled: false, admin: true, charged: 0 });
+    // O teto também se aplica ao administrador.
     const cfg = v5UsdCfg(env); if (!cfg.pool && !cfg.run) return jsonResponse({ ok: true, enabled: false, charged: 0 });
     const rows = await v5UsdRows(env); if (!rows) return jsonResponse({ ok: false, enabled: true, error: "Controle financeiro indisponível.", code: "V5_USD_BUDGET", charged: 0 }, 402);
     const run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase(), d = v5UsdDecide(rows, cfg, run8), r2 = (x) => Number(x.toFixed(2));
@@ -6217,6 +6211,141 @@ async function handleV5Action(action, body, ctx) {
   }
 }
 
+
+// NX_ECO_060 — one video and one paid voice per confirmed run, no automatic paid retries.
+// A quote is an estimate, not a provider price lock. Reserves: video $0.50, voice $0.10.
+const NX_ECO_VIDEO = "minimax/h3-max-turbo/image-to-video";
+const NX_ECO_TOTAL = 0.60;
+async function nxEcoPayloads(body) {
+  const image = String(body.image || "");
+  if (!/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(image) || image.length > 3500000) throw Error("Envie uma foto JPEG preparada de um único produto.");
+  const product = String(body.productName || "").trim().slice(0,120);
+  if (!product) throw Error("Informe o produto.");
+  if (Number(body.durationSec) !== 10) throw Error("O orçamento de US$ 0,60 é exclusivo do vídeo de 10 segundos.");
+  const desc = String(body.description || "").trim().slice(0,300);
+  const script = String(body.text || "").trim();
+  if (!script || script.length > 250) throw Error("Roteiro obrigatório, máximo 250 caracteres em 10s.");
+  const ttsLang=nxLangCfg(body).code;
+  const scan=sanitizeTrademarks(script,ttsLang);
+  const textClean=(ttsLang==="pt" ? expandPtBrUnitsForSpeech(sanitizeCopyClaims(scan.text,{specs:desc})) : scan.text).replace(/\s+/g," ").trim();
+  if(!textClean || textClean.length>250)throw Error("Revise o roteiro após sanitização (máx. 250 caracteres).");
+  const voiceIdRaw=String(body.voiceId||"");
+  const customVoiceId="";
+  const gender=String(body.gender||"male");
+  if (/^(pf_|pm_|af_|am_|ef_|em_|kokoro)/i.test(voiceIdRaw)) throw Error("Selecione uma voz paga do catálogo ElevenLabs ou MiniMax.");
+  const video={image_url:image,duration:10,resolution:"768P",generate_audio:false,enable_safety_checker:true,prompt_expansion_mode:"fast",
+    prompt:"Create a premium vertical 9:16 product advertisement, 10 seconds. Product: "+product+". Verified description: "+desc+". Keep the original product identical to reference, accurate shape, material, colors, markings and proportions. Six varied real cinematic shots with five clear hard cuts, restrained push-ins, close texture, final hero product. Natural motion, no static slides, no invented features, no repeated shot, no on-screen text or captions, no logos added, no audio. Maintain safe lower-center space for subtitles."};
+  const ELEVEN_MAP = {
+        roger: "Roger", brian: "Brian", charlie: "Charlie", liam: "Liam",
+        will: "Will", eric: "Eric", chris: "Chris", callum: "Callum",
+        daniel: "Daniel", george: "George", bill: "Bill",
+        aria: "Aria", jessica: "Jessica", sarah: "Sarah", laura: "Laura",
+        alice: "Alice", matilda: "Matilda", lily: "Lily", rachel: "Sarah",
+        charlotte: "Charlotte",
+      };
+      const MINIMAX_MAP = {
+        m25_mm_grave: "Deep_Voice_Man",
+        m26_mm_casual: "Casual_Guy",
+        m27_mm_determinado: "Determined_Man",
+        m28_mm_elegante: "Elegant_Man",
+        m29_mm_imponente: "Imposing_Manner",
+        m30_mm_jovem: "Decent_Boy",
+        f25_mm_vibrante: "Lively_Girl",
+        f26_mm_confiante: "Calm_Woman",
+        f27_mm_elegante: "Wise_Woman",
+        f28_mm_inspiradora: "Inspirational_girl",
+        f29_mm_exuberante: "Exuberant_Girl",
+        f30_mm_doce: "Sweet_Girl_2",
+      };
+
+      const isMiniMaxChoice = Boolean(customVoiceId) || Boolean(MINIMAX_MAP[voiceIdRaw]);
+      let elevenVoice = gender === "female" ? "Aria" : "Roger";
+      for (const [k, v] of Object.entries(ELEVEN_MAP)) {
+        if (voiceIdRaw.toLowerCase().includes(k)) {
+          elevenVoice = v;
+          break;
+        }
+      }
+      const miniVoice =
+        customVoiceId ||
+        MINIMAX_MAP[voiceIdRaw] ||
+        (gender === "female" ? "Lively_Girl" : "Deep_Voice_Man");
+      
+  const d=v86VoiceDirection(body);
+  const voiceEndpoint=isMiniMaxChoice?"fal-ai/minimax/speech-02-hd":"fal-ai/elevenlabs/tts/multilingual-v2";
+  const voice=isMiniMaxChoice?{text:textClean,voice_setting:{voice_id:miniVoice,speed:1.5,vol:1,pitch:0,emotion:d.emotion},language_boost:nxLangCfg(body).boost}:{text:textClean,voice:elevenVoice,stability:d.stability,similarity_boost:d.similarity,style:d.style,speed:1.2,...(ttsLang!=="pt"?{language_code:ttsLang}:{})};
+  return {video:{endpoint_id:NX_ECO_VIDEO,input:video},voice:{endpoint_id:voiceEndpoint,input:voice},textClean};
+}
+async function nxEcoQuote(items,key){
+  const response=await fetch("https://api.fal.ai/v1/models/pricing/estimate?expand=account_pricing",{
+    method:"POST",headers:{Authorization:"Key "+key,"Content-Type":"application/json"},body:JSON.stringify({items}),signal:AbortSignal.timeout(12000)});
+  const q=await response.json().catch(()=>null);
+  if(!response.ok||!q||q.status!=="complete"||q.currency!=="USD"||!Array.isArray(q.items)||q.items.length!==items.length)throw Error("Cotação exata indisponível. Nenhuma geração iniciada.");
+  const prices=items.map(item=>{
+    const v=q.items.find(z=>z.endpoint_id===item.endpoint_id);
+    if(!v||v.status!=="complete"||v.cost_total===null||v.cost_total===undefined||v.cost_total==="")throw Error("Cotação incompleta. Nenhuma geração iniciada.");
+    const n=Number(v.cost_total);
+    const cap=item.endpoint_id===NX_ECO_VIDEO?0.46:0.06;
+    if(!Number.isFinite(n)||n<0||n>cap+1e-9)throw Error("Cotação acima da margem de segurança: US$ "+String(v.cost_total)+". Nenhuma geração iniciada.");
+    return n;
+  });
+  if(prices.reduce((a,b)=>a+b,0)>NX_ECO_TOTAL)throw Error("Teto de produção excedido.");
+  return prices;
+}
+async function nxEcoAction(action,body,{env,falKey,user}){
+  const fail=(error,code="NX_ECO_BLOCKED",status=409)=>jsonResponse({error,code},status);
+  try{
+    const p=await nxEcoPayloads(body);
+    if(action==="nx_economy_quote"){
+      const prices=await nxEcoQuote(body.reuseVoice===true?[p.video]:[p.video,p.voice],falKey);
+      return jsonResponse({ok:true,video:prices[0],voice:prices[1]||0,total:prices.reduce((a,b)=>a+b,0),cap:NX_ECO_TOTAL,narrationText:p.textClean,creditCost:body.reuseVoice===true?3:4});
+    }
+    const runId=String(body.runId||"");
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(runId))return fail("Identificação da produção inválida.");
+    const run="eco:"+runId;
+    const step=action==="nx_economy_clip"?"eco_video":"eco_voice", item=step==="eco_video"?p.video:p.voice;
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(item))))).map(x=>x.toString(16).padStart(2,"0")).join("");
+    const base=env.SUPABASE_URL+"/rest/v1/nx_v5_jobs";
+    const filter="?user_id=eq."+encodeURIComponent(user.id)+"&client_run=eq."+encodeURIComponent(run)+"&step=eq."+step+"&select=state,status_url,response_url,video_url,regen_token,charged";
+    const existing=await fetch(base+filter,{headers:v5JobHeaders(env),signal:AbortSignal.timeout(5000)});
+    if(!existing.ok)return fail("Livro financeiro indisponível. Nada iniciado.");
+    const rows=await existing.json();
+    const row=rows[0];
+    if(row){
+      if(row.regen_token!==hash)return fail("Esta produção já foi vinculada a outros dados. Não será cobrada novamente.");
+      if(row.state==="submitted"&&(row.status_url||row.video_url))return jsonResponse({ok:true,statusUrl:row.status_url,responseUrl:row.response_url,videoUrl:step==="eco_video"?row.video_url:undefined,audioUrl:step==="eco_voice"?row.video_url:undefined,narrationText:p.textClean,charged:row.charged,reused:true});
+      return fail("Esta etapa já foi reservada ou falhou. Não haverá reenvio pago automático; confira o histórico.");
+    }
+    // Requote both parts to avoid sending an otherwise unaffordable plan.
+    const prices=await nxEcoQuote(body.reuseVoice===true&&step==="eco_video"?[p.video]:[p.video,p.voice],falKey);
+    if(step==="eco_voice"){
+      const vr=await fetch(base+filter.replace("step=eq.eco_voice","step=eq.eco_video"),{headers:v5JobHeaders(env),signal:AbortSignal.timeout(5000)});
+      if(!vr.ok||!(await vr.json()).some(z=>z.state==="submitted"))return fail("A voz só é liberada após a etapa de vídeo desta produção.");
+    }
+    const claim=await fetch(base+"?on_conflict=user_id,client_run,step",{method:"POST",headers:v5JobHeaders(env,{Prefer:"resolution=ignore-duplicates,return=representation"}),signal:AbortSignal.timeout(5000),body:JSON.stringify({user_id:user.id,client_run:run,step,state:"reserved",regen_token:hash,charged:0})});
+    if(!claim.ok||!(await claim.json()).length)return fail("Reserva não confirmada ou duplicada. Nenhuma nova chamada paga.");
+    const amount=step==="eco_video"?3:1;
+    const debit=await deductUserCredits(env,user.id,amount,step,"Produção econômica 10s");
+    if(!debit.ok){await v5JobPut(env,user.id,run,step,{state:"failed"});return fail("Saldo de créditos insuficiente.","INSUFFICIENT_CREDITS",402);}
+    // Exactly one POST. On timeout or ambiguity keep reservation; never retry blindly.
+    let response;
+    try{response=await fetch(FAL_QUEUE_BASE+"/"+item.endpoint_id,{method:"POST",headers:{Authorization:"Key "+falKey,"Content-Type":"application/json"},body:JSON.stringify(item.input),signal:AbortSignal.timeout(25000)});}
+    catch(e){return fail("Envio sem confirmação do provedor. Reserva mantida; não gere novamente.","NX_ECO_UNCERTAIN",502);}
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){
+      if(response.status>=400&&response.status<500&&response.status!==408&&response.status!==429){await refundUserCredits(env,user.id,amount,step,"Solicitação rejeitada");await v5JobPut(env,user.id,run,step,{state:"failed"});}
+      return fail("Provedor não confirmou a solicitação (HTTP "+response.status+"). Sem repetição automática.","NX_ECO_PROVIDER",502);
+    }
+    const media=extractMediaUrls(data);
+    const statusUrl=normalizeFalQueueUrl(data.status_url||data.statusUrl)||buildQueueUrlFromRequestId(item.endpoint_id,data.request_id||data.requestId);
+    const responseUrl=normalizeFalQueueUrl(data.response_url||data.responseUrl)||(statusUrl?statusUrl.replace(/\/status\/?$/,""):"");
+    const direct=step==="eco_video"?media.videoUrl:media.audioUrl;
+    if(!statusUrl&&!direct)return fail("Provedor não retornou identificador. Reserva mantida.","NX_ECO_UNCERTAIN",502);
+    if(!await v5JobPut(env,user.id,run,step,{state:"submitted",status_url:statusUrl||null,response_url:responseUrl||null,video_url:direct||null,charged:amount,regen_token:hash}))return fail("Solicitação enviada, mas recibo não persistido. Não repita.","NX_ECO_UNCERTAIN",502);
+    return jsonResponse({ok:true,statusUrl,responseUrl,videoUrl:step==="eco_video"?direct:undefined,audioUrl:step==="eco_voice"?direct:undefined,narrationText:p.textClean,charged:amount,estimatedUsd:step==="eco_video"?prices[0]:prices[1],engine:item.endpoint_id});
+  }catch(e){return fail(String(e?.message||e).slice(0,250));}
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
 
@@ -6315,6 +6444,9 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "Faça login para gerar imagens, vídeos ou narrações." }, 401);
     }
 
+    if (action === "nx_economy_quote" || action === "nx_economy_clip" || action === "nx_economy_voice") return nxEcoAction(action,body,{env,falKey,user});
+    if (["v5_step","submit_clip","homolog_step"].includes(action)) return jsonResponse({error:"Motor legado bloqueado pelo teto de US$ 0,60. Use a produção econômica de 10 segundos ou importe vídeo existente.",code:"NX_ECO_LEGACY_BLOCKED",charged:0},402);
+    if (String(body.clientRun||"").startsWith("eco:")) return jsonResponse({error:"Registro financeiro reservado ao motor econômico.",charged:0},403);
     const resolvedImageList = extractImageInputList(body);
     const resolvedImageUrl = resolvedImageList[0] || "";
 
@@ -6570,6 +6702,8 @@ export async function onRequestPost(context) {
       }
 
       const tryContentReroute = async (errLike) => {
+        return null; // NX_ECO_060: nunca reenviar com custo sem nova autorização.
+
         if (!fbToken || reroutedJob || !origReqId || !isContentFlagged(errLike)) return null;
         const plan = await verifyFallbackPlan(env, fbToken, user.id);
         if (!plan) return null;
