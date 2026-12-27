@@ -1010,7 +1010,7 @@
     });
     doc.addEventListener("pointerdown", function (e) { if (isOpen() && !pop.contains(e.target) && !btn.contains(e.target)) close(false); });
     doc.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOpen()) { e.stopPropagation(); close(true); } }, true);
-    window.addEventListener("resize", function () { if (window.innerWidth > 690) close(false); });
+    window.addEventListener("resize", function () { if (window.innerWidth > 900) close(false); });
     right.appendChild(btn); doc.body.appendChild(pop); return true;
   }
   var n = 0, t = setInterval(function () { n++; if (build() || n >= 60) clearInterval(t); }, 400);

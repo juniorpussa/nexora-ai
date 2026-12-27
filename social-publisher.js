@@ -17,7 +17,7 @@
     { id: "facebook", name: "Facebook", sub: "Página", video: true, image: true },
     { id: "tiktok", name: "TikTok", sub: "Vídeo", video: true, image: false }
   ];
-  var state = { cfg: {}, conns: {}, queue: [], media: null, opened: false, busy: false };
+  var state = { cfg: {}, conns: {}, checks: {}, queue: [], media: null, opened: false, busy: false };
   var panel, tab, nav;
   function $(id) { return document.getElementById(id); }
   function val(id) { var e = $(id); return e && typeof e.value === "string" ? e.value.trim() : ""; }
@@ -199,13 +199,22 @@
   function seoContext() {
     var m = state.media, name = clean(val("spProduct") || val("inlineProductName"));
     if (!name && m && m.name) name = clean(m.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/\d{6,}/g, ""));
-    if (!name) name = "Achado do dia";
+    if (!name) name = ({en:"Find of the day",es:"Hallazgo del día"}[document.documentElement.lang.slice(0,2)] || "Achado do dia");
     var script = clean(val("inlineVoiceScript") || val("labVoiceScript") || val("studioVoiceScript")).replace(/\s+/g, " ");
     var sent = (script.match(/[^.!?]+[.!?]?/g) || []).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 12; }).slice(0, 2).join(" ").slice(0, 220);
     return { name: name.slice(0, 60), niche: clean(niche()), script: sent };
   }
   function buildSeo() {
     var c = seoContext(), n = c.niche, name = c.name, low = n.toLowerCase();
+    var lang = document.documentElement.lang.slice(0,2);
+    if (lang === "en" || lang === "es") {
+      var en = lang === "en", slugName = slug(name.split(/\s+/).slice(0,2).join(""));
+      var title = (en ? name + ": take a closer look" : name + ": descubre los detalles").slice(0,100);
+      var desc = (en ? "Discover " + name + ".\nSee the details for yourself.\n👉 Save this video and explore more on our profile." : "Descubre " + name + ".\nMira los detalles por ti mismo.\n👉 Guarda este vídeo y descubre más en nuestro perfil.");
+      var kws = uniq([name.toLowerCase(), en?"product review":"reseña de producto",en?"shopping tips":"consejos de compras",en?"new finds":"novedades"]);
+      var tags = uniq([slugName,en?"productfinds":"hallazgos",en?"shoppingtips":"compras",en?"discovermore":"descubremas"].filter(Boolean)).slice(0,3);
+      return {title:title,desc:desc,kws:kws.join(", "),tags:tags.map(t=>"#"+t).join(" ")};
+    }
     var title = pick([name + ": veja em detalhes", "Conheça " + name, name + " em ação", name + " — review rápido"]).slice(0, 100);
     var hook = pick(["Olha esse achado: " + name + " 👀", "Você precisa conhecer: " + name + " ✨", name + " — veja em ação 🔥"]);
     var body = c.script || ((n ? "Ideal para quem curte " + low + ". " : "") + "Praticidade e estilo no seu dia a dia.");
@@ -234,7 +243,7 @@
     grid.textContent = "";
     PLATS.forEach(function (p) {
       var conn = state.conns[p.id], cfg = !!state.cfg[p.id];
-      var badge = conn ? ["Conectado" + (conn.account_name ? " · " + conn.account_name : ""), "sp-b-ok"] : cfg ? ["Pronto para conectar", "sp-b-ready"] : ["Aguardando chave API no servidor", "sp-b-wait"];
+      var badge = conn ? ["Conectado", "sp-b-ok"] : cfg ? ["Pronto para conectar", "sp-b-ready"] : ["Aguardando chave API no servidor", "sp-b-wait"];
       var okType = !state.media || (state.media.type === "video" ? p.video : p.image);
       var chk = h("input", { type: "checkbox", id: "spChk_" + p.id });
       chk.checked = first ? false : keep.indexOf(p.id) >= 0; chk.disabled = !okType;
@@ -242,10 +251,26 @@
       if (cfg) btn.removeAttribute("disabled");
       grid.appendChild(h("div", { class: "sp-card" + (chk.checked ? " on" : "") }, [
         h("strong", { style: "display:flex;align-items:center;gap:8px" }, [h("span", { class: "sp-ico", html: ICONS[p.id] }), p.name]), h("small", { text: p.sub }), h("span", { class: "sp-badge " + badge[1], text: badge[0] }),
+        conn && conn.account_name ? h("small", {text:conn.account_name,"data-nx-i18n":"off",style:"overflow-wrap:anywhere"}) : null,
+        conn ? h("small",{text:CHECK_LABELS[state.checks[p.id]] || "Identidade ainda não verificada",style:"overflow-wrap:anywhere"}) : null,
         h("label", {}, [chk, " Publicar aqui" + (okType ? "" : " (indisponível p/ este tipo)")]), btn
       ]));
     });
     if ($("spSlots")) showSlotCount();
+  }
+  var CHECK_LABELS = {verified:"Identidade verificada na rede",refresh_needed:"Token precisa de renovação",reauth_needed:"Reconexão necessária",permission_needed:"Permissão precisa de revisão",identity_unknown:"Identidade não confirmada",unavailable:"Verificação indisponível",not_connected:"Não conectado"};
+  async function verifyConnections() {
+    var btn = $("spVerify"), owner = libraryOwner(); if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      var d = await api({action:"verify-connections"});
+      if (owner !== libraryOwner()) return;
+      state.checks = {};
+      (d.checks || []).forEach(function(c){state.checks[c.platform]=c.status;});
+      renderCards();
+      msg("Verificação de identidade concluída. Nenhuma publicação foi criada.","ok");
+    } catch(e) {msg("Não foi possível verificar as conexões agora.","err");}
+    finally {btn.disabled=false;}
   }
   function connect(platform) {
     msg("Abrindo autorização oficial da rede…");
@@ -384,13 +409,13 @@
         action.appendChild(cancel);
       }
       tb.appendChild(h("tr", {}, [h("td", { text: q.platform }), h("td", { text: q.status === "pending" && q.claimed_at ? "Em processamento" : L[q.status] || q.status }),
-        h("td", { text: q.scheduled_for ? new Date(q.scheduled_for).toLocaleString("pt-BR") : "" }), h("td", { text: (q.caption || "").slice(0, 60) + (q.error_message ? " · " + q.error_message : "") }), action]));
+        h("td", { text: q.scheduled_for ? new Date(q.scheduled_for).toLocaleString("pt-BR") : "" }), h("td", { "data-nx-i18n":"off", text: (q.caption || "").slice(0, 60) + (q.error_message ? " · " + q.error_message : "") }), action]));
     });
     box.appendChild(h("table", { class: "sp-q" }, [h("thead", {}, [h("tr", {}, ["Rede", "Status", "Quando", "Detalhes", "Ações"].map(function (t) { return h("th", { text: t }); }))]), tb]));
   }
   function loadStatus() {
     return api({ action: "status" }).then(function (d) {
-      state.cfg = d.configured || {}; state.conns = {};
+      state.cfg = d.configured || {}; state.conns = {}; state.checks = {};
       (d.connections || []).forEach(function (c) { if (c.status === "connected") state.conns[c.platform] = c; });
       state.queue = d.queue || []; renderCards(); renderQueue();
     }).catch(function (e) { renderCards(); renderQueue(); if (e.code !== "NAO_AUTENTICADO") msg(errMsg(e.code || e.message), "err"); else msg(errMsg(e.code), "err"); });
@@ -420,7 +445,7 @@
       '<div class="sp-msg" id="spBanner" hidden style="white-space:pre-line;font-weight:700"></div><div class="sp-bar"><div><h3>📲 Publicar &amp; Agendar</h3><p class="sp-hint">Publique ou agende o que você já produziu. Sem chave da rede, você recebe o pacote pronto + legenda SEO.</p></div><button type="button" id="spBack">← Voltar</button></div>' +
       '<div class="sp-row"><button type="button" id="spUseVideo">🎬 Último vídeo da Superprodução</button><button type="button" id="spUseCreative">🎨 Último criativo do Creative Studio</button><label>📁 <input type="file" id="spFile" accept="video/*,image/*"></label></div>' +
       '<div class="sp-row"><input type="url" id="spUrl" placeholder="https://… URL pública da mídia" style="flex:1;min-width:220px"><button type="button" id="spUseUrl">Usar URL</button></div>' +
-      '<div class="sp-media" id="spMedia"></div><div class="sp-grid" id="spCards"></div>' +
+      '<div class="sp-media" id="spMedia"></div><div class="sp-row"><button type="button" id="spVerify">Verificar conexões (sem publicar)</button></div><div class="sp-grid" id="spCards"></div>' +
       '<div class="sp-row"><input type="text" id="spProduct" placeholder="Nome do produto (opcional se já preenchido no estúdio)" style="flex:1;min-width:220px"><button type="button" id="spSeo">✨ Regerar SEO Completo</button><button type="button" id="spCopy">📋 Copiar tudo</button></div>' +
       '<label class="sp-lbl" for="spTitle">Título SEO <small>(YouTube e cabeçalho · máx. 100)</small></label><input type="text" id="spTitle" maxlength="100" placeholder="Título SEO" style="width:100%;box-sizing:border-box">' +
       '<label class="sp-lbl" for="spCaption">Descrição Otimizada <small>(gancho, benefícios e CTA)</small></label><textarea id="spCaption" maxlength="2200" placeholder="Descrição Otimizada"></textarea>' +
@@ -434,7 +459,7 @@
     $("spBack").onclick = close; tab.onclick = open;
     $("spUseVideo").onclick = useVideo; $("spUseCreative").onclick = useCreative; $("spFile").onchange = useFile; $("spUseUrl").onclick = useUrl;
     $("spSeo").onclick = function () { genSeo(true); };
-    SEO_IDS.forEach(function (id) { $(id).addEventListener("input", function () { this.setAttribute("data-dirty", "1"); }); }); $("spNow").onclick = function(){submit(false);}; $("spScheduleToggle").onclick = function(){toggleSchedule();}; $("spAddSlot").onclick=function(){addSlot();}; $("spConfirmSchedule").onclick=function(){submit(true);}; $("spCards").addEventListener("change",showSlotCount); $("spRefresh").onclick = refresh;
+    SEO_IDS.forEach(function (id) { $(id).addEventListener("input", function () { this.setAttribute("data-dirty", "1"); }); }); $("spNow").onclick = function(){submit(false);}; $("spScheduleToggle").onclick = function(){toggleSchedule();}; $("spAddSlot").onclick=function(){addSlot();}; $("spConfirmSchedule").onclick=function(){submit(true);}; $("spCards").addEventListener("change",showSlotCount); $("spRefresh").onclick = refresh; $("spVerify").onclick = verifyConnections;
     $("spCopy").onclick = function () { var t = [val("spTitle"), val("spCaption"), val("spKeywords") && "Palavras-chave: " + val("spKeywords"), val("spTags")].filter(Boolean).join("\n\n"); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg("SEO copiado (título, descrição, palavras-chave e hashtags).", "ok"); }, function () { $("spCaption").select(); msg("Selecione e copie manualmente (Ctrl+C).", "err"); }); };
     // Qualquer outra aba da barra apenas fecha este painel; o handler original dela continua intacto.
     nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && state.opened) close(); }, true);

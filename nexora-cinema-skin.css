@@ -885,7 +885,7 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
 @media (prefers-reduced-motion: reduce) { .nx-herobg::before { transition: none; } }
 
 /* === v61: cabecalho responsivo no mobile (<=690px) — sem sobreposicao e sem corte; todas as funcoes visiveis mantidas === */
-@media (max-width: 690px) {
+@media (max-width: 900px) {
   #nxExecTopBar .nx-exec-inner { flex-wrap: wrap !important; justify-content: space-between !important; align-items: center !important; column-gap: 8px !important; row-gap: 4px !important; padding: 5px 12px !important; }
   #nxExecTopBar .nx-exec-left { order: 1; flex: 1 1 calc(100% - 152px) !important; min-width: 0; overflow: hidden; }
   #nxExecTopBar .nx-exec-left .brand-wrap { min-width: 0; max-width: 100%; margin-right: 0; gap: 8px; }
@@ -900,7 +900,7 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
 
 /* === v62: menu mobile compacto (<=690px) === */
 .nx-mm-btn, .nx-mm-pop { display: none; }
-@media (max-width: 690px) {
+@media (max-width: 900px) {
   #nxExecTopBar .nx-cmd-btn kbd { display: none; }
   #nxExecTopBar .nx-cmd-btn { padding: 5px 12px; }
   #nxExecTopBar .nx-mm-btn { order: 5; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 32px; padding: 0; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .28); color: #e2e8f0; cursor: pointer; }
@@ -910,4 +910,16 @@ html.nx-past-landing .nx-side, html.nx-past-landing aside, html.nx-past-landing 
   .nx-mm-item .ico { font-size: 17px; text-align: center; }
   .nx-mm-item:hover, .nx-mm-item:focus-visible { background: rgba(255, 255, 255, .07); }
   .nx-mm-item.nx-mm-bal { color: #fde68a; background: linear-gradient(135deg, rgba(251, 191, 36, .12), rgba(245, 158, 11, .04)); margin-bottom: 4px; }
+}
+
+/* Tablet header: compact menu remains accessible instead of clipping sign-out or plans. */
+@media (max-width:900px) {
+ #nxExecTopBar #nxExecCreditsPill,#nxExecTopBar #nxExecBtnPlans,#nxExecTopBar .nx-snd-btn {display:none!important}
+ #nxExecTopBar .nx-exec-inner {width:100%;max-width:100%;box-sizing:border-box}
+ #nxExecTopBar .nx-exec-left {flex:1 1 calc(100% - 152px)!important}
+ #nxExecTopBar .nx-mm-btn,#nxExecTopBar #nxExecBtnAuth,#nxExecTopBar .nx-cmd-btn {min-height:44px}
+ .nx-mm-pop:not([hidden]) {max-height:calc(100dvh - 105px);overflow-y:auto}
+ #nxSpPanel,#nxSpPanel .sp-card,#nxSpPanel .sp-row,#nxSpPanel #spQueue {min-width:0;max-width:100%;box-sizing:border-box}
+ #nxSpPanel input,#nxSpPanel textarea {min-width:0!important;max-width:100%;box-sizing:border-box}
+ #nxSpPanel button {max-width:100%;overflow-wrap:anywhere}
 }

@@ -1111,7 +1111,7 @@ html.nx-landing-on #nxRecBar{display:none!important}
 <link rel="preload" href="./fonts/ui/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="./fonts/ui/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" id="nxCinFonts" href="./fonts/ui/ui-fonts.css?v=36" />
-<link rel="stylesheet" href="./nexora-cinema-skin.css?v=68" />
+<link rel="stylesheet" href="./nexora-cinema-skin.css?v=69" />
 <link rel="stylesheet" href="./nexora-landing-premium.css?v=71" />
 <link rel="stylesheet" href="./nexora-login.css?v=5" />
 <script>/* NEXORA skin — pré-estado síncrono (evita deslocamento de layout): define as classes de landing/sessão antes da primeira pintura */(function(){var d=document.documentElement,c=d.classList,l=false;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.+-auth-token$/.test(k)&&localStorage.getItem(k)){l=true;break;}}if(localStorage.getItem("nxSideCollapsed")==="1")c.add("nx-side-collapsed");}catch(e){}c.add("nx-pre","nx-side","nx-clean");var e=false;try{e=sessionStorage.getItem("nxStudioEntered")==="1"}catch(x){}if(l)c.add("nx-logged");if(!l||!e)c.add("nx-landing-on");setTimeout(function(){c.remove("nx-pre");},5000);})();</script>
@@ -4728,7 +4728,8 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       return { audioUrl: null, engine: "", error: lastErr };
     }
 
-    async function generateVoiceWithTripleFallback(text, gender, voiceId, speed, onStatus, signal) {
+    async function generateVoiceWithTripleFallback(text, gender, voiceId, speed, onStatus, signal, voiceLanguage = document.documentElement.lang.slice(0,2)) {
+      voiceLanguage = ["pt","en","es"].includes(voiceLanguage) ? voiceLanguage : "pt";
       let lastErr = "Falha na narração PT-BR.";
       const customVoiceId = getSavedCloneVoiceId(voiceId);
       const maxAttempts = customVoiceId ? 5 : 4;
@@ -4737,14 +4738,14 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         try {
           const initLabel = (engIdx === 0 && customVoiceId) ? "MiniMax Clone Exato..." : (engIdx === 0 ? "ElevenLabs PT-BR..." : `fallback voz ${engIdx + 1}...`);
           if (onStatus) onStatus(initLabel);
-          const nxLk = window.__nxApprovedLock, cleanTtsText = expandPtBrUnitsForSpeech(String(text || ""), Boolean(nxLk && nxLk.manual && String(nxLk.text).replace(/\s+/g, " ").trim() === String(text || "").replace(/\s+/g, " ").trim())); /* v8.7: roteiro manual aprovado segue ao TTS sem reescrita */ window.__nxV87TtsText = String(text || "");
-          const qv = await callApi({ task: "submit_tts", engineIndex: engIdx, text: cleanTtsText, gender, voiceId, customVoiceId, speed }, 26000, signal);
+          const nxLk = window.__nxApprovedLock, cleanTtsText = voiceLanguage !== "pt" ? String(text || "") : expandPtBrUnitsForSpeech(String(text || ""), Boolean(nxLk && nxLk.manual && String(nxLk.text).replace(/\s+/g, " ").trim() === String(text || "").replace(/\s+/g, " ").trim())); /* v8.7: roteiro manual aprovado segue ao TTS sem reescrita */ window.__nxV87TtsText = String(text || "");
+          const qv = await callApi({ task: "submit_tts", engineIndex: engIdx, text: cleanTtsText, gender, voiceId, customVoiceId, speed, lang: voiceLanguage }, 26000, signal);
           const engName = qv.engine || `Voz ${engIdx + 1}`;
           if (onStatus) onStatus(`${engName}: gerando...`);
           const rv = await pollFalJob(qv, (st) => { if (onStatus) onStatus(`${engName}: ${st}`); }, signal);
           if (rv && rv.audioUrl) {
             if (onStatus) onStatus(`pronta ✓ (${engName})`);
-            return { audioUrl: rv.audioUrl, engine: engName };
+            return { audioUrl: rv.audioUrl, engine: engName, lang: voiceLanguage };
           }
         } catch (err) {
           if (err.message === "ABORTED_RUN") return null;
@@ -8918,6 +8919,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     btnGenVoice.addEventListener("click", async () => {
       const text = studioVoiceScript.value.trim();
+      const voiceLanguage = ["pt","en","es"].includes(document.documentElement.lang.slice(0,2)) ? document.documentElement.lang.slice(0,2) : "pt";
+      const voiceLanguageLabel = {pt:"PT-BR",en:"EN-US",es:"ES"}[voiceLanguage];
       if (!text) { stage.innerHTML = `<div class="err-msg">Digite um roteiro em português ou clique em "Montar Roteiro".</div>`; return; }
 
       const sec = Number(studioVoiceDuration.value) || 10;
@@ -8930,11 +8933,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let uiClock = null, stTxt = "enviando roteiro...";
       const t0 = performance.now();
       try {
-        stage.innerHTML = `<div class="status-msg"><strong>Gerando Narração PT-BR (${sec}s • ${genderLabel})</strong><br/>Estúdio com fallback triplo</div><div class="status-log" id="ttsLog">enviando... (0s)</div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:55%"></div></div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>`;
+        stage.innerHTML = `<div class="status-msg"><strong>Gerando Narração ${voiceLanguageLabel} (${sec}s • ${genderLabel})</strong><br/>Estúdio com fallback triplo</div><div class="status-log" id="ttsLog">enviando... (0s)</div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:55%"></div></div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>`;
         document.getElementById("btnCancelNow")?.addEventListener("click", () => activeRunController?.abort());
         uiClock = setInterval(() => { const el = document.getElementById("ttsLog"); if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`; }, 1000);
 
-        const res = await generateVoiceWithTripleFallback(text, studioGender, voiceId, speed, (s) => { stTxt = s; }, activeRunController.signal);
+        const res = await generateVoiceWithTripleFallback(text, studioGender, voiceId, speed, (s) => { stTxt = s; }, activeRunController.signal, voiceLanguage);
         clearInterval(uiClock); uiClock = null;
         if (!res || !res.audioUrl) throw new Error(res?.error || "Falha ao gerar narração.");
 
@@ -8952,7 +8955,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           <div style="font-size:38px;">🎙️</div>
           <audio id="voicePreviewPlayer" class="voice-player" src="${audioBlobUrl}" controls></audio>
           <div class="dl-box">
-            <div class="dl-title">Narração PT-BR Pronta • ${sec}s • ${genderLabel} (${res.engine})</div>
+            <div class="dl-title">Narração ${voiceLanguageLabel} Pronta • ${sec}s • ${genderLabel} (${res.engine})</div>
             <div class="dl-dna">${text.length} caracteres • Síntese ${speed}x${paceReport}${pace.changed ? " • Ajuste local gratuito" : ""}</div><div class="dl-dna" id="studioPaceInfo"></div>
             <div class="dl-grid">
               <button type="button" id="btnDlVoice" class="dl-btn main">⬇️ Baixar Narração (.${audioExt.toUpperCase()})</button>
@@ -8969,7 +8972,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         document.getElementById("btnUseVoiceInImportedVideo")?.addEventListener("click", () => {
           if(pace.fits===false){document.getElementById("studioPaceInfo").textContent="A voz excede a duração alvo. Baixe a narração original ou revise o roteiro; não haverá nova cobrança automática.";return;}
           clearLabPacePreview();
-          labStudioVoice = {file:audioBlob, text:text, engine:res.engine, label:genderLabel, calibrated:pace.changed, original:originalAudioBlob, targetSec:sec};
+          labStudioVoice = {file:audioBlob, text:text, engine:res.engine, label:genderLabel, calibrated:pace.changed, original:originalAudioBlob, targetSec:sec, lang:voiceLanguage};
+          document.getElementById("labCaptionLanguage").value = voiceLanguage;
           labLocalCaptionDoc = null;
           document.getElementById("labLocalVoiceFile").value = "";
           document.getElementById("labLocalCaptionFile").value = "";
@@ -8985,7 +8989,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           btn.disabled=true;
           try{
             info.textContent="Sincronizando a voz original. 0 créditos de legenda.";
-            const doc=await window.NX_LOCAL_CAPTION.request(audioBlob,"pt",{onProgress:msg=>{info.textContent=msg;}});
+            const doc=await window.NX_LOCAL_CAPTION.request(audioBlob,voiceLanguage,{onProgress:msg=>{info.textContent=msg;}});
             const chunks=window.NX_LOCAL_CAPTION.validate(doc,doc.audioSha256,pace.duration);
             const exact=await audioBlob.arrayBuffer();
             nxPreparedVoiceBuffers.add(exact);
@@ -11158,7 +11162,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         labLocalCaptionDoc=null;labSyncStatus.textContent="Confira e sincronize as legendas para o roteiro atual.";
       }
     });
-    document.getElementById("labCaptionLanguage").addEventListener("change",()=>{labLocalCaptionDoc=null;labCaptionFileInput.value="";labSyncStatus.textContent="Sincronize no idioma selecionado.";});
+    window.addEventListener("nx:language-changed", event=>{
+      const select=document.getElementById("labCaptionLanguage");
+      if(select && !getLabVoiceSource() && !select.dataset.userChosen && ["pt","en","es"].includes(event.detail?.lang)) select.value=event.detail.lang;
+    });
+    document.addEventListener("DOMContentLoaded",()=>{
+      const select=document.getElementById("labCaptionLanguage");
+      const l=document.documentElement.lang.slice(0,2);
+      if(select&&!getLabVoiceSource()&&!select.dataset.userChosen&&["pt","en","es"].includes(l))select.value=l;
+    });
+    document.getElementById("labCaptionLanguage").addEventListener("change",()=>{document.getElementById("labCaptionLanguage").dataset.userChosen="1";labLocalCaptionDoc=null;labCaptionFileInput.value="";labSyncStatus.textContent="Sincronize no idioma selecionado.";});
     document.getElementById("btnLabSyncLocal")?.addEventListener("click",async () => {
       if(activeRunController)return;
       const source=getLabVoiceSource();
@@ -19794,7 +19807,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-cinema-ui.js?v=38"></script>
   <script src="./creative-intelligence-bridge.js?v=36"></script>
   <script src="./creative-intelligence-embed.js?v=40"></script>
-  <script src="./social-publisher.js?v=41"></script>
+  <script src="./social-publisher.js?v=42"></script>
   <script src="./media-library.js?v=40"></script>
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
@@ -20096,9 +20109,9 @@ window.NEXORA_FIVE_CUT_CONFIG = {
   });
 })();
 </script>
-<script src="./nexora-cinema-skin.js?v=74"></script>
+<script src="./nexora-cinema-skin.js?v=75"></script>
 <script src="./nexora-landing-premium.js?v=67"></script>
-<script src="./i18n.js?v=45"></script>
+<script src="./i18n.js?v=46"></script>
 <script src="./nexora-site-glow.js?v=2" defer></script>
 </body>
 </html>
