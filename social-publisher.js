@@ -17,7 +17,7 @@
     { id: "facebook", name: "Facebook", sub: "Página", video: true, image: true },
     { id: "tiktok", name: "TikTok", sub: "Vídeo", video: true, image: false }
   ];
-  var state = { cfg: {}, conns: {}, checks: {}, queue: [], media: null, opened: false, busy: false };
+  var state = { cfg: {}, conns: {}, checks: {}, diagnostics: {}, queue: [], media: null, opened: false, busy: false };
   var panel, tab, nav;
   function $(id) { return document.getElementById(id); }
   function val(id) { var e = $(id); return e && typeof e.value === "string" ? e.value.trim() : ""; }
@@ -244,6 +244,8 @@
     PLATS.forEach(function (p) {
       var conn = state.conns[p.id], cfg = !!state.cfg[p.id];
       var badge = conn ? ["Conectado", "sp-b-ok"] : cfg ? ["Pronto para conectar", "sp-b-ready"] : ["Aguardando chave API no servidor", "sp-b-wait"];
+      var check = state.checks[p.id], diagnostic = state.diagnostics[p.id];
+      var reconnect = !!(conn && cfg && check && check !== "verified");
       var okType = !state.media || (state.media.type === "video" ? p.video : p.image);
       var chk = h("input", { type: "checkbox", id: "spChk_" + p.id });
       chk.checked = first ? false : keep.indexOf(p.id) >= 0; chk.disabled = !okType;
@@ -252,7 +254,9 @@
       grid.appendChild(h("div", { class: "sp-card" + (chk.checked ? " on" : "") }, [
         h("strong", { style: "display:flex;align-items:center;gap:8px" }, [h("span", { class: "sp-ico", html: ICONS[p.id] }), p.name]), h("small", { text: p.sub }), h("span", { class: "sp-badge " + badge[1], text: badge[0] }),
         conn && conn.account_name ? h("small", {text:conn.account_name,"data-nx-i18n":"off",style:"overflow-wrap:anywhere"}) : null,
-        conn ? h("small",{text:CHECK_LABELS[state.checks[p.id]] || "Identidade ainda não verificada",style:"overflow-wrap:anywhere"}) : null,
+        conn ? h("small",{text:CHECK_LABELS[check] || "Identidade ainda não verificada",style:"overflow-wrap:anywhere"}) : null,
+        diagnostic ? h("small",{text:diagnostic,"data-nx-i18n":"off"}) : null,
+        reconnect ? h("button",{text:"Reconectar",onclick:function(){connect(p.id);}}) : null,
         h("label", {}, [chk, " Publicar aqui" + (okType ? "" : " (indisponível p/ este tipo)")]), btn
       ]));
     });
@@ -265,8 +269,8 @@
     try {
       var d = await api({action:"verify-connections"});
       if (owner !== libraryOwner()) return;
-      state.checks = {};
-      (d.checks || []).forEach(function(c){state.checks[c.platform]=c.status;});
+      state.checks = {}; state.diagnostics = {};
+      (d.checks || []).forEach(function(c){state.checks[c.platform]=c.status;if(c.diagnostic)state.diagnostics[c.platform]=c.diagnostic;});
       renderCards();
       msg("Verificação de identidade concluída. Nenhuma publicação foi criada.","ok");
     } catch(e) {msg("Não foi possível verificar as conexões agora.","err");}
@@ -375,7 +379,7 @@
         msg(d.results.length+" publicações agendadas com sucesso. Confira na fila abaixo.","ok");
         return loadStatus();
       }
-      var lines=d.results.map(function(r){return r.platform+": "+({published:"publicado ✅",pending:"agendado ⏰",ready_manual:"pacote pronto 📦",failed:"falhou ❌"}[r.status]||r.status)+(r.message?" — "+r.message:"");});
+      var lines=d.results.map(function(r){return r.platform+": "+({published:"publicado ✅",pending:"Em processamento",ready_manual:"pacote pronto 📦",failed:"falhou ❌"}[r.status]||r.status)+(r.message?" — "+r.message:"");});
       var manual=d.results.some(function(r){return r.status==="ready_manual";});
       msg(lines.join("\n")+(manual?"\nUse “Baixar mídia” e “Copiar legenda” para publicar manualmente.":""),d.results.every(function(r){return r.status!=="failed";})?"ok":"err");
       return loadStatus();
@@ -415,7 +419,7 @@
   }
   function loadStatus() {
     return api({ action: "status" }).then(function (d) {
-      state.cfg = d.configured || {}; state.conns = {}; state.checks = {};
+      state.cfg = d.configured || {}; state.conns = {}; state.checks = {}; state.diagnostics = {};
       (d.connections || []).forEach(function (c) { if (c.status === "connected") state.conns[c.platform] = c; });
       state.queue = d.queue || []; renderCards(); renderQueue();
     }).catch(function (e) { renderCards(); renderQueue(); if (e.code !== "NAO_AUTENTICADO") msg(errMsg(e.code || e.message), "err"); else msg(errMsg(e.code), "err"); });

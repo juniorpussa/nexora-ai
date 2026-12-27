@@ -17,6 +17,6 @@ test('checks provider identity only; isolates by user; never leaks or rotates to
 test('TikTok ok response, permission denial and temporary provider errors are distinct',async()=>{
  const orig=globalThis.fetch;
  try{globalThis.fetch=async(url,init)=>{let u=new URL(url);if(u.pathname==='/auth/v1/user')return J({id:A});if(u.pathname==='/rest/v1/social_connections')return J(['youtube','instagram','facebook','tiktok'].map(p=>({platform:p,account_id:p,access_token:'fake',status:'connected'})));if(u.hostname==='open.tiktokapis.com')return J({data:{user:{open_id:'tiktok'}},error:{code:'ok'}});if(u.hostname==='www.googleapis.com')return J({},503);if(u.pathname.endsWith('instagram'))return J({error:{code:10}},403);return J({id:'facebook'})};
- const d=await(await social(request())).json();assert.deepEqual(d.checks.map(x=>x.status),['unavailable','permission_needed','verified','verified']);
+ const d=await(await social(request())).json();assert.deepEqual(d.checks.map(x=>x.status),['unavailable','permission_needed','verified','verified']);assert.equal(d.checks[0].diagnostic,'HTTP 503');
  }finally{globalThis.fetch=orig}
 });

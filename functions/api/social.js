@@ -270,24 +270,53 @@ async function downloadMedia(post) {
   if (bytes.byteLength > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
   return { bytes, mime: (src.headers.get("content-type") || "video/mp4").split(";")[0] };
 }
+// Reuse a durable Instagram container across scheduler attempts. An acknowledged checkpoint is required
+// before calling media_publish; after an uncertain response we only reconcile, never repost blindly.
+const igCheckpoint = (post) => /^ig-(container|publishing):([A-Za-z0-9_-]+)$/.exec(String(post.external_post_id || ""));
+async function saveInstagramCheckpoint(env, post, marker) {
+  const result = await fetch(sbUrl(env, `scheduled_posts?id=eq.${encodeURIComponent(post.id)}&user_id=eq.${encodeURIComponent(post.user_id)}&status=eq.pending&select=id,external_post_id`), {
+    method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ external_post_id: marker }), signal: AbortSignal.timeout(10000)
+  }).catch(() => null);
+  const rows = result?.ok ? await result.json().catch(() => null) : null;
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0].id !== post.id || rows[0].external_post_id !== marker) throw fe("CHECKPOINT_INDISPONIVEL", "Não foi possível registrar a etapa do Instagram. Nenhuma nova publicação foi confirmada.");
+  post.external_post_id = marker;
+}
+const igProcessing = (marker, message) => ({ status: "pending", external_post_id: marker, error_message: message });
 async function pubInstagram(env, conn, post) {
   const isVideo = post.media_type === "video", tok = conn.access_token;
-  const media = await gfetch(`${GRAPH}/${conn.account_id}/media`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ ...(isVideo ? { media_type: "REELS", video_url: post.media_url } : { image_url: post.media_url }), caption: fullText(post), access_token: tok }) });
-  if (isVideo) {
-    // Polling do container (a cada 3s, ~39s no total) até FINISHED antes de media_publish.
-    let st = "", detail = "";
-    for (let i = 0; i < 14 && st !== "FINISHED"; i++) {
+  let checkpoint = igCheckpoint(post), id = checkpoint?.[2];
+  if (!id) {
+    const media = await gfetch(`${GRAPH}/${conn.account_id}/media`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ ...(isVideo ? { media_type: "REELS", video_url: post.media_url } : { image_url: post.media_url }), caption: fullText(post), access_token: tok }) });
+    id = String(media?.id || "");
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) throw fe("REDE_RECUSOU", "O Instagram não retornou um identificador de mídia válido.");
+    await saveInstagramCheckpoint(env, post, "ig-container:" + id);
+    checkpoint = igCheckpoint(post);
+  }
+  const sent = checkpoint[1] === "publishing", marker = checkpoint[0];
+  // Keep short request wall time; pending containers are recovered by the existing scheduler lease.
+  // A previous uncertain publish is always checked first and is never submitted a second time automatically.
+  let st = "", detail = "";
+  if (isVideo || sent) {
+    for (let i = 0; i < (sent ? 1 : 5) && st !== "FINISHED"; i++) {
       if (i) await new Promise((r) => setTimeout(r, Number(env.IG_POLL_MS) >= 0 && env.IG_POLL_MS !== "" && env.IG_POLL_MS != null ? Number(env.IG_POLL_MS) : IG_POLL_MS));
-      const { d, err } = await getJsonE(`${GRAPH}/${media.id}?` + new URLSearchParams({ fields: "status_code,status", access_token: tok }));
-      if (!d) { detail = err; continue; }
-      st = d.status_code || ""; detail = d.status || "";
+      const { d, err } = await getJsonE(`${GRAPH}/${encodeURIComponent(id)}?` + new URLSearchParams({ fields: "status_code,status", access_token: tok }));
+      if (!d) { detail = err; break; }
+      st = String(d.status_code || "").toUpperCase(); detail = d.status || "";
+      if (st === "PUBLISHED") return { status: "published", external_post_id: null, error_message: "Publicação confirmada pelo status do Instagram (sem novo envio)." };
       if (st === "ERROR" || st === "EXPIRED") throw fe("REDE_RECUSOU", "O Instagram não conseguiu processar o vídeo (" + st + (detail ? ": " + String(detail).slice(0, 200) : "") + ").");
     }
-    if (st !== "FINISHED") throw fe("PROCESSANDO", "O Instagram ainda está processando o vídeo" + (st ? " (" + st + ")" : "") + "; tente novamente em alguns minutos.");
+    if (sent && st === "FINISHED") return { status: "failed", external_post_id: marker, error_message: "Envio anterior sem confirmação do Instagram. Confira a conta antes de reenviar; não houve tentativa duplicada automática." };
+    if (st !== "FINISHED") return igProcessing(marker, "O Instagram ainda está processando a mídia. A fila consultará o mesmo container, sem criar publicação duplicada.");
   }
-  const pub = await gfetch(`${GRAPH}/${conn.account_id}/media_publish`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ creation_id: media.id, access_token: tok }) });
-  return String(pub.id || "");
+  const publishing = "ig-publishing:" + id;
+  await saveInstagramCheckpoint(env, post, publishing);
+  try {
+    const pub = await gfetch(`${GRAPH}/${conn.account_id}/media_publish`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ creation_id: id, access_token: tok }) });
+    const publishedId = String(pub?.id || "");
+    if (publishedId) return publishedId;
+  } catch (_) { /* Response may have been lost after Meta accepted it; reconcile before trying anything else. */ }
+  return igProcessing(publishing, "O Instagram recebeu uma tentativa de publicação sem confirmação. A fila consultará o status; não reenviará automaticamente.");
 }
 async function pubFacebook(env, conn, post) {
   const isVideo = post.media_type === "video";
@@ -303,8 +332,8 @@ async function pubFacebook(env, conn, post) {
   form.append("source", new Blob([bytes], { type: mime }), "nexora.mp4");
   const r = await fetch(`https://graph-video.facebook.com/v21.0/${conn.account_id}/videos`, { method: "POST", body: form, signal: AbortSignal.timeout(120000) }).catch(() => null);
   const d = await r?.json().catch(() => null);
-  if (!r?.ok || d?.error) throw fe("REDE_RECUSOU", "A rede recusou a publicação" + (d?.error?.message ? ": " + String(d.error.message).slice(0, 160) : r ? " (HTTP " + r.status + ")" : "."));
-  return String(d.id || d.post_id || "");
+  if (!r?.ok || d?.error || !(d?.id || d?.post_id)) throw fe("REDE_RECUSOU", "O Facebook não confirmou a publicação" + (d?.error?.message ? ": " + String(d.error.message).slice(0, 160) : r ? " (HTTP " + r.status + "). Confira a página antes de tentar novamente." : ". Confira a página antes de tentar novamente."));
+  return String(d.id || d.post_id);
 }
 async function pubTiktok(env, conn, post) {
   const token = await freshToken(env, conn);
@@ -339,7 +368,8 @@ async function dispatchPost(env, post) {
   if (!configured(env, post.platform)) return manual("A chave de API desta rede ainda não está configurada no servidor.");
   if (post.media_type === "image" && (post.platform === "youtube" || post.platform === "tiktok")) return manual("Esta rede aceita apenas vídeo nesta versão.");
   const libraryId = parseLibraryRef(post.media_url);
-  if (libraryId) {
+  if (post.platform === "instagram" && igCheckpoint(post)) { /* Existing container no longer needs a fresh upload URL. */ }
+  else if (libraryId) {
     try {
       const item = await getOwnedLibraryItem(env, post.user_id, libraryId);
       if (!item || item.media_type !== post.media_type) return {status:"failed",error_message:"Mídia da biblioteca indisponível."};
@@ -359,7 +389,9 @@ async function dispatchPost(env, post) {
   try {
     const fn = { youtube: pubYoutube, instagram: pubInstagram, facebook: pubFacebook, tiktok: pubTiktok }[post.platform];
     const id = await fn(env, conn, post);
-    return { status: "published", external_post_id: id || null, error_message: null };
+    if (id && typeof id === "object") return id;
+    if (!id) return { status: "failed", error_message: "A rede não devolveu uma confirmação válida. Confira a conta antes de reenviar." };
+    return { status: "published", external_post_id: id, error_message: null };
   } catch (e) { return { status: "failed", error_message: redact(e?.message || "Falha ao publicar.").replace(/([?&]token=)[^&\s"']+/gi,"$1***").slice(0, 300) }; }
 }
 function isPublicHttps(v) {
@@ -390,7 +422,7 @@ async function actVerifyConnections(env, user) {
   if (!Array.isArray(rows)) return fail("VERIFICACAO_INDISPONIVEL", 503);
   const checks = await Promise.all(PLATFORMS.map(async platform => {
     const conn = rows.find(r => r.platform === platform && r.status === "connected");
-    const result = status => ({ platform, status });
+    const result = (status, diagnostic) => ({ platform, status, ...(diagnostic ? { diagnostic } : {}) });
     if (!conn?.access_token) return result("not_connected");
     if (conn.expires_at && Date.parse(conn.expires_at) <= Date.now()) return result(conn.refresh_token && group(platform) !== "meta" ? "refresh_needed" : "reauth_needed");
     if (!conn.account_id) return result("identity_unknown");
@@ -404,10 +436,14 @@ async function actVerifyConnections(env, user) {
       const code = String(d?.error?.code || "").toLowerCase();
       if (r.status === 401 || code === "190" || code === "access_token_invalid") return result(conn.refresh_token && group(platform) !== "meta" ? "refresh_needed" : "reauth_needed");
       if (r.status === 403 || code === "scope_not_authorized" || code === "10" || code === "200") return result("permission_needed");
-      if (!r.ok || !d || (d.error && code !== "ok")) return result("unavailable");
+      if (!r.ok || !d || (d.error && code !== "ok")) {
+        // Only allow safe status codes, never raw provider messages, account IDs or tokens.
+        const errCode = /^[a-z0-9_]{1,40}$/.test(code) ? code : "";
+        return result("unavailable", "HTTP " + r.status + (errCode ? " / " + errCode : ""));
+      }
       const ids = platform === "youtube" ? (Array.isArray(d.items) ? d.items.map(x => x.id) : []) : platform === "tiktok" ? [d.data?.user?.open_id] : [d.id];
       return result(ids.some(id => id != null && String(id) === String(conn.account_id)) ? "verified" : "identity_unknown");
-    } catch (_) { return result("unavailable"); }
+    } catch (_) { return result("unavailable", "NETWORK"); }
   }));
   return json({ ok: true, checks, checkedAt: new Date().toISOString() });
 }
@@ -617,16 +653,16 @@ async function runDue(env, userId) {
   const own = userId ? `&user_id=eq.${encodeURIComponent(userId)}` : "";
   const r = await fetch(sbUrl(env, `scheduled_posts?status=eq.pending&scheduled_for=lte.${encodeURIComponent(now)}${own}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})&select=id&order=scheduled_for.asc&limit=20`), { headers: sbH(env) }).catch(() => null);
   const due = r?.ok ? await r.json().catch(() => []) : [];
-  let published = 0, failed = 0, manual = 0, skipped = 0;
+  let published = 0, failed = 0, manual = 0, skipped = 0, processing = 0;
   for (const { id } of Array.isArray(due) ? due : []) {
     const c = await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&status=eq.pending${own}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})`), { method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ claimed_at: new Date().toISOString() }) }).catch(() => null);
     const post = c?.ok ? (await c.json().catch(() => []))?.[0] : null;
     if (!post) { skipped++; continue; }
     const res = await dispatchPost(env, post);
     await finishPost(env, post.id, post.user_id, res);
-    if (res.status === "published") published++; else if (res.status === "failed") failed++; else manual++;
+    if (res.status === "published") published++; else if (res.status === "failed") failed++; else if (res.status === "pending") processing++; else manual++;
   }
-  return { ok: true, processed: published + failed + manual, published, failed, readyManual: manual, skipped };
+  return { ok: true, processed: published + failed + manual + processing, published, failed, readyManual: manual, processing, skipped };
 }
 // Cron externo (cron-job.org etc.): GET/POST /api/social?action=run-scheduled (alias: cron-dispatch) com CRON_SECRET em
 // x-cron-secret, Authorization: Bearer ou ?secret= . Sem CRON_SECRET configurado o endpoint fica desligado (503); comparação em tempo constante.
