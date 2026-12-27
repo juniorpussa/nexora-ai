@@ -192,18 +192,41 @@ async function loadConn(env, uid, platform) {
   const rows = r?.ok ? await r.json().catch(() => null) : null;
   return Array.isArray(rows) && rows[0]?.status === "connected" ? rows[0] : null;
 }
-async function freshToken(env, conn) {
-  if (!conn.expires_at || Date.parse(conn.expires_at) - 60000 > Date.now()) return conn.access_token;
-  const g = group(conn.platform);
+// Reserve the row before refreshing. TikTok rotates the refresh token, so concurrent
+// publish/renew requests must never use the same stored refresh token twice.
+const RENEW_LEASE_MS = 45000;
+function needsRenewal(conn) { return !!conn.expires_at && Date.parse(conn.expires_at) - 60000 <= Date.now(); }
+async function refreshStoredToken(env, conn, force=false) {
+  if (!force && !needsRenewal(conn)) return conn;
+  const g=group(conn.platform);
   if (!conn.refresh_token || g === "meta") throw fe("TOKEN_EXPIRADO", "Conexão expirada. Reconecte a conta.");
-  const t = g === "youtube"
-    ? await postForm("https://oauth2.googleapis.com/token", { client_id: (env.YOUTUBE_CLIENT_ID||"").trim(), client_secret: (env.YOUTUBE_CLIENT_SECRET||"").trim(), refresh_token: conn.refresh_token, grant_type: "refresh_token" })
-    : await postForm("https://open.tiktokapis.com/v2/oauth/token/", { client_key: (env.TIKTOK_CLIENT_KEY||"").trim(), client_secret: (env.TIKTOK_CLIENT_SECRET||"").trim(), refresh_token: conn.refresh_token, grant_type: "refresh_token" });
-  if (!t.access_token) throw fe("TOKEN_EXPIRADO", "Conexão expirada. Reconecte a conta.");
-  const patch = { access_token: t.access_token, refresh_token: t.refresh_token || conn.refresh_token, expires_at: expiresIn(t.expires_in), updated_at: new Date().toISOString() };
-  await fetch(sbUrl(env, `social_connections?id=eq.${conn.id}&user_id=eq.${conn.user_id}`), { method: "PATCH", headers: sbH(env), body: JSON.stringify(patch) }).catch(() => {});
-  return patch.access_token;
+  if (!conn.id || !conn.user_id || !conn.updated_at) throw fe("RENOVACAO_INDISPONIVEL");
+  if (Date.now() - Date.parse(conn.updated_at) < RENEW_LEASE_MS) throw fe("RENOVACAO_EM_CURSO");
+  const filter=`social_connections?id=eq.${encodeURIComponent(conn.id)}&user_id=eq.${encodeURIComponent(conn.user_id)}&platform=eq.${encodeURIComponent(conn.platform)}&status=eq.connected`;
+  const lease=new Date().toISOString();
+  const reserve=await fetch(sbUrl(env,filter+`&updated_at=eq.${encodeURIComponent(conn.updated_at)}&select=id,updated_at`),{method:"PATCH",headers:sbH(env,{Prefer:"return=representation"}),body:JSON.stringify({updated_at:lease}),signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  const rows=reserve?.ok?await reserve.json().catch(()=>null):null;
+  if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==conn.id||Date.parse(rows[0].updated_at)!==Date.parse(lease)) throw fe("RENOVACAO_EM_CURSO");
+  const body=g==="youtube"?{client_id:(env.YOUTUBE_CLIENT_ID||"").trim(),client_secret:(env.YOUTUBE_CLIENT_SECRET||"").trim(),refresh_token:conn.refresh_token,grant_type:"refresh_token"}:{client_key:(env.TIKTOK_CLIENT_KEY||"").trim(),client_secret:(env.TIKTOK_CLIENT_SECRET||"").trim(),refresh_token:conn.refresh_token,grant_type:"refresh_token"};
+  const r=await fetch(g==="youtube"?"https://oauth2.googleapis.com/token":"https://open.tiktokapis.com/v2/oauth/token/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(body),signal:AbortSignal.timeout(15000),redirect:"error"}).catch(()=>null);
+  const t=await r?.json().catch(()=>null),err=String(t?.error?.code||t?.error||"").toLowerCase();
+  if(r?.status===401||["invalid_grant","invalid_refresh_token","refresh_token_expired","access_token_invalid"].includes(err)) throw fe("TOKEN_EXPIRADO","A rede precisa de nova autorização.");
+  if(!r?.ok||!t?.access_token||!Number.isFinite(Number(t.expires_in))||Number(t.expires_in)<=0||t.error) throw fe("RENOVACAO_INDISPONIVEL");
+  if(g==="tiktok"&&(!t.refresh_token||!t.open_id||String(t.open_id)!==String(conn.account_id)))throw fe("IDENTIDADE_NAO_CONFIRMADA");
+  const patch={access_token:t.access_token,refresh_token:t.refresh_token||conn.refresh_token,expires_at:expiresIn(t.expires_in),updated_at:new Date().toISOString()};
+  // Retry only the durable database write, never the rotating provider request.
+  for(let i=0;i<2;i++){
+    const saved=await fetch(sbUrl(env,filter+`&updated_at=eq.${encodeURIComponent(lease)}&select=id,expires_at`),{method:"PATCH",headers:sbH(env,{Prefer:"return=representation"}),body:JSON.stringify(patch),signal:AbortSignal.timeout(8000)}).catch(()=>null);
+    const out=saved?.ok?await saved.json().catch(()=>null):null;
+    if(Array.isArray(out)&&out.length===1&&out[0].id===conn.id&&Date.parse(out[0].expires_at)===Date.parse(patch.expires_at))return {...conn,...patch};
+    // The first write may already have succeeded even if its response was lost.
+    const current=await loadConn(env,conn.user_id,conn.platform);
+    if(current?.access_token===patch.access_token&&current.refresh_token===patch.refresh_token)return current;
+    if(current&&Date.parse(current.updated_at)!==Date.parse(lease))break;
+  }
+  throw fe("RENOVACAO_NAO_PERSISTIDA","Não foi possível confirmar o registro da renovação. Não repita automaticamente.");
 }
+async function freshToken(env,conn){return (await refreshStoredToken(env,conn)).access_token;}
 // Normaliza hashtags vindas como Array, JSON-string de array, string comum ("#a #b", "a, b") ou nulo — nunca lança.
 function toHashtagArray(v) {
   if (Array.isArray(v)) return v;
@@ -414,38 +437,55 @@ async function actStatus(env, user) {
   const connections = c?.ok ? await c.json().catch(() => []) : [], queue = q?.ok ? await q.json().catch(() => []) : [];
   return json({ ok: true, configured: Object.fromEntries(PLATFORMS.map((p) => [p, configured(env, p)])), connections, queue, cronConfigured: !!env.CRON_SECRET });
 }
-// Read-only provider identity check. Does NOT post, refresh/rotate tokens, or mutate the database.
-async function actVerifyConnections(env, user) {
-  const response = await fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&select=platform,account_id,status,access_token,expires_at,refresh_token&limit=4`), { headers: sbH(env), signal: AbortSignal.timeout(10000) }).catch(() => null);
-  if (!response?.ok) return fail("VERIFICACAO_INDISPONIVEL", 503);
-  const rows = await response.json().catch(() => null);
-  if (!Array.isArray(rows)) return fail("VERIFICACAO_INDISPONIVEL", 503);
-  const checks = await Promise.all(PLATFORMS.map(async platform => {
-    const conn = rows.find(r => r.platform === platform && r.status === "connected");
-    const result = (status, diagnostic) => ({ platform, status, ...(diagnostic ? { diagnostic } : {}) });
-    if (!conn?.access_token) return result("not_connected");
-    if (conn.expires_at && Date.parse(conn.expires_at) <= Date.now()) return result(conn.refresh_token && group(platform) !== "meta" ? "refresh_needed" : "reauth_needed");
-    if (!conn.account_id) return result("identity_unknown");
-    let url;
-    if (platform === "youtube") url = "https://www.googleapis.com/youtube/v3/channels?part=id&mine=true";
-    else if (platform === "tiktok") url = "https://open.tiktokapis.com/v2/user/info/?fields=open_id";
-    else url = `${GRAPH}/${encodeURIComponent(conn.account_id)}?fields=id`;
-    try {
-      const r = await fetch(url, { headers: { Authorization: "Bearer " + conn.access_token }, signal: AbortSignal.timeout(10000), redirect: "error" });
-      const d = await r.json().catch(() => null);
-      const code = String(d?.error?.code || "").toLowerCase();
-      if (r.status === 401 || code === "190" || code === "access_token_invalid") return result(conn.refresh_token && group(platform) !== "meta" ? "refresh_needed" : "reauth_needed");
-      if (r.status === 403 || code === "scope_not_authorized" || code === "10" || code === "200") return result("permission_needed");
-      if (!r.ok || !d || (d.error && code !== "ok")) {
-        // Only allow safe status codes, never raw provider messages, account IDs or tokens.
-        const errCode = /^[a-z0-9_]{1,40}$/.test(code) ? code : "";
-        return result("unavailable", "HTTP " + r.status + (errCode ? " / " + errCode : ""));
-      }
-      const ids = platform === "youtube" ? (Array.isArray(d.items) ? d.items.map(x => x.id) : []) : platform === "tiktok" ? [d.data?.user?.open_id] : [d.id];
-      return result(ids.some(id => id != null && String(id) === String(conn.account_id)) ? "verified" : "identity_unknown");
-    } catch (_) { return result("unavailable", "NETWORK"); }
+// No tokens or provider free-text messages cross the API boundary.
+async function metaProof(secret,token){
+  const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,enc.encode(token))),x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function checkProvider(env,conn,platform){
+  const result=(status,diagnostic)=>({platform,status,...(diagnostic?{diagnostic}:{})});
+  if(!conn?.access_token)return result("not_connected");
+  const refreshable=!!conn.refresh_token&&group(platform)!=="meta";
+  if(needsRenewal(conn))return result(refreshable?"refresh_needed":"reauth_needed");
+  if(!conn.account_id)return result("identity_unknown");
+  let url;
+  if(platform==="youtube")url="https://www.googleapis.com/youtube/v3/channels?part=id&mine=true";
+  else if(platform==="tiktok")url="https://open.tiktokapis.com/v2/user/info/?fields=open_id";
+  else url=`${GRAPH}/${encodeURIComponent(conn.account_id)}?fields=id`;
+  const isMeta=group(platform)==="meta";
+  try{
+    if(isMeta&&String(env.META_APP_SECRET||"").trim())url+="&appsecret_proof="+await metaProof(String(env.META_APP_SECRET).trim(),conn.access_token);
+    // Never forward the Authorization header to a redirected, unrelated host.
+    const r=await fetch(url,{headers:{Authorization:"Bearer "+conn.access_token},signal:AbortSignal.timeout(15000),redirect:"manual"});
+    if(r.status>=300&&r.status<400)return result("unavailable","HTTP "+r.status+" REDIRECT");
+    const d=await r.json().catch(()=>null),code=String(d?.error?.code||"").toLowerCase();
+    if(r.status===401||code==="190"||code==="access_token_invalid")return result(refreshable?"refresh_needed":"reauth_needed");
+    if(r.status===403||code==="scope_not_authorized"||code==="10"||code==="200")return result("permission_needed");
+    if(!r.ok||!d||(d.error&&code!=="ok")){const safe=/^[a-z0-9_]{1,40}$/.test(code)?code:"";return result("unavailable","HTTP "+r.status+(safe?" / "+safe:""));}
+    const ids=platform==="youtube"?(Array.isArray(d.items)?d.items.map(x=>x.id):[]):platform==="tiktok"?[d.data?.user?.open_id]:[d.id];
+    return result(ids.some(id=>id!=null&&String(id)===String(conn.account_id))?"verified":"identity_unknown");
+  }catch(e){return result("unavailable",["TimeoutError","AbortError"].includes(e?.name)?"TIMEOUT":"NETWORK");}
+}
+// Read-only identity check. No publication, token rotation or database mutation.
+async function actVerifyConnections(env,user){
+  const response=await fetch(sbUrl(env,`social_connections?user_id=eq.${user.id}&select=platform,account_id,status,access_token,expires_at,refresh_token&limit=4`),{headers:sbH(env),signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  if(!response?.ok)return fail("VERIFICACAO_INDISPONIVEL",503);
+  const rows=await response.json().catch(()=>null);if(!Array.isArray(rows))return fail("VERIFICACAO_INDISPONIVEL",503);
+  const checks=await Promise.all(PLATFORMS.map(p=>checkProvider(env,rows.find(r=>r.platform===p&&r.status==="connected"),p)));
+  return json({ok:true,checks,checkedAt:new Date().toISOString()});
+}
+// Explicit, authenticated refresh. Existing connection rows are retained on failure.
+async function actRenewConnections(env,user,body){
+  const platforms=body.platforms;
+  if(!Array.isArray(platforms)||platforms.length<1||platforms.length>2||new Set(platforms).size!==platforms.length||platforms.some(p=>p!=="youtube"&&p!=="tiktok"))return fail("REDE_INVALIDA",400);
+  const checks=await Promise.all(platforms.map(async p=>{
+    const conn=await loadConn(env,user.id,p);if(!conn)return {platform:p,status:"not_connected"};
+    const before=await checkProvider(env,conn,p);
+    if(before.status!=="refresh_needed")return before;
+    try{const next=await refreshStoredToken(env,conn,true);return await checkProvider(env,next,p);}
+    catch(e){return {platform:p,status:e?.code==="TOKEN_EXPIRADO"?"reauth_needed":e?.code==="IDENTIDADE_NAO_CONFIRMADA"?"identity_unknown":"unavailable",diagnostic:["RENOVACAO_EM_CURSO","RENOVACAO_NAO_PERSISTIDA","RENOVACAO_INDISPONIVEL"].includes(e?.code)?e.code:""};}
   }));
-  return json({ ok: true, checks, checkedAt: new Date().toISOString() });
+  return json({ok:true,checks,checkedAt:new Date().toISOString()});
 }
 // Cancela somente agendamentos próprios, pendentes e ainda não reivindicados.
 async function actCancel(env, user, body) {
@@ -696,13 +736,14 @@ async function handle({ request, env }) {
   try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
   const action = String(body?.action || "");
   if (action === "cron-dispatch" || action === "run-scheduled") return actCron(env, request);
-  if (!["status", "verify-connections", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
+  if (!["status", "verify-connections", "renew-connections", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
     if (action === "run-due") return json(await runDue(env, user.id)); // só os vencidos do próprio usuário autenticado
     if (action === "status") return await actStatus(env, user);
     if (action === "verify-connections") return await actVerifyConnections(env, user);
+    if (action === "renew-connections") return await actRenewConnections(env,user,body);
     if (action === "oauth-start") return await actOauthStart(env, user, body);
     if (action === "disconnect") return await actDisconnect(env, user, body);
     if (action === "cancel-scheduled") return await actCancel(env, user, body);

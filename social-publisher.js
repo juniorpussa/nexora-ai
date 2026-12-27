@@ -245,7 +245,8 @@
       var conn = state.conns[p.id], cfg = !!state.cfg[p.id];
       var badge = conn ? ["Conectado", "sp-b-ok"] : cfg ? ["Pronto para conectar", "sp-b-ready"] : ["Aguardando chave API no servidor", "sp-b-wait"];
       var check = state.checks[p.id], diagnostic = state.diagnostics[p.id];
-      var reconnect = !!(conn && cfg && check && check !== "verified");
+      var renew = !!(conn && cfg && check === "refresh_needed" && (p.id === "youtube" || p.id === "tiktok"));
+      var reconnect = !!(conn && cfg && check && check !== "verified" && !renew);
       var okType = !state.media || (state.media.type === "video" ? p.video : p.image);
       var chk = h("input", { type: "checkbox", id: "spChk_" + p.id });
       chk.checked = first ? false : keep.indexOf(p.id) >= 0; chk.disabled = !okType;
@@ -256,6 +257,7 @@
         conn && conn.account_name ? h("small", {text:conn.account_name,"data-nx-i18n":"off",style:"overflow-wrap:anywhere"}) : null,
         conn ? h("small",{text:CHECK_LABELS[check] || "Identidade ainda não verificada",style:"overflow-wrap:anywhere"}) : null,
         diagnostic ? h("small",{text:diagnostic,"data-nx-i18n":"off"}) : null,
+        renew ? h("button",{text:"Renovar autorização",onclick:function(){renewConnections([p.id]);}}) : null,
         reconnect ? h("button",{text:"Reconectar",onclick:function(){connect(p.id);}}) : null,
         h("label", {}, [chk, " Publicar aqui" + (okType ? "" : " (indisponível p/ este tipo)")]), btn
       ]));
@@ -275,6 +277,17 @@
       msg("Verificação de identidade concluída. Nenhuma publicação foi criada.","ok");
     } catch(e) {msg("Não foi possível verificar as conexões agora.","err");}
     finally {btn.disabled=false;}
+  }
+  var renewing = false;
+  async function renewConnections(platforms) {
+    var owner=libraryOwner(); if(renewing||!owner)return;renewing=true;
+    try {
+      var d=await api({action:"renew-connections",platforms:platforms});
+      if(owner!==libraryOwner())return;
+      (d.checks||[]).forEach(function(c){state.checks[c.platform]=c.status;delete state.diagnostics[c.platform];if(c.diagnostic)state.diagnostics[c.platform]=c.diagnostic;});
+      renderCards();
+      msg("Renovação consultada. Nenhuma publicação foi criada.",d.checks?.every(c=>c.status==="verified")?"ok":"err");
+    } catch(e){msg("Não foi possível renovar a autorização agora.","err");}finally{renewing=false;}
   }
   function connect(platform) {
     msg("Abrindo autorização oficial da rede…");
