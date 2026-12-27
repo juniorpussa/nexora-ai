@@ -840,6 +840,7 @@
   var IDX = { pt: 0, en: 1, es: 2 };
 
   // ---------- utilitários de tradução (sem DOM) ----------
+  ROWS.push(...[["Publicar e Agendar", "Publish & Schedule", "Publicar y programar"], ["AGENDAR PUBLICAÇÃO", "SCHEDULE POST", "PROGRAMAR PUBLICACIÓN"], ["Cancelado", "Cancelled", "Cancelado"], ["Ações", "Actions", "Acciones"], ["Verificar conexões (sem publicar)", "Check connections (without posting)", "Verificar conexiones (sin publicar)"], ["Identidade ainda não verificada", "Identity not yet verified", "Identidad aún no verificada"], ["Identidade verificada na rede", "Identity verified on network", "Identidad verificada en la red"], ["Token precisa de renovação", "Token needs renewal", "El token necesita renovación"], ["Reconexão necessária", "Reconnection required", "Reconexión necesaria"], ["Permissão precisa de revisão", "Permissions need review", "Los permisos necesitan revisión"], ["Identidade não confirmada", "Identity not confirmed", "Identidad no confirmada"], ["Verificação indisponível", "Verification unavailable", "Verificación no disponible"], ["Não conectado", "Not connected", "No conectado"], ["Verificação de identidade concluída. Nenhuma publicação foi criada.", "Identity check completed. No post was created.", "Verificación de identidad completada. No se creó ninguna publicación."], ["Não foi possível verificar as conexões agora.", "Unable to verify connections right now.", "No se pudieron verificar las conexiones ahora."], ["Em processamento", "Processing", "En procesamiento"], ["Datas e horários", "Dates and times", "Fechas y horarios"], ["Confirmar agendamentos", "Confirm schedules", "Confirmar programaciones"], ["Adicionar horário", "Add time", "Añadir horario"], ["Idioma da narração", "Narration language", "Idioma de la narración"]]);
   var DICT = {};
   ROWS.forEach(function (r) { DICT[normKey(r[0])] = r; });
   function normKey(s) { return String(s).replace(/\s+/g, " ").trim().toLowerCase(); }
@@ -926,6 +927,7 @@
     for (var n = el; n && n.nodeType === 1; n = n.parentNode) {
       if (!forAttrs && SKIP_TAGS[String(n.tagName || "").toUpperCase()]) return true; // placeholder/title de inputs e textareas SÃO traduzidos
       if (n.id && SKIP_IDS[n.id]) return true;
+      if (n.id === "nxExecUserEmail" || n.matches && n.matches("#spQueue tbody td:nth-child(4)")) return true;
       if (n.getAttribute && (n.getAttribute("data-nx-i18n") === "off" || n.getAttribute("contenteditable") === "true")) return true;
     }
     return false;
@@ -1055,7 +1057,7 @@
     walk(doc.body); processTitle(); paintSwitch();
     if (observer && observer.takeRecords) observer.takeRecords();
     if (!embedded) broadcast();
-    if (changed && !silent) {
+    if (changed) {
       try { root.dispatchEvent(new root.CustomEvent("nx:language-changed", { detail: { lang: lang, locale: LABEL[lang] } })); } catch (e) {}
     }
     return lang;

@@ -382,6 +382,35 @@ async function actStatus(env, user) {
   const connections = c?.ok ? await c.json().catch(() => []) : [], queue = q?.ok ? await q.json().catch(() => []) : [];
   return json({ ok: true, configured: Object.fromEntries(PLATFORMS.map((p) => [p, configured(env, p)])), connections, queue, cronConfigured: !!env.CRON_SECRET });
 }
+// Read-only provider identity check. Does NOT post, refresh/rotate tokens, or mutate the database.
+async function actVerifyConnections(env, user) {
+  const response = await fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&select=platform,account_id,status,access_token,expires_at,refresh_token&limit=4`), { headers: sbH(env), signal: AbortSignal.timeout(10000) }).catch(() => null);
+  if (!response?.ok) return fail("VERIFICACAO_INDISPONIVEL", 503);
+  const rows = await response.json().catch(() => null);
+  if (!Array.isArray(rows)) return fail("VERIFICACAO_INDISPONIVEL", 503);
+  const checks = await Promise.all(PLATFORMS.map(async platform => {
+    const conn = rows.find(r => r.platform === platform && r.status === "connected");
+    const result = status => ({ platform, status });
+    if (!conn?.access_token) return result("not_connected");
+    if (conn.expires_at && Date.parse(conn.expires_at) <= Date.now()) return result(conn.refresh_token && group(platform) !== "meta" ? "refresh_needed" : "reauth_needed");
+    if (!conn.account_id) return result("identity_unknown");
+    let url;
+    if (platform === "youtube") url = "https://www.googleapis.com/youtube/v3/channels?part=id&mine=true";
+    else if (platform === "tiktok") url = "https://open.tiktokapis.com/v2/user/info/?fields=open_id";
+    else url = `${GRAPH}/${encodeURIComponent(conn.account_id)}?fields=id`;
+    try {
+      const r = await fetch(url, { headers: { Authorization: "Bearer " + conn.access_token }, signal: AbortSignal.timeout(10000), redirect: "error" });
+      const d = await r.json().catch(() => null);
+      const code = String(d?.error?.code || "").toLowerCase();
+      if (r.status === 401 || code === "190" || code === "access_token_invalid") return result(conn.refresh_token && group(platform) !== "meta" ? "refresh_needed" : "reauth_needed");
+      if (r.status === 403 || code === "scope_not_authorized" || code === "10" || code === "200") return result("permission_needed");
+      if (!r.ok || !d || (d.error && code !== "ok")) return result("unavailable");
+      const ids = platform === "youtube" ? (Array.isArray(d.items) ? d.items.map(x => x.id) : []) : platform === "tiktok" ? [d.data?.user?.open_id] : [d.id];
+      return result(ids.some(id => id != null && String(id) === String(conn.account_id)) ? "verified" : "identity_unknown");
+    } catch (_) { return result("unavailable"); }
+  }));
+  return json({ ok: true, checks, checkedAt: new Date().toISOString() });
+}
 // Cancela somente agendamentos próprios, pendentes e ainda não reivindicados.
 async function actCancel(env, user, body) {
   const id = body.postId;
@@ -631,12 +660,13 @@ async function handle({ request, env }) {
   try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
   const action = String(body?.action || "");
   if (action === "cron-dispatch" || action === "run-scheduled") return actCron(env, request);
-  if (!["status", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
+  if (!["status", "verify-connections", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
     if (action === "run-due") return json(await runDue(env, user.id)); // só os vencidos do próprio usuário autenticado
     if (action === "status") return await actStatus(env, user);
+    if (action === "verify-connections") return await actVerifyConnections(env, user);
     if (action === "oauth-start") return await actOauthStart(env, user, body);
     if (action === "disconnect") return await actDisconnect(env, user, body);
     if (action === "cancel-scheduled") return await actCancel(env, user, body);
