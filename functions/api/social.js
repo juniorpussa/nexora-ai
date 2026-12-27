@@ -76,7 +76,7 @@ async function authUser(env, request) {
 function oauthUrl(env, platform, state) {
   const g = group(platform), ru = redirectUri(env, platform);
   if (g === "youtube") {
-    return "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: (env.YOUTUBE_CLIENT_ID||"").trim(), redirect_uri: ru, response_type: "code", scope: SCOPES.youtube, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state });
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: (env.YOUTUBE_CLIENT_ID||"").trim(), redirect_uri: ru, response_type: "code", scope: SCOPES.youtube, access_type: "offline", prompt: "consent select_account", include_granted_scopes: "true", state });
   }
   if (g === "meta") { const cfg = (env.META_CONFIG_ID||"").trim(); const p = { client_id: (env.META_APP_ID||"").trim(), redirect_uri: ru, response_type: "code", state }; if (cfg) { p.config_id = cfg; p.override_default_response_type = "true"; } else { p.scope = SCOPES.meta; } return (() => { const u = new URL("https://facebook.com"); u.pathname = "/v21.0/dialog/oauth"; return u.toString() + "?"; })() + new URLSearchParams(p); }
   return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({ client_key: (env.TIKTOK_CLIENT_KEY||"").trim(), redirect_uri: ru, response_type: "code", scope: SCOPES.tiktok, state });
@@ -111,12 +111,17 @@ const YOUTUBE_PLACEHOLDER = "youtube-account";
 const validYouTubeChannelId = id => typeof id === "string" && /^UC[A-Za-z0-9_-]{22}$/.test(id);
 async function youtubeChannelLookup(token) {
   try {
-    const r = await fetch("https://www.googleapis.com/youtube/v3/channels?part=id%2Csnippet&mine=true", {headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(15000),redirect:"manual"});
+    const r = await fetch("https://youtube.googleapis.com/youtube/v3/channels?part=id%2Csnippet&mine=true", {headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(15000),redirect:"manual"});
     if (r.status===401) return {status:"unauthorized"};
     if (r.status===403) return {status:"permission_needed"};
     if (!r.ok) return {status:"unavailable",diagnostic:"YOUTUBE_HTTP_"+r.status};
     const d=await r.json().catch(()=>null);
-    if (!d || d.error || !Array.isArray(d.items)) return {status:"unavailable",diagnostic:"YOUTUBE_RESPOSTA_INVALIDA"};
+    if (!d || typeof d!=="object") return {status:"unavailable",diagnostic:"YOUTUBE_JSON_INVALIDO"};
+    if (d.error) return {status:"unavailable",diagnostic:"YOUTUBE_API_ERRO"};
+    if (!Array.isArray(d.items)) {
+      if(d.kind==="youtube#channelListResponse"&&d.pageInfo?.totalResults===0)return {status:"missing",diagnostic:"YOUTUBE_CANAL_NAO_ENCONTRADO"};
+      return {status:"unavailable",diagnostic:"YOUTUBE_FORMATO_INESPERADO"};
+    }
     if (d.nextPageToken || d.items.length>1) return {status:"ambiguous",diagnostic:"YOUTUBE_MULTIPLOS_CANAIS"};
     const c=d.items[0];
     if (!c || !validYouTubeChannelId(c.id) || typeof c.snippet?.title!=="string" || !c.snippet.title.trim()) return {status:"missing",diagnostic:"YOUTUBE_CANAL_NAO_ENCONTRADO"};
@@ -478,7 +483,7 @@ async function checkProvider(env,conn,platform){
   }
   if(!conn.account_id)return result("identity_unknown");
   let url;
-  if(platform==="youtube")url="https://www.googleapis.com/youtube/v3/channels?part=id&mine=true";
+  if(platform==="youtube")url="https://youtube.googleapis.com/youtube/v3/channels?part=id&mine=true";
   else if(platform==="tiktok")url="https://open.tiktokapis.com/v2/user/info/?fields=open_id";
   else url=`${GRAPH}/${encodeURIComponent(conn.account_id)}?fields=id`;
   const isMeta=group(platform)==="meta";

@@ -15,7 +15,7 @@ async function fixture(opts,fn){
   const u=new URL(url); const method=init.method||'GET';
   if(u.pathname==='/auth/v1/user')return J({id:A});
   if(u.hostname==='oauth2.googleapis.com'){tokenPosts++;assert.equal(method,'POST');return J({access_token:'mock-new',refresh_token:'mock-refresh-new',expires_in:3600});}
-  if(u.hostname==='www.googleapis.com'){
+  if(u.hostname==='youtube.googleapis.com'){
     lookups++;assert.equal(method,'GET');assert.equal(init.redirect,'manual');assert.equal(u.searchParams.get('mine'),'true');
     return J(opts.channels??{items:[channelData()]},opts.providerStatus||200);
   }
@@ -51,7 +51,7 @@ test('different channel ID, concurrent change, real stored ID, expired token and
  await fixture({row:{expires_at:'2000-01-01T00:00:00Z'}},async s=>{assert.equal((await api(req({action:'repair-youtube-identity',channelId:channel}))).status,409);assert.equal(s().lookups,0);assert.equal(s().writes,0);});
 });
 test('no candidate is offered for empty, ambiguous, paginated or rejected channel list',async()=>{
- for(const options of [{channels:{items:[]}},{channels:{items:[channelData(),channelData(other)]}},{channels:{items:[channelData()],nextPageToken:'next'}},{providerStatus:403},{providerStatus:302}]){
+ for(const options of [{channels:{items:[]}},{channels:{kind:'youtube#channelListResponse',pageInfo:{totalResults:0}}},{channels:{items:[channelData(),channelData(other)]}},{channels:{items:[channelData()],nextPageToken:'next'}},{providerStatus:403},{providerStatus:302}]){
   await fixture(options,async s=>{let r=await api(req({action:'verify-connections'}));let d=await r.json();assert(!d.checks[0].candidate);assert.notEqual(d.checks[0].status,'verified');assert.equal((await api(req({action:'repair-youtube-identity',channelId:channel}))).status,409);assert.equal(s().writes,0);});
  }
 });

@@ -11,7 +11,7 @@ async function exercise(platform,opts={},run){
  if(!body.access_token){if(opts.conflict)return J([]);row={...row,...body};return J([{id,updated_at:row.updated_at}]);}
  writes++;if(opts.writeFailure)return J({},503);row={...row,...body};return J([{id,expires_at:row.expires_at}]);}
  if(u.hostname==='oauth2.googleapis.com'||u.pathname==='/v2/oauth/token/'){calls++;assert.equal(init.body.get('refresh_token'),'fake-old-refresh');if(opts.reject)return J({error:'invalid_grant'},400);return J({access_token:'fake-new-access',refresh_token:'fake-new-refresh',expires_in:3600,open_id:opts.wrong?'different':'real-id'});}
- if(u.hostname==='www.googleapis.com'||u.pathname==='/v2/user/info/'){assert.equal(init.headers.Authorization,'Bearer fake-new-access');return J(platform==='youtube'?{items:[{id:'real-id'}]}:{data:{user:{open_id:'real-id'}},error:{code:'ok'}});}
+ if(u.hostname==='youtube.googleapis.com'||u.pathname==='/v2/user/info/'){assert.equal(init.headers.Authorization,'Bearer fake-new-access');return J(platform==='youtube'?{items:[{id:'real-id'}]}:{data:{user:{open_id:'real-id'}},error:{code:'ok'}});}
  assert.fail('unexpected '+u.pathname);};await run(async()=>{const r=await social(req([platform]));assert.equal(r.status,200);const d=await r.json();assert(!JSON.stringify(d).includes('fake-'));return d.checks[0]},()=>({row,calls,writes}));}finally{globalThis.fetch=orig;}
 }
 for(const platform of ['youtube','tiktok'])test(platform+' renewal updates token durably and confirms real identity',async()=>exercise(platform,{},async(run,s)=>{assert.equal((await run()).status,'verified');assert.equal(s().row.refresh_token,'fake-new-refresh');assert.equal(s().calls,1);assert.equal(s().writes,1);}));
