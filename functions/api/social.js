@@ -106,16 +106,33 @@ async function getJson(url, headers) {
   const r = await fetch(url, { headers, signal: AbortSignal.timeout(15000) }).catch(() => null);
   return r?.ok ? await r.json().catch(() => null) : null;
 }
+// Only a real, unique YouTube channel returned for this OAuth token may be bound.
+const YOUTUBE_PLACEHOLDER = "youtube-account";
+const validYouTubeChannelId = id => typeof id === "string" && /^UC[A-Za-z0-9_-]{22}$/.test(id);
+async function youtubeChannelLookup(token) {
+  try {
+    const r = await fetch("https://www.googleapis.com/youtube/v3/channels?part=id%2Csnippet&mine=true", {headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(15000),redirect:"manual"});
+    if (r.status===401) return {status:"unauthorized"};
+    if (r.status===403) return {status:"permission_needed"};
+    if (!r.ok) return {status:"unavailable",diagnostic:"YOUTUBE_HTTP_"+r.status};
+    const d=await r.json().catch(()=>null);
+    if (!d || d.error || !Array.isArray(d.items)) return {status:"unavailable",diagnostic:"YOUTUBE_RESPOSTA_INVALIDA"};
+    if (d.nextPageToken || d.items.length>1) return {status:"ambiguous",diagnostic:"YOUTUBE_MULTIPLOS_CANAIS"};
+    const c=d.items[0];
+    if (!c || !validYouTubeChannelId(c.id) || typeof c.snippet?.title!=="string" || !c.snippet.title.trim()) return {status:"missing",diagnostic:"YOUTUBE_CANAL_NAO_ENCONTRADO"};
+    return {status:"identified",candidate:{id:c.id,title:c.snippet.title.trim().slice(0,120),handle:typeof c.snippet.customUrl==="string"?c.snippet.customUrl.slice(0,120):""}};
+  } catch(e) {return {status:"unavailable",diagnostic:["TimeoutError","AbortError"].includes(e?.name)?"YOUTUBE_TIMEOUT":"YOUTUBE_REDE"};}
+}
 // Troca o code pelos tokens oficiais; devolve as linhas de social_connections (sem user_id).
 async function exchangeCode(env, platform, code) {
   const ru = redirectUri(env, platform), g = group(platform);
   if (g === "youtube") {
     const t = await postForm("https://oauth2.googleapis.com/token", { code, client_id: (env.YOUTUBE_CLIENT_ID||"").trim(), client_secret: (env.YOUTUBE_CLIENT_SECRET||"").trim(), redirect_uri: ru, grant_type: "authorization_code" });
     if (!t.access_token) throw fe("TROCA_DE_TOKEN_FALHOU");
-    const ch = await getJson("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { Authorization: "Bearer " + t.access_token });
-    const c = ch?.items?.[0];
-// fallback canal permitido
-    return [{ platform: "youtube", account_name: String((c?.snippet?.title || "YouTube Conectado") || "").slice(0, 120), account_id: String((c?.id || "youtube-account")), access_token: t.access_token, refresh_token: t.refresh_token || null, expires_at: expiresIn(t.expires_in) }];
+    const lookup = await youtubeChannelLookup(t.access_token);
+    if (lookup.status !== "identified") throw fe("YOUTUBE_IDENTIDADE_NAO_CONFIRMADA", "", lookup.diagnostic || "YOUTUBE_"+lookup.status.toUpperCase());
+    const c = lookup.candidate;
+    return [{ platform:"youtube", account_name:c.title, account_id:c.id, access_token:t.access_token, refresh_token:t.refresh_token||null, expires_at:expiresIn(t.expires_in) }];
   }
   if (g === "meta") {
     const q = (o) => GRAPH + "/oauth/access_token?" + new URLSearchParams(o);
@@ -267,6 +284,7 @@ async function gfetch(url, init) {
   return d;
 }
 async function pubYoutube(env, conn, post) {
+  if (!conn.account_id || conn.account_id === YOUTUBE_PLACEHOLDER) throw fe("YOUTUBE_IDENTIDADE_NAO_CONFIRMADA", "Confirme a identidade do canal do YouTube antes de publicar.");
   const token = await freshToken(env, conn);
   const src = await fetch(post.media_url, { signal: AbortSignal.timeout(40000) }).catch(() => null);
   if (!src?.ok) throw fe("MIDIA_INACESSIVEL", "Não foi possível baixar o vídeo da URL informada.");
@@ -450,6 +468,14 @@ async function checkProvider(env,conn,platform){
   if(!conn?.access_token)return result("not_connected");
   const refreshable=!!conn.refresh_token&&group(platform)!=="meta";
   if(needsRenewal(conn))return result(refreshable?"refresh_needed":"reauth_needed");
+  if(platform==="youtube"&&conn.account_id===YOUTUBE_PLACEHOLDER){
+    const lookup=await youtubeChannelLookup(conn.access_token);
+    if(lookup.status==="unauthorized")return result(refreshable?"refresh_needed":"reauth_needed");
+    if(lookup.status==="permission_needed")return result("permission_needed");
+    if(lookup.status==="unavailable")return result("unavailable",lookup.diagnostic);
+    if(lookup.status==="identified")return {...result("identity_unknown","YOUTUBE_CONFIRMAR_CANAL"),candidate:lookup.candidate};
+    return result("identity_unknown",lookup.diagnostic);
+  }
   if(!conn.account_id)return result("identity_unknown");
   let url;
   if(platform==="youtube")url="https://www.googleapis.com/youtube/v3/channels?part=id&mine=true";
@@ -476,6 +502,24 @@ async function actVerifyConnections(env,user){
   const rows=await response.json().catch(()=>null);if(!Array.isArray(rows))return fail("VERIFICACAO_INDISPONIVEL",503);
   const checks=await Promise.all(PLATFORMS.map(p=>checkProvider(env,rows.find(r=>r.platform===p&&r.status==="connected"),p)));
   return json({ok:true,checks,checkedAt:new Date().toISOString()});
+}
+// Recover only the legacy placeholder, never replace a real channel or rotate a token.
+// The user confirms a specific ID shown by the read-only verification. Read it again
+// from Google, then CAS the authenticated user's exact row/version.
+async function actRepairYouTubeIdentity(env,user,body){
+  if(!validYouTubeChannelId(body.channelId))return fail("CANAL_INVALIDO",400);
+  const conn=await loadConn(env,user.id,"youtube");
+  if(!conn||conn.user_id!==user.id||conn.account_id!==YOUTUBE_PLACEHOLDER||conn.platform!=="youtube"||!conn.id||!conn.updated_at)return fail("YOUTUBE_RECUPERACAO_INDISPONIVEL",409);
+  if(!conn.access_token||needsRenewal(conn))return fail("TOKEN_EXPIRADO",409);
+  const lookup=await youtubeChannelLookup(conn.access_token);
+  if(lookup.status!=="identified"||lookup.candidate.id!==body.channelId)return fail("YOUTUBE_IDENTIDADE_NAO_CONFIRMADA",409);
+  const c=lookup.candidate;
+  const filters=new URLSearchParams({id:"eq."+conn.id,user_id:"eq."+user.id,platform:"eq.youtube",status:"eq.connected",account_id:"eq."+YOUTUBE_PLACEHOLDER,updated_at:"eq."+conn.updated_at,select:"id,account_id,account_name"});
+  const patch={account_id:c.id,account_name:c.title,updated_at:new Date().toISOString()};
+  const r=await fetch(sbUrl(env,"social_connections?"+filters),{method:"PATCH",headers:sbH(env,{Prefer:"return=representation"}),body:JSON.stringify(patch),signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  const rows=r?.ok?await r.json().catch(()=>null):null;
+  if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==conn.id||rows[0].account_id!==c.id)return fail("YOUTUBE_RECUPERACAO_NAO_CONFIRMADA",409);
+  return json({ok:true,checks:[{platform:"youtube",status:"verified"}],channel:c});
 }
 // Explicit, authenticated refresh. Existing connection rows are retained on failure.
 async function actRenewConnections(env,user,body){
@@ -739,7 +783,7 @@ async function handle({ request, env }) {
   try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
   const action = String(body?.action || "");
   if (action === "cron-dispatch" || action === "run-scheduled") return actCron(env, request);
-  if (!["status", "verify-connections", "renew-connections", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
+  if (!["status", "verify-connections", "renew-connections", "repair-youtube-identity", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
@@ -747,6 +791,7 @@ async function handle({ request, env }) {
     if (action === "status") return await actStatus(env, user);
     if (action === "verify-connections") return await actVerifyConnections(env, user);
     if (action === "renew-connections") return await actRenewConnections(env,user,body);
+    if (action === "repair-youtube-identity") return await actRepairYouTubeIdentity(env,user,body);
     if (action === "oauth-start") return await actOauthStart(env, user, body);
     if (action === "disconnect") return await actDisconnect(env, user, body);
     if (action === "cancel-scheduled") return await actCancel(env, user, body);

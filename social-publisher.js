@@ -17,7 +17,7 @@
     { id: "facebook", name: "Facebook", sub: "Página", video: true, image: true },
     { id: "tiktok", name: "TikTok", sub: "Vídeo", video: true, image: false }
   ];
-  var state = { cfg: {}, conns: {}, checks: {}, diagnostics: {}, queue: [], media: null, opened: false, busy: false };
+  var state = { cfg: {}, conns: {}, checks: {}, diagnostics: {}, candidates: {}, queue: [], media: null, opened: false, busy: false };
   var panel, tab, nav;
   function $(id) { return document.getElementById(id); }
   function val(id) { var e = $(id); return e && typeof e.value === "string" ? e.value.trim() : ""; }
@@ -108,7 +108,7 @@
     AGENDAMENTO_NO_PASSADO: "Escolha uma data/hora de pelo menos 1 minuto no futuro.", MIDIA_PRECISA_DE_URL_PUBLICA: "Para agendar, selecione uma mídia ou informe uma URL externa https.",
     LEGENDA_OBRIGATORIA: "Escreva ou gere a legenda antes de publicar.", REDE_INVALIDA: "Selecione ao menos uma rede.", STATE_INVALIDO: "A conexão expirou ou foi recusada por segurança. Tente conectar novamente.",
     ACESSO_NEGADO: "Você cancelou a autorização na rede.", INSTAGRAM_PROFISSIONAL_NAO_ENCONTRADO: "Nenhuma conta Instagram Profissional vinculada a uma Página foi encontrada.", PAGINA_NAO_ENCONTRADA: "Nenhuma Página do Facebook encontrada nesta conta.",
-    TROCA_DE_TOKEN_FALHOU: "A rede recusou a troca do código por token.", SALVAR_CONEXAO_FALHOU: "Autorizado, mas o banco recusou salvar a conexão.", CONTA_NAO_ENCONTRADA: "A autorização voltou sem a conta desta rede.", ERRO_INTERNO: "Erro interno ao concluir a conexão.", CODE_AUSENTE: "A rede não devolveu o código de autorização."
+    YOUTUBE_IDENTIDADE_NAO_CONFIRMADA: "Não foi possível confirmar o canal autorizado do YouTube. A conexão anterior foi preservada.", TROCA_DE_TOKEN_FALHOU: "A rede recusou a troca do código por token.", SALVAR_CONEXAO_FALHOU: "Autorizado, mas o banco recusou salvar a conexão.", CONTA_NAO_ENCONTRADA: "A autorização voltou sem a conta desta rede.", ERRO_INTERNO: "Erro interno ao concluir a conexão.", CODE_AUSENTE: "A rede não devolveu o código de autorização."
   };
   var errMsg = function (c, detail) { return (detail && /Motivo:/.test(detail)) ? detail : (ERR[c] || c || "Erro inesperado."); };
   function banner(text, kind) {
@@ -246,10 +246,11 @@
       var badge = conn ? ["Conectado", "sp-b-ok"] : cfg ? ["Pronto para conectar", "sp-b-ready"] : ["Aguardando chave API no servidor", "sp-b-wait"];
       var check = state.checks[p.id], diagnostic = state.diagnostics[p.id];
       var renew = !!(conn && cfg && check === "refresh_needed" && (p.id === "youtube" || p.id === "tiktok"));
-      var reconnect = !!(conn && cfg && check && check !== "verified" && !renew);
+      var candidate = p.id === "youtube" && check === "identity_unknown" ? state.candidates.youtube : null;
+      var reconnect = !!(conn && cfg && check && check !== "verified" && !renew && !candidate);
       var okType = !state.media || (state.media.type === "video" ? p.video : p.image);
       var chk = h("input", { type: "checkbox", id: "spChk_" + p.id });
-      chk.checked = first ? false : keep.indexOf(p.id) >= 0; chk.disabled = !okType;
+      chk.checked = first ? false : keep.indexOf(p.id) >= 0; chk.disabled = !okType || (p.id === "youtube" && conn && (conn.account_name === "YouTube Conectado" || check === "identity_unknown"));
       var btn = conn ? h("button", { text: "Desconectar", onclick: function () { disconnect(p.id); } }) : h("button", { text: "Conectar", disabled: cfg ? null : "", onclick: function () { connect(p.id); } });
       if (cfg) btn.removeAttribute("disabled");
       grid.appendChild(h("div", { class: "sp-card" + (chk.checked ? " on" : "") }, [
@@ -257,6 +258,8 @@
         conn && conn.account_name ? h("small", {text:conn.account_name,"data-nx-i18n":"off",style:"overflow-wrap:anywhere"}) : null,
         conn ? h("small",{text:CHECK_LABELS[check] || "Identidade ainda não verificada",style:"overflow-wrap:anywhere"}) : null,
         diagnostic ? h("small",{text:diagnostic,"data-nx-i18n":"off"}) : null,
+        candidate ? h("small",{text:[candidate.title,candidate.handle,candidate.id].filter(Boolean).join(" · "),"data-nx-i18n":"off",style:"overflow-wrap:anywhere"}) : null,
+        candidate ? h("button",{text:"Confirmar canal identificado",onclick:function(){repairYouTube(candidate);}}) : null,
         renew ? h("button",{text:"Renovar autorização",onclick:function(){renewConnections([p.id]);}}) : null,
         reconnect ? h("button",{text:"Reconectar",onclick:function(){connect(p.id);}}) : null,
         h("label", {}, [chk, " Publicar aqui" + (okType ? "" : " (indisponível p/ este tipo)")]), btn
@@ -271,12 +274,32 @@
     try {
       var d = await api({action:"verify-connections"});
       if (owner !== libraryOwner()) return;
-      state.checks = {}; state.diagnostics = {};
-      (d.checks || []).forEach(function(c){state.checks[c.platform]=c.status;if(c.diagnostic)state.diagnostics[c.platform]=c.diagnostic;});
+      state.checks = {}; state.diagnostics = {}; state.candidates = {};
+      (d.checks || []).forEach(rememberCheck);
       renderCards();
       msg("Verificação de identidade concluída. Nenhuma publicação foi criada.","ok");
     } catch(e) {msg("Não foi possível verificar as conexões agora.","err");}
     finally {btn.disabled=false;}
+  }
+  function rememberCheck(c) {
+    state.checks[c.platform]=c.status;
+    delete state.diagnostics[c.platform]; delete state.candidates[c.platform];
+    if(c.diagnostic)state.diagnostics[c.platform]=c.diagnostic;
+    if(c.platform==="youtube"&&c.candidate)state.candidates.youtube=c.candidate;
+  }
+  var repairingYouTube = false;
+  async function repairYouTube(candidate) {
+    var owner=libraryOwner(); if(repairingYouTube||!owner||!candidate?.id)return;
+    if(!confirm("Confirmar este canal do YouTube?\n"+[candidate.title,candidate.handle,candidate.id].filter(Boolean).join(" · ")))return;
+    repairingYouTube=true;
+    try {
+      var d=await api({action:"repair-youtube-identity",channelId:candidate.id});
+      if(owner!==libraryOwner())return;
+      if(d.channel&&state.conns.youtube)state.conns.youtube.account_name=d.channel.title;
+      (d.checks||[]).forEach(rememberCheck);renderCards();
+      msg("Identidade do YouTube confirmada. Nenhuma publicação foi criada.","ok");
+    } catch(e){msg("Não foi possível confirmar o canal. Verifique as conexões novamente.","err");}
+    finally{repairingYouTube=false;}
   }
   var renewing = false;
   async function renewConnections(platforms) {
@@ -284,7 +307,7 @@
     try {
       var d=await api({action:"renew-connections",platforms:platforms});
       if(owner!==libraryOwner())return;
-      (d.checks||[]).forEach(function(c){state.checks[c.platform]=c.status;delete state.diagnostics[c.platform];if(c.diagnostic)state.diagnostics[c.platform]=c.diagnostic;});
+      (d.checks||[]).forEach(rememberCheck);
       renderCards();
       msg("Renovação consultada. Nenhuma publicação foi criada.",d.checks?.every(c=>c.status==="verified")?"ok":"err");
     } catch(e){msg("Não foi possível renovar a autorização agora.","err");}finally{renewing=false;}
@@ -432,7 +455,7 @@
   }
   function loadStatus() {
     return api({ action: "status" }).then(function (d) {
-      state.cfg = d.configured || {}; state.conns = {}; state.checks = {}; state.diagnostics = {};
+      state.cfg = d.configured || {}; state.conns = {}; state.checks = {}; state.diagnostics = {}; state.candidates = {};
       (d.connections || []).forEach(function (c) { if (c.status === "connected") state.conns[c.platform] = c; });
       state.queue = d.queue || []; renderCards(); renderQueue();
     }).catch(function (e) { renderCards(); renderQueue(); if (e.code !== "NAO_AUTENTICADO") msg(errMsg(e.code || e.message), "err"); else msg(errMsg(e.code), "err"); });
