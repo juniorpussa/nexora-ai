@@ -1292,7 +1292,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
         <small>105 fotos Cinema • Macro • UGC</small>
       </button>
       <button type="button" class="mode-btn" data-mode="voice">
-        <strong>🎙️ Narração PT-BR</strong>
+        <strong>🎙️ Narração</strong>
         <small>60 Vozes (30 Masc + 30 Fem)</small>
       </button>
       <button type="button" class="mode-btn" data-mode="removebg">
@@ -2163,7 +2163,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
         <!-- TAB 4: STANDALONE VOICE STUDIO -->
         <section class="card hidden" id="voiceStudioSection">
           <div class="step-header">
-            <div class="step-title"><span class="step-num">🎙️</span> Estúdio de Narração Comercial PT-BR (60 Vozes)</div>
+            <div class="step-title"><span class="step-num">🎙️</span> Estúdio de Narração Comercial (60 Vozes)</div>
             <span class="step-meta">30 Masculinas + 30 Femininas • <strong>10s a 30s</strong></span>
           </div>
           <div class="sub-panel">
@@ -2207,7 +2207,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div class="req-err-txt" id="studioProdErr">⚠️ Obrigatório digitar o nome do produto acima (ex: Óculos de Sol) antes de gerar a narração!</div>
             </div>
             <div>
-              <label for="studioVoiceScript">Roteiro em Português (PT-BR)</label>
+              <label for="studioVoiceScript">Roteiro da narração</label>
               <textarea id="studioVoiceScript" rows="4" placeholder="Digite o texto da sua narração aqui ou gere uma persuasiva acima..."></textarea>
               <div class="char-meta">
                 <span id="studioCharInfo">0 caracteres • Ideal para 10s: 210 a 230 caracteres (alvo 220)</span>
@@ -2255,7 +2255,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
         <button type="button" class="btn-generate" id="btnBuild">🎬 Gerar Superprodução (10s • 6 Cortes Dinâmicos)</button>
         <button type="button" class="btn-generate hidden" id="btnRunVideoLab">Montar vídeo de 10s com narração existente (grátis)</button>
         <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Cinema (Nano Banana)</button>
-        <button type="button" class="btn-generate hidden" id="btnGenVoice">🎙️ Gerar Narração PT-BR (10s • Voz Masculina)</button>
+        <button type="button" class="btn-generate hidden" id="btnGenVoice">🎙️ Gerar Narração (10s • Voz Masculina)</button>
         <button type="button" class="btn-generate hidden" id="btnRunRemoveBg">✂️ Remover Fundo e Gerar PNG Transparente</button>
       </div>
 
@@ -3928,7 +3928,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       const g = nxVoiceCharRange(sec);
       const len = studioVoiceScript.value.trim().length;
       studioCharInfo.textContent = `${len} caracteres • Ideal para ${sec}s: ${g.min} a ${g.max} caracteres (alvo ${g.target})`;
-      btnGenVoice.textContent = `🎙️ Gerar Narração PT-BR (${sec}s • ${studioGender === "male" ? "Voz Masculina" : "Voz Feminina"})`;
+      btnGenVoice.textContent = `🎙️ Gerar Narração (${sec}s • ${studioGender === "male" ? "Voz Masculina" : "Voz Feminina"})`;
     }
 
     function updateInlineVoiceUI() {
@@ -4014,7 +4014,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         video: "Preview 9:16 & Download MP4",
         videolab: "Preview Vídeo Importado + Narração & Legenda TikTok Shop",
         image: "Preview da Imagem 9:16",
-        voice: "Player de Narração PT-BR & Download",
+        voice: "Player de Narração & Download",
         removebg: "Preview PNG Transparente & Download"
       };
       previewTitle.textContent = titles[activeMode] || "Preview";
@@ -4728,33 +4728,45 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       return { audioUrl: null, engine: "", error: lastErr };
     }
 
+    // Preserve the selected premium voice. A lost response is not authority to purchase another synthesis.
+    const nxPendingVoiceJobs = new Map();
     async function generateVoiceWithTripleFallback(text, gender, voiceId, speed, onStatus, signal, voiceLanguage = document.documentElement.lang.slice(0,2)) {
       voiceLanguage = ["pt","en","es"].includes(voiceLanguage) ? voiceLanguage : "pt";
-      let lastErr = "Falha na narração PT-BR.";
+      const locale = voiceLanguage === "en" ? "EN-US" : voiceLanguage === "es" ? "ES" : "PT-BR";
       const customVoiceId = getSavedCloneVoiceId(voiceId);
-      const maxAttempts = customVoiceId ? 5 : 4;
-      for (let engIdx = 0; engIdx < maxAttempts; engIdx++) {
-        if (signal && signal.aborted) return null;
-        try {
-          const initLabel = (engIdx === 0 && customVoiceId) ? "MiniMax Clone Exato..." : (engIdx === 0 ? "ElevenLabs PT-BR..." : `fallback voz ${engIdx + 1}...`);
-          if (onStatus) onStatus(initLabel);
-          const nxLk = window.__nxApprovedLock, cleanTtsText = voiceLanguage !== "pt" ? String(text || "") : expandPtBrUnitsForSpeech(String(text || ""), Boolean(nxLk && nxLk.manual && String(nxLk.text).replace(/\s+/g, " ").trim() === String(text || "").replace(/\s+/g, " ").trim())); /* v8.7: roteiro manual aprovado segue ao TTS sem reescrita */ window.__nxV87TtsText = String(text || "");
-          const qv = await callApi({ task: "submit_tts", engineIndex: engIdx, text: cleanTtsText, gender, voiceId, customVoiceId, speed, lang: voiceLanguage }, 26000, signal);
-          const engName = qv.engine || `Voz ${engIdx + 1}`;
-          if (onStatus) onStatus(`${engName}: gerando...`);
-          const rv = await pollFalJob(qv, (st) => { if (onStatus) onStatus(`${engName}: ${st}`); }, signal);
-          if (rv && rv.audioUrl) {
-            if (onStatus) onStatus(`pronta ✓ (${engName})`);
-            return { audioUrl: rv.audioUrl, engine: engName, lang: voiceLanguage };
+      const nxLk = window.__nxApprovedLock;
+      const cleanTtsText = voiceLanguage !== "pt" ? String(text || "") : expandPtBrUnitsForSpeech(String(text || ""), Boolean(nxLk && nxLk.manual && String(nxLk.text).replace(/\s+/g," ").trim() === String(text || "").replace(/\s+/g," ").trim()));
+      window.__nxV87TtsText = String(text || "");
+      const key = JSON.stringify([cleanTtsText,gender,voiceId,customVoiceId,speed,voiceLanguage]);
+      if (signal?.aborted) return null;
+      try {
+        let qv = nxPendingVoiceJobs.get(key);
+        if (qv?.audioUrl) return {audioUrl:qv.audioUrl,engine:qv.engine,lang:voiceLanguage};
+        if (qv?.uncertain) throw Error("Envio anterior sem confirmação. Consulte o histórico antes de repetir.");
+        if (!qv) {
+          if (onStatus) onStatus("Voz premium selecionada • " + locale);
+          nxPendingVoiceJobs.set(key,{uncertain:true});
+          try {
+            qv = await callApi({task:"submit_tts",engineIndex:0,text:cleanTtsText,gender,voiceId,customVoiceId,speed,lang:voiceLanguage},35000,signal);
+          } catch(e) {
+            if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) nxPendingVoiceJobs.delete(key);
+            throw e;
           }
-        } catch (err) {
-          if (err.message === "ABORTED_RUN") return null;
-          if (err.status === 403) return { audioUrl: null, engine: "", error: err.message };
-          lastErr = err.message || "erro";
+          if (!qv.audioUrl && !qv.statusUrl) throw Error("Provedor não devolveu recibo da voz. Não haverá nova cobrança automática.");
+          nxPendingVoiceJobs.set(key,qv);
         }
+        const engName = qv.engine || "Voz premium";
+        if (onStatus) onStatus(engName + ": gerando " + locale);
+        const rv = qv.audioUrl ? qv : await pollFalJob(qv, st => onStatus?.(engName + ": " + st), signal, {maxMs:90000});
+        if (!rv?.audioUrl) throw Error("O provedor não retornou áudio.");
+        nxPendingVoiceJobs.set(key,{audioUrl:rv.audioUrl,engine:engName});
+        if (onStatus) onStatus("pronta ✓ (" + engName + ")");
+        return {audioUrl:rv.audioUrl,engine:engName,lang:voiceLanguage};
+      } catch(err) {
+        if (signal?.aborted || err.message === "ABORTED_RUN") return null;
+        if (onStatus) onStatus("erro • " + String(err.message || "erro").slice(0,80));
+        return {audioUrl:null,engine:"",error:String(err.message || "Falha na narração") + " • Nenhum fallback pago automático."};
       }
-      if (onStatus) onStatus(`erro (${lastErr.slice(0, 40)})`);
-      return { audioUrl: null, engine: "", error: lastErr };
     }
 
     async function transcribeWordsWithWhisper(audioUrl, onStatus, signal) {
@@ -8921,7 +8933,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const text = studioVoiceScript.value.trim();
       const voiceLanguage = ["pt","en","es"].includes(document.documentElement.lang.slice(0,2)) ? document.documentElement.lang.slice(0,2) : "pt";
       const voiceLanguageLabel = {pt:"PT-BR",en:"EN-US",es:"ES"}[voiceLanguage];
-      if (!text) { stage.innerHTML = `<div class="err-msg">Digite um roteiro em português ou clique em "Montar Roteiro".</div>`; return; }
+      if (!text) { stage.innerHTML = `<div class="err-msg">Digite um roteiro no idioma selecionado ou clique em "Montar Roteiro".</div>`; return; }
 
       const sec = Number(studioVoiceDuration.value) || 10;
       const voiceId = studioVoiceStyle.value;
@@ -8933,7 +8945,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let uiClock = null, stTxt = "enviando roteiro...";
       const t0 = performance.now();
       try {
-        stage.innerHTML = `<div class="status-msg"><strong>Gerando Narração ${voiceLanguageLabel} (${sec}s • ${genderLabel})</strong><br/>Estúdio com fallback triplo</div><div class="status-log" id="ttsLog">enviando... (0s)</div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:55%"></div></div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>`;
+        stage.innerHTML = `<div class="status-msg"><strong>Gerando Narração ${voiceLanguageLabel} (${sec}s • ${genderLabel})</strong><br/>Voz premium selecionada • sem novas cobranças automáticas</div><div class="status-log" id="ttsLog">enviando... (0s)</div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:55%"></div></div><div class="action-inline"><button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button></div>`;
         document.getElementById("btnCancelNow")?.addEventListener("click", () => activeRunController?.abort());
         uiClock = setInterval(() => { const el = document.getElementById("ttsLog"); if (el) el.textContent = `${stTxt} (${Math.round((performance.now() - t0) / 1000)}s)`; }, 1000);
 
@@ -19807,7 +19819,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-cinema-ui.js?v=38"></script>
   <script src="./creative-intelligence-bridge.js?v=36"></script>
   <script src="./creative-intelligence-embed.js?v=40"></script>
-  <script src="./social-publisher.js?v=44"></script>
+  <script src="./social-publisher.js?v=45"></script>
   <script src="./media-library.js?v=40"></script>
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
@@ -20111,7 +20123,7 @@ window.NEXORA_FIVE_CUT_CONFIG = {
 </script>
 <script src="./nexora-cinema-skin.js?v=75"></script>
 <script src="./nexora-landing-premium.js?v=67"></script>
-<script src="./i18n.js?v=48"></script>
+<script src="./i18n.js?v=49"></script>
 <script src="./nexora-site-glow.js?v=2" defer></script>
 </body>
 </html>

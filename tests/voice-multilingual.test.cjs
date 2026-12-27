@@ -1,0 +1,12 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync(__dirname+'/../index.html','utf8'),api=fs.readFileSync(__dirname+'/../functions/api/generate.js','utf8');
+const code=html.slice(html.indexOf('    const nxPendingVoiceJobs'),html.indexOf('    async function transcribeWordsWithWhisper'));
+function harness({submit,poll}={}){
+ let calls=[],polls=[];const cx=vm.createContext({Map,JSON,String,Error,document:{documentElement:{lang:'pt-BR'}},window:{},getSavedCloneVoiceId:()=>'',expandPtBrUnitsForSpeech:x=>x,callApi:async body=>{calls.push(body);return submit?submit(body):{statusUrl:'mock',engine:'fal-ai/elevenlabs/tts/multilingual-v2'}},pollFalJob:async(q,...args)=>{polls.push(q);return poll?poll(q,...args):{audioUrl:'test-audio'};}});
+ vm.runInContext(code,cx);return {run:(lang)=>cx.generateVoiceWithTripleFallback('test text','male','roger',1.2,()=>{},null,lang),calls,polls};
+}
+for(const lang of ['en','es','pt'])test('premium voice selects '+lang+' without fallback',async()=>{const h=harness();const r=await h.run(lang);assert.equal(r.lang,lang);assert.equal(r.audioUrl,'test-audio');assert.equal(h.calls[0].lang,lang);assert.equal(h.calls[0].engineIndex,0);assert.equal(h.calls.length,1);});
+test('read-only poll retry reuses existing receipt and does not buy another voice',async()=>{let attempt=0;const h=harness({poll:()=>{if(++attempt===1)throw Error('queue unavailable');return {audioUrl:'existing'}}});assert.equal((await h.run('es')).audioUrl,null);assert.equal((await h.run('es')).audioUrl,'existing');assert.equal(h.calls.length,1);assert.equal(h.polls.length,2);});
+test('ambiguous submission never tries next provider or pays again in the same tab',async()=>{const h=harness({submit:()=>{throw Error('TIMEOUT_REQ')}});assert.equal((await h.run('en')).audioUrl,null);assert.equal((await h.run('en')).audioUrl,null);assert.equal(h.calls.length,1);});
+test('direct provider audio avoids polling',async()=>{const h=harness({submit:()=>({audioUrl:'direct',engine:'paid'})});assert.equal((await h.run('en')).audioUrl,'direct');assert.equal(h.polls.length,0);});
+test('server supports explicit multilingual parameters and restricts fallback before debit',()=>{assert.match(api,/language_code: ttsLang/);assert.match(api,/language_boost: nxLangCfg\(body\).boost/);assert.match(api,/singleVoiceSubmission \? 1 : 2/);assert.ok(api.indexOf('VOICE_FALLBACK_DISABLED')<api.indexOf('let creditCost = Object.prototype.hasOwnProperty.call(ACTION_CREDIT_COSTS'));});

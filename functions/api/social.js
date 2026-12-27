@@ -208,10 +208,13 @@ async function refreshStoredToken(env, conn, force=false) {
   const rows=reserve?.ok?await reserve.json().catch(()=>null):null;
   if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==conn.id||Date.parse(rows[0].updated_at)!==Date.parse(lease)) throw fe("RENOVACAO_EM_CURSO");
   const body=g==="youtube"?{client_id:(env.YOUTUBE_CLIENT_ID||"").trim(),client_secret:(env.YOUTUBE_CLIENT_SECRET||"").trim(),refresh_token:conn.refresh_token,grant_type:"refresh_token"}:{client_key:(env.TIKTOK_CLIENT_KEY||"").trim(),client_secret:(env.TIKTOK_CLIENT_SECRET||"").trim(),refresh_token:conn.refresh_token,grant_type:"refresh_token"};
-  const r=await fetch(g==="youtube"?"https://oauth2.googleapis.com/token":"https://open.tiktokapis.com/v2/oauth/token/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(body),signal:AbortSignal.timeout(15000),redirect:"error"}).catch(()=>null);
+  if(!body.client_secret||!(body.client_id||body.client_key))throw fe("RENOVACAO_CHAVES_AUSENTES");
+  let netDiagnostic="RENOVACAO_REDE";
+  const r=await fetch(g==="youtube"?"https://oauth2.googleapis.com/token":"https://open.tiktokapis.com/v2/oauth/token/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(body),signal:AbortSignal.timeout(15000),redirect:"manual"}).catch(e=>{if(["TimeoutError","AbortError"].includes(e?.name))netDiagnostic="RENOVACAO_TIMEOUT";return null;});
+  if(!r)throw fe(netDiagnostic);
   const t=await r?.json().catch(()=>null),err=String(t?.error?.code||t?.error||"").toLowerCase();
   if(r?.status===401||["invalid_grant","invalid_refresh_token","refresh_token_expired","access_token_invalid"].includes(err)) throw fe("TOKEN_EXPIRADO","A rede precisa de nova autorização.");
-  if(!r?.ok||!t?.access_token||!Number.isFinite(Number(t.expires_in))||Number(t.expires_in)<=0||t.error) throw fe("RENOVACAO_INDISPONIVEL");
+  if(!r?.ok||!t?.access_token||!Number.isFinite(Number(t.expires_in))||Number(t.expires_in)<=0||t.error) throw fe("RENOVACAO_HTTP_"+r.status);
   if(g==="tiktok"&&(!t.refresh_token||!t.open_id||String(t.open_id)!==String(conn.account_id)))throw fe("IDENTIDADE_NAO_CONFIRMADA");
   const patch={access_token:t.access_token,refresh_token:t.refresh_token||conn.refresh_token,expires_at:expiresIn(t.expires_in),updated_at:new Date().toISOString()};
   // Retry only the durable database write, never the rotating provider request.
@@ -483,7 +486,7 @@ async function actRenewConnections(env,user,body){
     const before=await checkProvider(env,conn,p);
     if(before.status!=="refresh_needed")return before;
     try{const next=await refreshStoredToken(env,conn,true);return await checkProvider(env,next,p);}
-    catch(e){return {platform:p,status:e?.code==="TOKEN_EXPIRADO"?"reauth_needed":e?.code==="IDENTIDADE_NAO_CONFIRMADA"?"identity_unknown":"unavailable",diagnostic:["RENOVACAO_EM_CURSO","RENOVACAO_NAO_PERSISTIDA","RENOVACAO_INDISPONIVEL"].includes(e?.code)?e.code:""};}
+    catch(e){return {platform:p,status:e?.code==="TOKEN_EXPIRADO"?"reauth_needed":e?.code==="IDENTIDADE_NAO_CONFIRMADA"?"identity_unknown":"unavailable",diagnostic:/^RENOVACAO_(?:EM_CURSO|NAO_PERSISTIDA|INDISPONIVEL|CHAVES_AUSENTES|REDE|TIMEOUT|HTTP_[1-5][0-9]{2})$/.test(e?.code||"")?e.code:""};}
   }));
   return json({ok:true,checks,checkedAt:new Date().toISOString()});
 }

@@ -5254,8 +5254,9 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
     init.body = JSON.stringify(bodyObj);
   }
   const transientStatuses = new Set([429, 500, 502, 503, 504]);
+  const singleVoiceSubmission = method === "POST" && /elevenlabs\/tts\/|minimax\/speech-|kokoro\//.test(cleanPath);
   let lastResult = { ok: false, status: 502, data: { error: "Falha de conexão fal.ai" } };
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < (singleVoiceSubmission ? 1 : 2); attempt++) {
     try {
       const resp = await fetch(url, init);
       const text = await resp.text();
@@ -6923,6 +6924,7 @@ export async function onRequestPost(context) {
     }
 
     if (action === "submit_tts") {
+      if (Number(body.engineIndex || 0) !== 0) return jsonResponse({error:"Fallback automático de voz desativado. Utilize a voz selecionada.",code:"VOICE_FALLBACK_DISABLED"},409);
       const rawText = String(body.text || "");
       if (!rawText.trim()) {
         return jsonResponse({ error: "Digite o texto da narração antes de gerar." }, 400);
@@ -7743,6 +7745,9 @@ export async function onRequestPost(context) {
     if (!upstream || !upstream.ok) {
       const errMsg = formatFalError(upstream?.data, "Falha ao iniciar geração na IA.");
       const isBal = isFalBalanceExhausted(upstream?.data) || isFalBalanceExhausted(errMsg);
+      // Ambiguous TTS submission might have reached the provider. Do not falsely promise a refund.
+      const uncertainVoice = action === "submit_tts" && (!upstream || [408,429,500,502,503,504].includes(Number(upstream.status)));
+      if (uncertainVoice) return jsonResponse({error:"Envio de voz sem confirmação do provedor. Consulte o histórico; nenhuma repetição automática.",code:"VOICE_SUBMISSION_UNCERTAIN",refundPendingReview:true},502);
       if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, errMsg);
       const upStatus = Number(upstream?.status || 0);
       const outStatus = isBal ? 503 : (upStatus >= 400 && upStatus < 500 && ![401, 402, 403, 429].includes(upStatus) ? 422 : 502);
