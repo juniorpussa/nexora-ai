@@ -322,12 +322,12 @@ async function downloadMedia(post) {
 // Reuse a durable Instagram container across scheduler attempts. An acknowledged checkpoint is required
 // before calling media_publish; after an uncertain response we only reconcile, never repost blindly.
 const igCheckpoint = (post) => /^ig-(container|publishing):([A-Za-z0-9_-]+)$/.exec(String(post.external_post_id || ""));
-async function saveInstagramCheckpoint(env, post, marker) {
+async function savePostCheckpoint(env, post, marker) {
   const result = await fetch(sbUrl(env, `scheduled_posts?id=eq.${encodeURIComponent(post.id)}&user_id=eq.${encodeURIComponent(post.user_id)}&status=eq.pending&select=id,external_post_id`), {
     method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ external_post_id: marker }), signal: AbortSignal.timeout(10000)
   }).catch(() => null);
   const rows = result?.ok ? await result.json().catch(() => null) : null;
-  if (!Array.isArray(rows) || rows.length !== 1 || rows[0].id !== post.id || rows[0].external_post_id !== marker) throw fe("CHECKPOINT_INDISPONIVEL", "Não foi possível registrar a etapa do Instagram. Nenhuma nova publicação foi confirmada.");
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0].id !== post.id || rows[0].external_post_id !== marker) throw fe("CHECKPOINT_INDISPONIVEL", "Não foi possível registrar a etapa de publicação. Nenhuma nova publicação foi confirmada.");
   post.external_post_id = marker;
 }
 const igProcessing = (marker, message) => ({ status: "pending", external_post_id: marker, error_message: message });
@@ -339,7 +339,7 @@ async function pubInstagram(env, conn, post) {
       body: new URLSearchParams({ ...(isVideo ? { media_type: "REELS", video_url: post.media_url } : { image_url: post.media_url }), caption: fullText(post), access_token: tok }) });
     id = String(media?.id || "");
     if (!/^[A-Za-z0-9_-]+$/.test(id)) throw fe("REDE_RECUSOU", "O Instagram não retornou um identificador de mídia válido.");
-    await saveInstagramCheckpoint(env, post, "ig-container:" + id);
+    await savePostCheckpoint(env, post, "ig-container:" + id);
     checkpoint = igCheckpoint(post);
   }
   const sent = checkpoint[1] === "publishing", marker = checkpoint[0];
@@ -359,7 +359,7 @@ async function pubInstagram(env, conn, post) {
     if (st !== "FINISHED") return igProcessing(marker, "O Instagram ainda está processando a mídia. A fila consultará o mesmo container, sem criar publicação duplicada.");
   }
   const publishing = "ig-publishing:" + id;
-  await saveInstagramCheckpoint(env, post, publishing);
+  await savePostCheckpoint(env, post, publishing);
   try {
     const pub = await gfetch(`${GRAPH}/${conn.account_id}/media_publish`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ creation_id: id, access_token: tok }) });
     const publishedId = String(pub?.id || "");
@@ -384,40 +384,170 @@ async function pubFacebook(env, conn, post) {
   if (!r?.ok || d?.error || !(d?.id || d?.post_id)) throw fe("REDE_RECUSOU", "O Facebook não confirmou a publicação" + (d?.error?.message ? ": " + String(d.error.message).slice(0, 160) : r ? " (HTTP " + r.status + "). Confira a página antes de tentar novamente." : ". Confira a página antes de tentar novamente."));
   return String(d.id || d.post_id);
 }
-async function pubTiktok(env, conn, post) {
-  const token = await freshToken(env, conn);
-  // TikTok bloqueia PULL_FROM_URL para domínios não verificados (*.supabase.co): enviamos o arquivo (FILE_UPLOAD, 1 chunk).
-  const { bytes } = await downloadMedia(post);
-  const size = bytes.byteLength;
-  if (size > 64 * 1024 * 1024) throw fe("MIDIA_GRANDE", "Vídeo acima de 64 MB para envio em 1 bloco no TikTok.");
-  // 1) creator_info: privacidade e interações permitidas para esta conta.
-  const ci = (await gfetch("https://open.tiktokapis.com/v2/post/publish/creator_info/query/", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8" }, body: "{}" }))?.data || {};
-  const opts = Array.isArray(ci.privacy_level_options) ? ci.privacy_level_options.map(String) : [];
-  const wanted = String(env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY");
-  // Apps TikTok não auditados só postam em modo privado; usa o desejado se permitido, senão SELF_ONLY, senão a 1ª opção válida.
-  const privacy = opts.includes(wanted) ? wanted : opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0];
-  if (!privacy) throw fe("REDE_RECUSOU", "O TikTok não informou privacy_level_options para esta conta (creator_info).");
-  // title (máx 150): Título SEO (ou 1ª linha da descrição) + hashtags; as hashtags nunca são cortadas.
-  const tags = toHashtagArray(post.hashtags).join(" ");
-  const head = (String(post.title || "").trim() || String(post.caption || "").split("\n")[0]).replace(/#\S+/g, "").replace(/\s+/g, " ").trim();
-  const title = (head.slice(0, Math.max(0, 150 - (tags ? tags.length + 1 : 0))).trim() + (tags ? " " + tags : "")).trim().slice(0, 150);
-  const postInfo = { title, privacy_level: privacy, disable_duet: ci.duet_disabled === true, disable_comment: ci.comment_disabled === true, disable_stitch: ci.stitch_disabled === true };
-  const d = await gfetch("https://open.tiktokapis.com/v2/post/publish/video/init/", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8" },
-    body: JSON.stringify({ post_info: postInfo, source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 } }) });
-  const uploadUrl = d?.data?.upload_url, publishId = String(d?.data?.publish_id || "");
-  if (!uploadUrl) throw fe("REDE_RECUSOU", "O TikTok não devolveu a upload_url.");
-  const up = await fetch(uploadUrl, { method: "PUT", signal: AbortSignal.timeout(120000), headers: { "Content-Type": "video/mp4", "Content-Range": `bytes 0-${size - 1}/${size}`, "Content-Length": String(size) }, body: bytes }).catch(() => null);
-  if (!up || !(up.status === 200 || up.status === 201 || up.status === 206)) throw fe("REDE_RECUSOU", "O TikTok recusou o envio do arquivo" + (up ? " (HTTP " + up.status + ")." : "."));
-  return publishId;
+const TT_PRIVACY = ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"];
+const TT_BASE = "https://open.tiktokapis.com/v2/post/publish/";
+const ttAudited = env => String(env.TIKTOK_DIRECT_POST_AUDITED || "").toLowerCase() === "true";
+const ttError = (code, message) => fe(code, message);
+async function ttRequest(token, path, body) {
+  const r = await fetch(TT_BASE + path, {
+    method:"POST", headers:{Authorization:"Bearer "+token,"Content-Type":"application/json; charset=UTF-8"},
+    body:JSON.stringify(body), redirect:"manual", signal:AbortSignal.timeout(20000)
+  }).catch(()=>null);
+  const d = await r?.json().catch(()=>null), code = String(d?.error?.code || "");
+  if(!r?.ok || code !== "ok" || !d?.data) {
+    const safe = /^[a-z0-9_]{1,80}$/.test(code) ? code : "";
+    const descriptions = {
+      unaudited_client_can_only_post_to_private_accounts:"Integração ainda não auditada: o TikTok exige conta privada durante o teste.",
+      privacy_level_option_mismatch:"A privacidade selecionada não está mais disponível. Confirme novamente.",
+      spam_risk_too_many_posts:"Limite de publicações atingido. Tente mais tarde.",
+      spam_risk_user_banned_from_posting:"O TikTok não permite publicar nesta conta neste momento.",
+      reached_active_user_cap:"Limite de criadores ativos atingido. Tente mais tarde.",
+      scope_not_authorized:"Permissão de publicação não autorizada. Reconecte a conta.",
+      access_token_invalid:"Autorização expirada. Renove a conexão.",
+      url_ownership_unverified:"Verifique o domínio ou prefixo da mídia no TikTok for Developers antes de publicar."
+    };
+    const e = ttError("TIKTOK_REDE", descriptions[safe] || "TikTok não confirmou a solicitação"+(safe?" ("+safe+")":r?" (HTTP "+r.status+")":"")+".");
+    // A known provider rejection is terminal; network / malformed responses are uncertain.
+    e.uncertain = !r || r.status>=500 || !safe || safe==="ok";
+    throw e;
+  }
+  return d.data;
+}
+async function ttCreator(env, conn, token) {
+  const c=await ttRequest(token,"creator_info/query/",{});
+  const privacy = Array.isArray(c.privacy_level_options) ? [...new Set(c.privacy_level_options.filter(x=>TT_PRIVACY.includes(x)))] : [];
+  const duration=Number(c.max_video_post_duration_sec);
+  if(!conn.account_id || !c.creator_nickname || !c.creator_username || !privacy.length || !Number.isFinite(duration) || duration<=0 ||
+     !["comment_disabled","duet_disabled","stitch_disabled"].every(k=>typeof c[k]==="boolean"))
+    throw ttError("TIKTOK_CRIADOR_INDISPONIVEL","O TikTok não confirmou os dados da conta. Não é possível publicar.");
+  return {accountId:String(conn.account_id),nickname:String(c.creator_nickname).slice(0,120),username:String(c.creator_username).slice(0,100),
+    privacy, maxDuration:duration, commentDisabled:c.comment_disabled, duetDisabled:c.duet_disabled, stitchDisabled:c.stitch_disabled,
+    audited:ttAudited(env)};
+}
+function normalizeTiktokOptions(raw) {
+  if(!raw || typeof raw!=="object" || raw.consent!==true || typeof raw.accountId!=="string" || !raw.accountId || raw.accountId.length>256 ||
+    !["direct","draft"].includes(raw.mode)) throw ttError("TIKTOK_CONFIRMACAO","Escolha o modo de publicação e dê o consentimento para enviar ao TikTok.");
+  const duration=Number(raw.duration);
+  if(!Number.isFinite(duration)||duration<=0)throw ttError("TIKTOK_DURACAO","Aguarde a leitura da duração do vídeo.");
+  if(raw.mode==="draft")return {mode:"draft",accountId:raw.accountId,consent:true,duration};
+  if(!TT_PRIVACY.includes(raw.privacy))throw ttError("TIKTOK_PRIVACIDADE","Escolha a privacidade do vídeo no TikTok.");
+  if(typeof raw.title!=="string"||raw.title.length>2200)throw ttError("TIKTOK_TITULO","A legenda do TikTok deve ter até 2200 caracteres.");
+  if(!["allowComment","allowDuet","allowStitch","commercial","ownBrand","branded","aigc"].every(k=>typeof raw[k]==="boolean"))
+    throw ttError("TIKTOK_CONFIRMACAO","Revise as opções do TikTok.");
+  if(raw.commercial!== (raw.ownBrand||raw.branded) || (raw.branded&&raw.privacy==="SELF_ONLY"))
+    throw ttError("TIKTOK_COMERCIAL","Indique o tipo de promoção. Parceria paga não pode ser privada.");
+  return {mode:"direct",accountId:raw.accountId,consent:true,duration,title:raw.title,privacy:raw.privacy,
+    allowComment:raw.allowComment,allowDuet:raw.allowDuet,allowStitch:raw.allowStitch,commercial:raw.commercial,
+    ownBrand:raw.ownBrand,branded:raw.branded,aigc:raw.aigc};
+}
+function validateTiktokCreator(o,c) {
+  if(o.accountId!==c.accountId)throw ttError("TIKTOK_CONTA_ALTERADA","A conta TikTok mudou. Confirme novamente a conta de destino.");
+  if(o.duration>c.maxDuration)throw ttError("TIKTOK_DURACAO","A duração excede o limite da conta TikTok.");
+  if(o.mode==="draft")return;
+  if(!c.privacy.includes(o.privacy))throw ttError("TIKTOK_PRIVACIDADE","A privacidade escolhida não está mais disponível. Confirme novamente.");
+  if(!c.audited && (o.privacy!=="SELF_ONLY" || c.privacy.includes("PUBLIC_TO_EVERYONE")))
+    throw ttError("TIKTOK_AUDITORIA_PENDENTE","Antes da auditoria, o Direct Post aceita somente 'Só eu', com conta privada no momento do teste.");
+  if((o.allowComment&&c.commentDisabled)||(o.allowDuet&&c.duetDisabled)||(o.allowStitch&&c.stitchDisabled))
+    throw ttError("TIKTOK_INTERACOES","As opções de interação da conta mudaram. Revise a publicação.");
+}
+async function actTiktokCreator(env,user) {
+  const conn=await loadConn(env,user.id,"tiktok");
+  if(!conn)return fail("TIKTOK_NAO_CONECTADO",409,{message:"Motivo: conecte a conta TikTok antes de configurar o envio."});
+  try{return json({ok:true,creator:await ttCreator(env,conn,await freshToken(env,conn))});}
+  catch(e){return fail(e.code||"TIKTOK_CRIADOR_INDISPONIVEL",409,{message:"Motivo: "+redact(e.message).slice(0,240)});}
+}
+const ttId = post => /^(?:tt-post:)?(v_(?:pub|inbox)_[A-Za-z0-9~._-]{1,64})$/.exec(String(post.external_post_id||""))?.[1] || "";
+const ttMarker = post => ttId(post) || String(post.external_post_id||"").startsWith("tt-init:");
+const ttPending = (marker,message) => ({status:"pending",external_post_id:marker,error_message:message});
+async function ttStatus(token,post) {
+  const id=ttId(post), marker="tt-post:"+id;
+  if(!id)return {status:"failed",external_post_id:post.external_post_id,error_message:"Envio anterior sem recibo do TikTok. Confira a conta antes de reenviar; não houve reenvio automático."};
+  let d;
+  try{d=await ttRequest(token,"status/fetch/",{publish_id:id});}
+  catch(e){return ttPending(marker,"Consulta ao TikTok indisponível. Nenhum novo envio foi realizado.");}
+  if(d.status==="PUBLISH_COMPLETE"){
+    const pub=Array.isArray(d.publicaly_available_post_id)&&d.publicaly_available_post_id.length>0;
+    return {status:"published",external_post_id:marker,error_message:pub?"Publicação pública confirmada pelo TikTok.":"Publicado no TikTok; visibilidade pública ainda não confirmada."};
+  }
+  if(d.status==="FAILED"){
+    const reason=String(d.fail_reason||"");
+    return {status:"failed",external_post_id:marker,error_message:"TikTok confirmou falha"+(/^[a-z0-9_]{1,100}$/i.test(reason)?": "+reason:"")+". Confira antes de reenviar."};
+  }
+  return ttPending(marker,d.status==="SEND_TO_USER_INBOX"?"Rascunho enviado à caixa de entrada do TikTok; finalize no aplicativo.":"Aguardando processamento e confirmação do TikTok.");
+}
+// Capacidade curta e específica do post, sem URL do Storage ou credenciais no cliente.
+async function ttMediaTicket(env,post) {
+  const body=b64u(enc.encode(JSON.stringify({u:post.user_id,id:post.id,e:Date.now()+110*60000})));
+  const sig=b64u(await crypto.subtle.sign("HMAC",await hmacKey(env),enc.encode("tt-media-v1:"+body)));
+  return baseUrl(env)+"/api/tiktok-media/"+body+"."+sig;
+}
+export async function serveTiktokMedia({request,env,params}) {
+  const deny=()=>new Response(null,{status:404,headers:{"Cache-Control":"no-store"}});
+  const ticket=String(params?.ticket||"");
+  if(!["GET","HEAD"].includes(request.method)||!/^[-_A-Za-z0-9]{1,500}\.[-_A-Za-z0-9]{43}$/.test(ticket))return deny();
+  try{
+    const [b,s]=ticket.split(".");
+    if(!await crypto.subtle.verify("HMAC",await hmacKey(env),unb64u(s),enc.encode("tt-media-v1:"+b)))return deny();
+    const p=JSON.parse(new TextDecoder().decode(unb64u(b)));
+    if(!UUID_RX.test(p.u)||!UUID_RX.test(p.id)||!Number.isFinite(p.e)||p.e<=Date.now())return deny();
+    const q=await fetch(sbUrl(env,"scheduled_posts?id=eq."+p.id+"&user_id=eq."+p.u+"&platform=eq.tiktok&media_type=eq.video&select=id,user_id,media_url,status,external_post_id&limit=1"),{headers:sbH(env),signal:AbortSignal.timeout(10000)});
+    const rows=q.ok?await q.json():null,post=Array.isArray(rows)?rows[0]:null;
+    if(!post||post.id!==p.id||post.user_id!==p.u||!["pending","published"].includes(post.status)||!ttMarker(post))return deny();
+    let url=null;
+    const lib=parseLibraryRef(post.media_url);
+    if(lib){const item=await getOwnedLibraryItem(env,p.u,lib);if(item?.media_type==="video")url=(await signItems(env,p.u,[item],600))[0]?.file_url;}
+    else if(socialPath(p.u,post.media_url,"video"))url=await signSocial(env,p.u,post.media_url,"video",600);
+    if(!url)return deny();
+    const range=request.headers.get("range"), headers={};
+    if(range){if(!/^bytes=\d*-\d*$/.test(range))return new Response(null,{status:416});headers.Range=range;}
+    const r=await fetch(url,{method:request.method,headers,redirect:"manual",signal:AbortSignal.timeout(120000)});
+    if(![200,206,416].includes(r.status))return deny();
+    const out=new Headers({"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"});
+    for(const name of ["content-type","content-length","content-range","accept-ranges"])if(r.headers.has(name))out.set(name,r.headers.get(name));
+    if(!/^(video\/(mp4|quicktime|webm)|application\/octet-stream)(;|$)/i.test(out.get("content-type")||""))return deny();
+    if(/^application\/octet-stream/i.test(out.get("content-type")))out.set("Content-Type",/\.mov$/.test(post.media_url)?"video/quicktime":/\.webm$/.test(post.media_url)?"video/webm":"video/mp4");
+    return new Response(request.method==="HEAD"?null:r.body,{status:r.status,headers:out});
+  }catch(_){return deny();}
+}
+async function pubTiktok(env,conn,post) {
+  const marker=ttMarker(post);
+  if(marker && !ttId(post))return ttStatus(null,post);
+  let token;
+  try{token=await freshToken(env,conn);}
+  catch(e){if(marker)return ttPending(post.external_post_id,"Renove a autorização do TikTok para consultar o envio existente.");throw e;}
+  if(marker){
+    if(post.tiktok_options?.accountId && post.tiktok_options.accountId!==conn.account_id)return ttPending(post.external_post_id,"Reconecte a conta original para consultar este envio.");
+    return ttStatus(token,post);
+  }
+  const o=normalizeTiktokOptions(post.tiktok_options);
+  const creator=await ttCreator(env,conn,token);
+  validateTiktokCreator(o,creator);
+  if(!parseLibraryRef(post.media_url)&&!socialPath(post.user_id,post.media_url,"video"))
+    throw ttError("TIKTOK_MIDIA_PRIVADA","Para o TikTok, selecione um arquivo local ou vídeo da Minha Biblioteca.");
+  // Persist before initialization, since PULL_FROM_URL starts the download immediately.
+  await savePostCheckpoint(env,post,"tt-init:"+post.id);
+  const video_url=await ttMediaTicket(env,post);
+  const source_info={source:"PULL_FROM_URL",video_url};
+  const post_info=o.mode==="direct"?{title:o.title,privacy_level:o.privacy,disable_comment:!o.allowComment,disable_duet:!o.allowDuet,disable_stitch:!o.allowStitch,
+    brand_organic_toggle:o.ownBrand,brand_content_toggle:o.branded,is_aigc:o.aigc}:null;
+  let d;
+  try{d=await ttRequest(token,o.mode==="direct"?"video/init/":"inbox/video/init/",{source_info,...(post_info?{post_info}:{})});}
+  catch(e){return {status:"failed",external_post_id:post.external_post_id,error_message:e.uncertain?"Solicitação sem recibo do TikTok. Confira a conta antes de repetir; não haverá reenvio automático.":e.message};}
+  const id=String(d.publish_id||"");
+  if(!ttId({external_post_id:id}))return {status:"failed",external_post_id:post.external_post_id,error_message:"TikTok não devolveu identificador de envio válido. Confira a conta antes de repetir."};
+  const next="tt-post:"+id;
+  try{await savePostCheckpoint(env,post,next);}
+  catch(_){return ttPending(next,"TikTok aceitou o envio, mas o registro precisa ser confirmado. Não reenviar.");}
+  return ttStatus(token,post);
 }
 const MANUAL = "Pacote pronto: baixe a mídia, copie a legenda com hashtags e publique manualmente na rede.";
 // Resultado: {status, external_post_id?, error_message?}. Nunca lança.
 async function dispatchPost(env, post) {
   const manual = (why) => ({ status: "ready_manual", error_message: why + " " + MANUAL });
-  if (!configured(env, post.platform)) return manual("A chave de API desta rede ainda não está configurada no servidor.");
+  if (!configured(env, post.platform)) return post.platform==="tiktok" && ttMarker(post) ? ttPending(post.external_post_id,"Configure a chave do TikTok para consultar o envio existente.") : manual("A chave de API desta rede ainda não está configurada no servidor.");
   if (post.media_type === "image" && (post.platform === "youtube" || post.platform === "tiktok")) return manual("Esta rede aceita apenas vídeo nesta versão.");
   const libraryId = parseLibraryRef(post.media_url);
-  if (post.platform === "instagram" && igCheckpoint(post)) { /* Existing container no longer needs a fresh upload URL. */ }
+  if (post.platform === "tiktok" || (post.platform === "instagram" && igCheckpoint(post))) { /* Provider handles an existing media reference or receipt. */ }
   else if (libraryId) {
     try {
       const item = await getOwnedLibraryItem(env, post.user_id, libraryId);
@@ -434,14 +564,14 @@ async function dispatchPost(env, post) {
     } catch (_) {return {status:"failed",error_message:"Não foi possível liberar a mídia privada."};}
   } else if (!isPublicHttps(post.media_url)) return manual("A mídia é local (não possui URL pública https).");
   const conn = await loadConn(env, post.user_id, post.platform);
-  if (!conn) return manual("A conta desta rede não está conectada.");
+  if (!conn) return post.platform==="tiktok" && ttMarker(post) ? ttPending(post.external_post_id,"Reconecte a conta original para consultar o envio existente.") : manual("A conta desta rede não está conectada.");
   try {
     const fn = { youtube: pubYoutube, instagram: pubInstagram, facebook: pubFacebook, tiktok: pubTiktok }[post.platform];
     const id = await fn(env, conn, post);
     if (id && typeof id === "object") return id;
     if (!id) return { status: "failed", error_message: "A rede não devolveu uma confirmação válida. Confira a conta antes de reenviar." };
     return { status: "published", external_post_id: id, error_message: null };
-  } catch (e) { return { status: "failed", error_message: redact(e?.message || "Falha ao publicar.").replace(/([?&]token=)[^&\s"']+/gi,"$1***").slice(0, 300) }; }
+  } catch (e) { return { status: "failed", ...(post.platform==="tiktok" && ttMarker(post)?{external_post_id:post.external_post_id}:{}), error_message: redact(e?.message || "Falha ao publicar.").replace(/([?&]token=)[^&\s"']+/gi,"$1***").slice(0, 300) }; }
 }
 function isPublicHttps(v) {
   try {
@@ -455,6 +585,23 @@ async function finishPost(env, id, uid, res) {
 }
 
 // ---------- ações ----------
+async function actTiktokStatus(env,user,body) {
+  if(!UUID_RX.test(String(body.postId||"")))return fail("ID_INVALIDO",400);
+  const q=await fetch(sbUrl(env,"scheduled_posts?id=eq."+body.postId+"&user_id=eq."+user.id+"&platform=eq.tiktok&select=*&limit=1"),{headers:sbH(env),signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  const rows=q?.ok?await q.json().catch(()=>null):null,post=Array.isArray(rows)?rows[0]:null;
+  if(!post||post.id!==body.postId||post.user_id!==user.id||post.platform!=="tiktok"||!ttId(post))return fail("TIKTOK_SEM_RECIBO",409,{message:"Motivo: não há recibo de envio para consultar."});
+  const conn=await loadConn(env,user.id,"tiktok");
+  if(!conn||post.tiktok_options?.accountId&&post.tiktok_options.accountId!==conn.account_id)return fail("TIKTOK_CONTA_ALTERADA",409,{message:"Motivo: reconecte a conta original."});
+  let res;
+  try{res=await ttStatus(await freshToken(env,conn),post);}
+  catch(e){return fail("TIKTOK_CONSULTA_INDISPONIVEL",409,{message:"Motivo: renove a autorização do TikTok."});}
+  // Failed status queries are not evidence that a previously confirmed post reverted.
+  if(res.status==="pending"&&res.error_message.startsWith("Consulta"))return fail("TIKTOK_CONSULTA_INDISPONIVEL",503,{message:"Motivo: "+res.error_message});
+  const r=await fetch(sbUrl(env,"scheduled_posts?id=eq."+post.id+"&user_id=eq."+user.id+"&external_post_id=eq."+encodeURIComponent(post.external_post_id)+"&status=eq."+post.status+"&select=id,status,external_post_id,error_message"),{method:"PATCH",headers:sbH(env,{Prefer:"return=representation"}),body:JSON.stringify(res),signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  const saved=r?.ok?await r.json().catch(()=>null):null;
+  if(!Array.isArray(saved)||saved.length!==1||saved[0].id!==post.id||saved[0].status!==res.status)return fail("TIKTOK_CONSULTA_INDISPONIVEL",409,{message:"Motivo: fila alterada durante consulta; atualize sem reenviar."});
+  return json({ok:true,result:saved[0]});
+}
 async function actStatus(env, user) {
   const [c, q] = await Promise.all([
     fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&select=platform,account_name,status,expires_at`), { headers: sbH(env) }).catch(() => null),
@@ -607,7 +754,7 @@ async function scheduleId(parts) {
   return [h.slice(0,8), h.slice(8,12), h.slice(12,16), h.slice(16,20), h.slice(20)].join("-");
 }
 const MAX_SCHEDULE_SLOTS = 30;
-async function saveScheduleBatch(env, user, common, platforms, times) {
+async function saveScheduleBatch(env, user, common, platforms, times, tiktokOptions) {
   // Verifica também registros anteriores ao novo sistema, inclusive cancelados.
   const isoTimes = times.map(t => new Date(t).toISOString());
   const query = new URLSearchParams({
@@ -624,7 +771,7 @@ async function saveScheduleBatch(env, user, common, platforms, times) {
     // Se o usuário cancelou uma publicação, pode agendar novamente o mesmo horário.
     const cancelled = same.map(p => p.id).sort();
     const id = await scheduleId([user.id, platform, common.media_url, when, cancelled]);
-    rows.push({ ...common, id, platform, scheduled_for: when, status: "pending", claimed_at: null });
+    rows.push({ ...common, ...(platform==="tiktok"?{tiktok_options:tiktokOptions}:{}), id, platform, scheduled_for: when, status: "pending", claimed_at: null });
   }
   // Não despacha nem envia para redes neste endpoint. Uma única transação de inserção.
   if (times.some(t => t < Date.now() + 60000)) return fail("AGENDAMENTO_NO_PASSADO", 400);
@@ -700,13 +847,25 @@ async function actPublish(env, user, body) {
     try {if(!await signSocial(env,user.id,mediaUrl,mediaType,60)) return fail("MIDIA_NAO_ENCONTRADA",404);}
     catch (_) {return fail("MIDIA_INDISPONIVEL",503);}
   }
+  let tiktokOptions=null;
+  if(platforms.includes("tiktok")){
+    if(mediaType!=="video")return fail("TIPO_DE_MIDIA_INVALIDO",400);
+    if(!parseLibraryRef(mediaUrl)&&!socialPath(user.id,mediaUrl,"video"))return fail("TIKTOK_MIDIA_PRIVADA",400,{message:"Motivo: para enviar ao TikTok, escolha um arquivo local ou vídeo da Minha Biblioteca."});
+    try{
+      tiktokOptions=normalizeTiktokOptions(body.tiktokOptions);
+      const conn=await loadConn(env,user.id,"tiktok");
+      if(!conn)throw ttError("TIKTOK_NAO_CONECTADO","Conecte a conta TikTok.");
+      // Recheck before queuing and again at the actual dispatch time.
+      validateTiktokCreator(tiktokOptions,await ttCreator(env,conn,await freshToken(env,conn)));
+    }catch(e){return fail(e.code||"TIKTOK_CONFIRMACAO",409,{message:"Motivo: "+redact(e.message).slice(0,240)});}
+  }
   if (batch) {
     if (mediaType === "image" && platforms.some(p => p === "youtube" || p === "tiktok")) return fail("TIPO_DE_MIDIA_INVALIDO", 400);
-    return saveScheduleBatch(env, user, { user_id: user.id, media_type: mediaType, media_url: mediaUrl, caption, title: title || null, keywords, hashtags }, platforms, times);
+    return saveScheduleBatch(env, user, { user_id: user.id, media_type: mediaType, media_url: mediaUrl, caption, title: title || null, keywords, hashtags }, platforms, times, tiktokOptions);
   }
   const results = [];
   for (const platform of platforms) {
-    const row = { user_id: user.id, platform, media_type: mediaType, media_url: mediaUrl, caption, title: title || null, keywords, hashtags, scheduled_for: immediate ? new Date().toISOString() : new Date(when).toISOString(), status: "pending", claimed_at: immediate ? new Date().toISOString() : null };
+    const row = { user_id: user.id, platform, ...(platform==="tiktok"?{tiktok_options:tiktokOptions}:{}), media_type: mediaType, media_url: mediaUrl, caption, title: title || null, keywords, hashtags, scheduled_for: immediate ? new Date().toISOString() : new Date(when).toISOString(), status: "pending", claimed_at: immediate ? new Date().toISOString() : null };
     let ins = await fetch(sbUrl(env, "scheduled_posts"), { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify(row) }).catch((e) => ({ ok: false, status: 0, _err: e }));
     let degraded = false;
     if (ins && !ins.ok && !ins._err) {
@@ -788,12 +947,14 @@ async function handle({ request, env }) {
   try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
   const action = String(body?.action || "");
   if (action === "cron-dispatch" || action === "run-scheduled") return actCron(env, request);
-  if (!["status", "verify-connections", "renew-connections", "repair-youtube-identity", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
+  if (!["status", "verify-connections", "renew-connections", "repair-youtube-identity", "tiktok-creator", "tiktok-post-status", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
     if (action === "run-due") return json(await runDue(env, user.id)); // só os vencidos do próprio usuário autenticado
     if (action === "status") return await actStatus(env, user);
+    if (action === "tiktok-creator") return await actTiktokCreator(env,user);
+    if (action === "tiktok-post-status") return await actTiktokStatus(env,user,body);
     if (action === "verify-connections") return await actVerifyConnections(env, user);
     if (action === "renew-connections") return await actRenewConnections(env,user,body);
     if (action === "repair-youtube-identity") return await actRepairYouTubeIdentity(env,user,body);
