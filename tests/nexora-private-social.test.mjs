@@ -199,7 +199,7 @@ test("batch confirms only a complete insert receipt",async()=>{
 });
 test("batch supports 30 time slots and 4 video networks",async()=>{
  const videoRef="nx-social:social/"+A+"/"+I+".mp4";
- const body=batch({mediaType:"video",socialRef:videoRef,platforms:["youtube","instagram","facebook","tiktok"],scheduledForList:Array.from({length:30},(_,i)=>slot(i+1))});
+ const body=batch({mediaType:"video",socialRef:videoRef,platforms:["youtube","instagram","facebook","tiktok"],tiktokOptions:{mode:"draft",accountId:"tt-account",duration:10,consent:true},scheduledForList:Array.from({length:30},(_,i)=>slot(i+1))});
  await mocked(async(url,init)=>{
   const u=new URL(url);
   if(u.pathname==="/auth/v1/user")return J({id:A});
@@ -207,9 +207,12 @@ test("batch supports 30 time slots and 4 video networks",async()=>{
    const videoPath=videoRef.slice("nx-social:".length);
    return J([{path:videoPath,signedURL:"/object/sign/"+PRIVATE_BUCKET+"/"+videoPath+"?token=fake"}]);
   }
+  if(u.pathname==="/rest/v1/social_connections")return J([{status:"connected",platform:"tiktok",account_id:"tt-account",access_token:"fake-tt"}]);
+  if(u.hostname==="open.tiktokapis.com"){assert.ok(u.pathname.endsWith("/creator_info/query/"));return J({error:{code:"ok"},data:{creator_username:"tt",creator_nickname:"TT",privacy_level_options:["SELF_ONLY"],max_video_post_duration_sec:300,comment_disabled:false,duet_disabled:true,stitch_disabled:true}});}
   assert.equal(u.pathname,"/rest/v1/scheduled_posts");
   if(init.method!=="POST")return J([]);
-  const rows=JSON.parse(init.body);assert.equal(rows.length,120);assert.ok(rows.every(r=>r.media_url===videoRef&&r.claimed_at===null));return J(rows);
+  const rows=JSON.parse(init.body);assert.equal(rows.length,120);assert.ok(rows.every(r=>r.media_url===videoRef&&r.claimed_at===null));
+  assert.equal(rows.filter(r=>r.tiktok_options?.consent===true).length,30);assert.ok(rows.filter(r=>r.platform!=="tiktok").every(r=>!r.tiktok_options));return J(rows);
  },async()=>{
   const r=await social(req(body));assert.equal(r.status,200);assert.equal((await r.json()).results.length,120);
  });

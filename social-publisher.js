@@ -63,6 +63,7 @@
     ".sp-media{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}",
     ".sp-media video,.sp-media img{max-height:220px;max-width:160px;border-radius:10px;background:#000}",
     ".sp-msg{font-size:13px;margin:8px 0;padding:8px 10px;border-radius:9px;background:rgba(56,189,248,.1)}.sp-msg.err{background:rgba(239,68,68,.15);color:#fecaca}.sp-msg.ok{background:rgba(34,197,94,.15);color:#bbf7d0}",
+    "#spTiktok{border:1px solid #435167;border-radius:12px;padding:12px;margin:12px 0;display:flex;flex-direction:column;gap:8px}#spTiktok[hidden],#spTiktok [hidden]{display:none!important}#spTiktok a{color:#7dd3fc}#spTiktok .sp-tt-check{display:block;margin:8px 0;line-height:1.5}#spTiktok select{width:100%}#spTiktok .sp-hint{margin:3px 0}",
     ".sp-q{width:100%;border-collapse:collapse;font-size:12.5px}.sp-q th,.sp-q td{border-bottom:1px solid #243a46;padding:6px 8px;text-align:left;vertical-align:top}",
     "body.nx-sp-open main.shell>:not(nav.mode-switch):not(#nxSpPanel){display:none!important}",
     "body.nx-sp-open #nxMobileDock{display:none!important}",
@@ -184,6 +185,7 @@
       typeSel,
       h("div", { class: "sp-row" }, [m.libraryId ? h("button",{type:"button",text:"⬇️ Baixar mídia",onclick:function(){libraryDownload(m);}}) : h("a", { href: m.src, download: m.name || (m.type === "video" ? "nexora-video.mp4" : "nexora-criativo.png"), text: "⬇️ Baixar mídia" })])
     ]));
+    var preview=box.querySelector("video");if(preview){preview.addEventListener("loadedmetadata",ttUpdateForm);preview.addEventListener("durationchange",ttUpdateForm);preview.addEventListener("error",ttUpdateForm);}
     renderCards();
   }
 
@@ -266,6 +268,7 @@
       ]));
     });
     if ($("spSlots")) showSlotCount();
+    syncTiktok(false);
   }
   var CHECK_LABELS = {verified:"Identidade verificada na rede",refresh_needed:"Token precisa de renovação",reauth_needed:"Reconexão necessária",permission_needed:"Permissão precisa de revisão",identity_unknown:"Identidade não confirmada",unavailable:"Verificação indisponível",not_connected:"Não conectado"};
   async function verifyConnections() {
@@ -332,7 +335,7 @@
     var n = slotInputs().length, p = selected().length;
     $("spScheduleSummary").textContent = n + (n === 1 ? " horário" : " horários") + " × " + p + (p === 1 ? " rede" : " redes") + " = " + n*p + (n*p===1 ? " publicação" : " publicações");
     $("spAddSlot").disabled = state.busy || n >= MAX_SLOTS;
-    $("spConfirmSchedule").disabled = state.busy;
+    ttUpdateButtons();
     $("spSlots").querySelectorAll("button").forEach(function(b) { b.disabled = state.busy || n <= 1; });
   }
   function addSlot(value) {
@@ -380,6 +383,97 @@
     return new Date(iso).toLocaleString("pt-BR",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",timeZoneName:"short"});
   }
   function hashtagList() { return val("spTags").split(/[\s,]+/).filter(Boolean); }
+  // Each export shows the provider's current account and settings; never preselect privacy.
+  var TT_LABELS = {PUBLIC_TO_EVERYONE:"Todos",MUTUAL_FOLLOW_FRIENDS:"Amigos (seguidores mútuos)",FOLLOWER_OF_CREATOR:"Seguidores",SELF_ONLY:"Só eu"};
+  function ttSelected(){return selected().indexOf("tiktok")>=0;}
+  function ttDuration(){var v=$("spMedia")?.querySelector("video");return v&&Number.isFinite(v.duration)&&v.duration>0?v.duration:0;}
+  function ttChecked(id){return !!$(id)?.checked;}
+  function ttOptions(){
+    var c=state.tt?.creator;
+    if(!ttSelected()||!c||state.tt.owner!==libraryOwner()||state.tt.media!==state.media||!ttChecked("spTtConsent"))return null;
+    var duration=ttDuration(),mode=val("spTtMode");
+    if(!duration||duration>c.maxDuration||!["direct","draft"].includes(mode))return null;
+    if(mode==="draft")return {mode,accountId:c.accountId,duration,consent:true};
+    var privacy=val("spTtPrivacy"),commercial=ttChecked("spTtCommercial"),ownBrand=ttChecked("spTtOwn"),branded=ttChecked("spTtBranded");
+    if(!privacy||!c.privacy.includes(privacy)||(!c.audited&&(privacy!=="SELF_ONLY"||c.privacy.includes("PUBLIC_TO_EVERYONE")))||
+       (commercial&&!(ownBrand||branded))||(branded&&privacy==="SELF_ONLY"))return null;
+    return {mode,accountId:c.accountId,duration,consent:true,title:$("spTtTitle").value,privacy,
+      allowComment:ttChecked("spTtComment"),allowDuet:ttChecked("spTtDuet"),allowStitch:ttChecked("spTtStitch"),
+      commercial,ownBrand,branded,aigc:ttChecked("spTtAI")};
+  }
+  function ttUpdateButtons(){
+    if(!$("spNow"))return;
+    var blocked=state.busy||(ttSelected()&&!ttOptions());
+    $("spNow").disabled=blocked; $("spConfirmSchedule").disabled=blocked;
+  }
+  function ttUpdateForm(){
+    var c=state.tt?.creator;if(!c||!$("spTtMode")){ttUpdateButtons();return;}
+    var direct=val("spTtMode")==="direct",privacy=$("spTtPrivacy"),commercial=ttChecked("spTtCommercial");
+    $("spTtDirect").hidden=!direct;
+    $("spTtBrands").hidden=!commercial;
+    if(!commercial){$("spTtOwn").checked=false;$("spTtBranded").checked=false;}
+    var own=$("spTtOwn"),branded=$("spTtBranded"),privateChoice=privacy.value==="SELF_ONLY";
+    branded.disabled=privateChoice;
+    if(privateChoice)branded.checked=false;
+    Array.from(privacy.options).forEach(function(o){if(!o.value)return;o.disabled=(!c.audited&&o.value!=="SELF_ONLY")||(branded.checked&&o.value==="SELF_ONLY");});
+    $("spTtLabel").textContent=!commercial?"":branded.checked?"O TikTok identificará como parceria paga.":own.checked?"O TikTok identificará como conteúdo promocional.":"Informe se promove sua marca ou a de terceiros.";
+    $("spTtBrandPolicy").hidden=!direct||!branded.checked;
+    $("spTtWarning").textContent=direct&&!c.audited?(c.privacy.includes("PUBLIC_TO_EVERYONE")?"Direct Post em teste: o TikTok exige conta privada até a auditoria. Você pode optar por enviar um rascunho.":"Direct Post em teste: somente ‘Só eu’ até a auditoria."):"";
+    var seconds=ttDuration();
+    $("spTtDuration").textContent=seconds?(seconds.toFixed(1)+" s · Limite da conta: "+c.maxDuration+" s"+(seconds>c.maxDuration?" · Vídeo excede o limite.":"")):"Selecione um vídeo e aguarde a leitura da duração.";
+    $("spTtModeHint").textContent=direct?"Aguarde a confirmação de processamento após o envio.":"O vídeo será enviado à caixa de entrada do TikTok; finalize a edição e a publicação no aplicativo.";
+    ttUpdateButtons();
+  }
+  function ttRender(c){
+    var box=$("spTiktok");box.textContent="";
+    var labels=h("p",{class:"sp-hint",text:"Destino: "+c.nickname+" (@"+c.username+")","data-nx-i18n":"off"});
+    var mode=h("select",{id:"spTtMode"},[h("option",{value:"direct",text:"Publicação direta"}),h("option",{value:"draft",text:"Enviar como rascunho ao TikTok"})]);
+    var privacy=h("select",{id:"spTtPrivacy"},[h("option",{value:"",text:"Escolha a privacidade"})].concat(c.privacy.map(function(v){return h("option",{value:v,text:TT_LABELS[v],disabled:!c.audited&&v!=="SELF_ONLY"?"":null});})));
+    Array.from(privacy.options).forEach(function(o){o.disabled=!!o.value&&!c.audited&&o.value!=="SELF_ONLY";});
+    var title=h("textarea",{id:"spTtTitle",maxlength:"2200"});title.value=[val("spCaption"),val("spTags")].filter(Boolean).join("\n\n").slice(0,2200);
+    function check(id,label,disabled){var input=h("input",{id,type:"checkbox"});input.disabled=!!disabled;return h("label",{class:"sp-tt-check"},[input,label+(disabled?" (indisponível na conta)":"")]);}
+    var brandOptions=h("div",{id:"spTtBrands",hidden:""},[check("spTtOwn","Minha marca"),check("spTtBranded","Parceria paga / marca de terceiros"),h("p",{id:"spTtLabel",class:"sp-hint"})]);
+    var direct=h("div",{id:"spTtDirect"},[
+      h("label",{class:"sp-lbl",for:"spTtTitle",text:"Legenda exata do TikTok"}),title,
+      h("label",{class:"sp-lbl",for:"spTtPrivacy",text:"Quem pode assistir?"}),privacy,
+      h("p",{class:"sp-hint",id:"spTtWarning"}),h("label",{class:"sp-lbl",text:"Permitir interações"}),
+      check("spTtComment","Comentários",c.commentDisabled),check("spTtDuet","Dueto",c.duetDisabled),check("spTtStitch","Costura / Stitch",c.stitchDisabled),
+      check("spTtCommercial","Informar conteúdo comercial"),brandOptions,
+      check("spTtAI","Identificar conteúdo gerado por IA")
+    ]);
+    var consent=h("input",{type:"checkbox",id:"spTtConsent"});
+    box.append(h("h3",{text:"Configurar envio ao TikTok"}),labels,h("p",{id:"spTtDuration",class:"sp-hint"}),
+      h("label",{class:"sp-lbl",for:"spTtMode",text:"Modo de envio"}),mode,h("p",{id:"spTtModeHint",class:"sp-hint"}),direct,
+      h("label",{class:"sp-tt-check"},[consent," Autorizo o envio do vídeo à conta indicada e concordo com a ",h("a",{href:"https://www.tiktok.com/legal/page/global/music-usage-confirmation/en",target:"_blank",rel:"noopener noreferrer",text:"Confirmação de uso de música do TikTok"}),h("span",{id:"spTtBrandPolicy",hidden:""},[" e a ",h("a",{href:"https://www.tiktok.com/legal/page/global/bc-policy/en",target:"_blank",rel:"noopener noreferrer",text:"Política de conteúdo de marca"}),"."])]),
+      h("button",{type:"button",text:"Consultar opções atuais da conta",onclick:function(){syncTiktok(true);}}));
+    box.onchange=function(e){if(e.target!==consent)consent.checked=false;ttUpdateForm();};
+    title.addEventListener("input",function(){consent.checked=false;ttUpdateButtons();});
+    ttUpdateForm();
+  }
+  function syncTiktok(force){
+    var box=$("spTiktok");if(!box)return;
+    if(!ttSelected()){state.tt=null;box.hidden=true;box.textContent="";ttUpdateButtons();return;}
+    box.hidden=false;
+    var owner=libraryOwner(),media=state.media,conn=state.conns.tiktok;
+    if(!conn){state.tt=null;box.textContent="Conecte o TikTok para configurar o envio.";ttUpdateButtons();return;}
+    if(!force&&state.tt&&state.tt.owner===owner&&state.tt.media===media&&state.tt.connection===conn.account_name){ttUpdateButtons();return;}
+    var marker={owner,media,connection:conn.account_name};state.tt=marker;box.textContent="Consultando opções e conta no TikTok…";ttUpdateButtons();
+    api({action:"tiktok-creator"}).then(function(d){
+      if(state.tt!==marker||owner!==libraryOwner()||media!==state.media||!ttSelected())return;
+      marker.creator=d.creator;ttRender(d.creator);
+    }).catch(function(e){
+      if(state.tt!==marker)return;
+      box.textContent=errMsg(e.code||e.message,e.message);
+      box.appendChild(h("button",{type:"button",text:"Consultar novamente",onclick:function(){syncTiktok(true);}}));ttUpdateButtons();
+    });
+  }
+  function ttConsult(q,btn){
+    if(btn.disabled)return;btn.disabled=true;var owner=libraryOwner();
+    api({action:"tiktok-post-status",postId:q.id}).then(function(d){
+      if(owner!==libraryOwner())return;
+      Object.assign(q,d.result);renderQueue();msg(d.result.error_message||"Status atualizado sem nova publicação.","ok");
+    }).catch(function(e){msg(errMsg(e.code||e.message,e.message),"err");}).finally(function(){btn.disabled=false;});
+  }
   function submit(schedule) {
     if (state.busy) return;
     var plats = selected(), m = state.media;
@@ -388,15 +482,23 @@
     if (!plats.length) { msg("Marque ao menos uma rede.", "err"); return; }
     var caption=val("spCaption");
     if(!caption){msg(ERR.LEGENDA_OBRIGATORIA,"err");return;}
+    var tiktokOptions=null;
+    if(plats.indexOf("tiktok")>=0){
+      tiktokOptions=ttOptions();
+      if(!tiktokOptions){msg("Revise e confirme as opções do TikTok antes de enviar.","err");return;}
+      if(!m.libraryId&&!m.socialRef&&m.pub){msg("Para o TikTok, selecione um arquivo local ou um vídeo da Minha Biblioteca.","err");return;}
+    }
     var times=[];
     if(schedule){try{times=readSlots();}catch(e){msg(errMsg(e.message),"err");return;}}
     var networks=PLATS.filter(function(p){return plats.indexOf(p.id)>=0;}).map(function(p){return p.name;}).join(", ");
     var summary=(schedule ? "Confirmar " + times.length*plats.length + " publicação(ões) agendada(s)?" : "PUBLICAR AGORA nas redes selecionadas?") +
       "\nMídia: " + (m.name || m.source || "Selecionada") + "\nRedes: " + networks +
+      (tiktokOptions?"\nTikTok: "+state.tt.creator.nickname+" — "+(tiktokOptions.mode==="draft"?"rascunho":TT_LABELS[tiktokOptions.privacy]):"") +
       (schedule ? "\nHorários:\n" + times.map(dateLabel).join("\n") : "");
     if(!window.confirm(summary))return;
     var payload={action:schedule?"schedule-batch":"publish-or-schedule", platforms:plats, mediaType:m.type,
       title:val("spTitle"),description:caption,caption:caption,keywords:val("spKeywords"),hashtags:hashtagList()};
+    if(tiktokOptions)payload.tiktokOptions=tiktokOptions;
     if(schedule)payload.scheduledForList=times;else payload.scheduledFor="now";
     setPublishBusy(true);
     var ready;
@@ -422,7 +524,7 @@
     }).catch(function(e){
       msg(errMsg(e.code||e.message,e.message),"err");
       if(schedule && (e.code==="AGENDAMENTO_DUPLICADO"||e.code==="LOTE_NAO_CONFIRMADO"||e.code==="LOTE_INDISPONIVEL"||!e.code)) return loadStatus();
-    }).then(function(){setPublishBusy(false);});
+    }).then(function(){if($("spTtConsent"))$("spTtConsent").checked=false;setPublishBusy(false);});
   }
   function cancelScheduled(q, btn) {
     if (btn.disabled || !window.confirm("Cancelar este agendamento? A publicação permanecerá no histórico.")) return;
@@ -448,7 +550,12 @@
         var cancel = h("button", { type: "button", text: "Cancelar", onclick: function () { cancelScheduled(q, cancel); } });
         action.appendChild(cancel);
       }
-      tb.appendChild(h("tr", {}, [h("td", { text: q.platform }), h("td", { text: q.status === "pending" && q.claimed_at ? "Em processamento" : L[q.status] || q.status }),
+      var receipt=q.platform==="tiktok" && /^(?:tt-post:)?v_(?:pub|inbox)_/.test(q.external_post_id||"");
+      if(receipt){var check=h("button",{type:"button",text:"Consultar status",onclick:function(){ttConsult(q,check);}});action.appendChild(check);}
+      var label=q.status === "pending" && q.claimed_at ? "Em processamento" : L[q.status] || q.status;
+      if(receipt && q.status==="pending" && /Rascunho enviado/.test(q.error_message||""))label="Aguardando no TikTok";
+      if(receipt && q.status==="published")label=/pública confirmada/.test(q.error_message||"")?"Publicado público ✅":/visibilidade pública/.test(q.error_message||"")?"Publicado · visibilidade não confirmada":"Envio registrado · consultar status";
+      tb.appendChild(h("tr", {}, [h("td", { text: q.platform }), h("td", { text: label }),
         h("td", { text: q.scheduled_for ? new Date(q.scheduled_for).toLocaleString("pt-BR") : "" }), h("td", { "data-nx-i18n":"off", text: (q.caption || "").slice(0, 60) + (q.error_message ? " · " + q.error_message : "") }), action]));
     });
     box.appendChild(h("table", { class: "sp-q" }, [h("thead", {}, [h("tr", {}, ["Rede", "Status", "Quando", "Detalhes", "Ações"].map(function (t) { return h("th", { text: t }); }))]), tb]));
@@ -491,6 +598,7 @@
       '<label class="sp-lbl" for="spCaption">Descrição Otimizada <small>(gancho, benefícios e CTA)</small></label><textarea id="spCaption" maxlength="2200" placeholder="Descrição Otimizada"></textarea>' +
       '<label class="sp-lbl" for="spKeywords">Palavras-chave SEO <small>(separadas por vírgula)</small></label><input type="text" id="spKeywords" placeholder="palavra 1, palavra 2, palavra 3" style="width:100%;box-sizing:border-box">' +
       '<label class="sp-lbl" for="spTags">Hashtags Otimizadas <small>(3 hashtags, do menor ao maior alcance)</small></label><div class="sp-row"><input type="text" id="spTags" placeholder="#hashtag1 #hashtag2 #hashtag3" style="flex:1;min-width:220px"></div>' +
+      '<section id="spTiktok" hidden aria-label="Configurações TikTok"></section>' +
       '<div class="sp-publish-actions"><button type="button" id="spNow">▶ PUBLICAR AGORA</button><button type="button" id="spScheduleToggle" aria-expanded="false" aria-controls="spSchedule">▣ AGENDAR PUBLICAÇÃO</button></div>' +
       '<section class="sp-schedule" id="spSchedule" hidden aria-label="Agendamento de publicações"><h3>Datas e horários</h3><p class="sp-hint">Até 30 horários para a mídia selecionada. Para outra mídia, crie outro lote.</p><p class="sp-hint" id="spZone"></p><div id="spSlots"></div><div class="sp-schedule-footer"><button type="button" id="spAddSlot">＋ Adicionar horário</button><button type="button" class="sp-main" id="spConfirmSchedule">Confirmar agendamentos</button><span id="spScheduleSummary" role="status"></span></div></section>' +
       '<div class="sp-msg" id="spMsg" hidden style="white-space:pre-line"></div>' +
@@ -499,7 +607,7 @@
     $("spBack").onclick = close; tab.onclick = open;
     $("spUseVideo").onclick = useVideo; $("spUseCreative").onclick = useCreative; $("spFile").onchange = useFile; $("spUseUrl").onclick = useUrl;
     $("spSeo").onclick = function () { genSeo(true); };
-    SEO_IDS.forEach(function (id) { $(id).addEventListener("input", function () { this.setAttribute("data-dirty", "1"); }); }); $("spNow").onclick = function(){submit(false);}; $("spScheduleToggle").onclick = function(){toggleSchedule();}; $("spAddSlot").onclick=function(){addSlot();}; $("spConfirmSchedule").onclick=function(){submit(true);}; $("spCards").addEventListener("change",showSlotCount); $("spRefresh").onclick = refresh; $("spVerify").onclick = verifyConnections;
+    SEO_IDS.forEach(function (id) { $(id).addEventListener("input", function () { this.setAttribute("data-dirty", "1"); }); }); $("spNow").onclick = function(){submit(false);}; $("spScheduleToggle").onclick = function(){toggleSchedule();}; $("spAddSlot").onclick=function(){addSlot();}; $("spConfirmSchedule").onclick=function(){submit(true);}; $("spCards").addEventListener("change",function(){showSlotCount();syncTiktok(false);}); $("spRefresh").onclick = refresh; $("spVerify").onclick = verifyConnections;
     $("spCopy").onclick = function () { var t = [val("spTitle"), val("spCaption"), val("spKeywords") && "Palavras-chave: " + val("spKeywords"), val("spTags")].filter(Boolean).join("\n\n"); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg("SEO copiado (título, descrição, palavras-chave e hashtags).", "ok"); }, function () { $("spCaption").select(); msg("Selecione e copie manualmente (Ctrl+C).", "err"); }); };
     // Qualquer outra aba da barra apenas fecha este painel; o handler original dela continua intacto.
     nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && state.opened) close(); }, true);
