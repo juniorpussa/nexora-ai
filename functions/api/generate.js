@@ -1201,6 +1201,24 @@ function normalizeFalQueueUrl(rawUrl) {
   return "";
 }
 
+// Cloudflare Pages may reject redirect:"error" without a compatibility flag.
+// Manual redirects must be refused explicitly so the FAL key is never forwarded.
+async function fetchFalQueueNoRedirect(url, falKey, signal) {
+  const target = new URL(url);
+  if (target.origin !== "https://queue.fal.run" || target.username || target.password) {
+    throw new Error("URL da fila fal.ai inválida.");
+  }
+  const response = await fetch(target.href, {
+    method: "GET", redirect: "manual",
+    headers: { Authorization: `Key ${falKey}` },
+    ...(signal ? { signal } : {}),
+  });
+  if ((response.status >= 300 && response.status < 400) || response.type === "opaqueredirect") {
+    throw new Error("Redirecionamento inesperado na fila fal.ai (bloqueado por segurança).");
+  }
+  return response;
+}
+
 function buildQueueUrlFromRequestId(endpoint, requestId) {
   const cleanEp = String(endpoint || "").trim().replace(/^\/+/, "");
   const cleanId = String(requestId || "").trim().replace(/^\/+/, "");
@@ -6360,7 +6378,7 @@ async function nxEcoHistory(body,{env,falKey,user}){
             const resultUrl=safeQueue(row.response_url)||expected;
             if(resultUrl.replace(/\/$/,"")===expected.replace(/\/$/,"")){
               try{
-                const get=url=>fetch(url,{method:"GET",redirect:"error",headers:{Authorization:"Key "+falKey},signal:AbortSignal.timeout(8000)});
+                const get=url=>fetchFalQueueNoRedirect(url,falKey,AbortSignal.timeout(8000));
                 const st=await get(statusUrl);
                 const status=st.ok?await st.json():null;
                 part.providerStatus=status?.status||"UNAVAILABLE";
@@ -6839,10 +6857,7 @@ export async function onRequestPost(context) {
         });
       };
 
-      const stResp = await fetch(statusUrl, {
-        method: "GET", redirect: "error",
-        headers: { Authorization: `Key ${falKey}` },
-      });
+      const stResp = await fetchFalQueueNoRedirect(statusUrl, falKey);
       const stJson = await stResp.json().catch(() => ({}));
 
       if (!stResp.ok && stResp.status >= 400 && stResp.status < 500) {
@@ -6859,7 +6874,7 @@ export async function onRequestPost(context) {
         let failInfo = stJson;
         if (fbToken && !reroutedJob && !isContentFlagged(stJson) && responseUrl) {
           // o motivo do bloqueio costuma vir só no corpo do resultado
-          failInfo = await fetch(responseUrl, { method: "GET", redirect: "error", headers: { Authorization: `Key ${falKey}` } })
+          failInfo = await fetchFalQueueNoRedirect(responseUrl, falKey)
             .then((r) => r.json())
             .catch(() => stJson);
         }
@@ -6875,10 +6890,7 @@ export async function onRequestPost(context) {
 
       if (stJson?.status === "COMPLETED") {
         const finalUrl = responseUrl || statusUrl.replace(/\/status\/?$/, "");
-        const resResp = await fetch(finalUrl, {
-          method: "GET", redirect: "error",
-          headers: { Authorization: `Key ${falKey}` },
-        });
+        const resResp = await fetchFalQueueNoRedirect(finalUrl, falKey);
         const resJson = await resResp.json().catch(() => ({}));
 
         if (!resResp.ok) {
