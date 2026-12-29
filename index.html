@@ -1883,7 +1883,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               </div>
 
               <div class="options-row nx-toggle-cards">
-                <label class="toggle-row nx-tcard nx-tcard-main" id="nxVoiceToggleCard"><input type="checkbox" id="enableVideoVoiceover" /><span><strong>🎙️ Ativar Narração PT-BR + Legendas Sincronizadas</strong><small>60 vozes profissionais com legenda automática na zona segura</small></span></label>
+                <label class="toggle-row nx-tcard nx-tcard-main" id="nxVoiceToggleCard"><input type="checkbox" id="enableVideoVoiceover" /><span><strong>🎙️ Ativar Narração + Legendas Sincronizadas</strong><small>60 vozes profissionais com legenda automática na zona segura</small></span></label>
                 <label class="toggle-row nx-tcard"><input type="checkbox" id="enableSfxHits" checked /><span><strong>🔊 Efeitos Sonoros de Transição (Whoosh)</strong><small>Viradas limpas no ritmo dos cortes</small></span></label>
               </div>
 
@@ -3741,7 +3741,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       if (!st) return;
       st.style.color = on ? "#bbf7d0" : "#fde68a";
       st.textContent = on
-        ? "✅ Exportação atual: COM legenda dinâmica centralizada na zona segura (67% da altura) + narração PT-BR."
+        ? "✅ Exportação atual: COM legenda dinâmica centralizada na zona segura (67% da altura) + narração no idioma selecionado."
         : "✅ Exportação atual: VÍDEO LIMPO 100% PURO E MUDO — sem legenda queimada e sem áudio/narração embutida no MP4 (pronto para CapCut / pós-produção).";
     }
     function syncEmbeddedSubsUI(enabled) {
@@ -11205,7 +11205,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         labLocalCaptionDoc=doc;labCaptionFileInput.value="";
         // A saved audio file may have no written script. Use only the actual local recognition.
         if(!scriptAtStart && (labVoiceFileInput.files[0] || labStudioVoice?.fromFile)){
-          labVoiceScript.value=doc.chunks.map(c=>c.text.trim()).join(" ");
+          labVoiceScript.value=window.NX_IMPORT_10S.recognizedScript(doc.chunks,language);
           if(labStudioVoice?.fromFile)labStudioVoice.text=labVoiceScript.value.trim();
           updateLabCharUI();
         }
@@ -19830,7 +19830,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
-  <script src="./nexora-import-10s.js?v=13"></script>
+  <script src="./nexora-import-10s.js?v=14"></script>
   <script src="./nexora-local-caption.js?v=4"></script>
   <script src="./nexora-software-mp4.js?v=2"></script>
   <script src="./nexora-ugc.js?v=36"></script>
@@ -20129,7 +20129,7 @@ window.NEXORA_FIVE_CUT_CONFIG = {
 </script>
 <script src="./nexora-cinema-skin.js?v=75"></script>
 <script src="./nexora-landing-premium.js?v=67"></script>
-<script src="./i18n.js?v=50"></script>
+<script src="./i18n.js?v=51"></script>
 <script src="./nexora-site-glow.js?v=2" defer></script>
 </body>
 </html>

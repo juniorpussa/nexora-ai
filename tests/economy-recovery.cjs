@@ -4,7 +4,7 @@ const backend=fs.readFileSync("functions/api/generate.js","utf8"),html=fs.readFi
 const start=backend.indexOf("async function nxEcoHistory("),end=backend.indexOf("async function nxEcoAction(",start);
 assert.ok(start>0&&end>start);
 const id="01234567-89ab-cdef-0123-456789abcdef",url="https://queue.fal.run/minimax/h3-max-turbo/image-to-video/requests/abc123";
-let calls=[],rows=[],status="COMPLETED",failDb=false;
+let calls=[],rows=[],status="COMPLETED",failDb=false,redirect=false;
 const jsonResponse=(value,status=200)=>({value,status});
 const fetch=async(input,options)=>{
  const u=new URL(input);
@@ -17,11 +17,12 @@ const fetch=async(input,options)=>{
    return {ok:!failDb,json:async()=>rows};
  }
  assert.equal(u.hostname,"queue.fal.run");
- assert.equal(options.redirect,"error");
+ assert.equal(options.redirect,"manual");
  assert.equal(options.headers.Authorization,"Key provider-secret");
- return {ok:true,json:async()=>u.pathname.endsWith("/status")?{status}:{video:{url:"https://v3.fal.media/files/paid.mp4"}}};
+ if(redirect)return {ok:false,status:302,type:"basic",headers:{get:()=>"https://evil.example/"}};
+ return {ok:true,status:200,json:async()=>u.pathname.endsWith("/status")?{status}:{video:{url:"https://v3.fal.media/files/paid.mp4"}}};
 };
-const nxEcoHistory=vm.runInNewContext(backend.slice(start,end)+"\n;nxEcoHistory",{fetch,URL,URLSearchParams,AbortSignal,jsonResponse,v5JobHeaders:()=>({Authorization:"Bearer db-secret"}),normalizeFalQueueUrl:x=>x,extractMediaUrls:x=>({videoUrl:x.video?.url})});
+const nxEcoHistory=vm.runInNewContext(backend.slice(backend.indexOf("async function fetchFalQueueNoRedirect("),backend.indexOf("function buildQueueUrlFromRequestId("))+backend.slice(start,end)+"\n;nxEcoHistory",{fetch,URL,URLSearchParams,AbortSignal,jsonResponse,v5JobHeaders:()=>({Authorization:"Bearer db-secret"}),normalizeFalQueueUrl:x=>x,extractMediaUrls:x=>({videoUrl:x.video?.url})});
 const ctx={env:{SUPABASE_URL:"https://db.example"},falKey:"provider-secret",user:{id:"owner"}};
 const video={client_run:"eco:"+id,step:"eco_video",state:"submitted",updated_at:"2026-12-26T19:00:00Z",charged:3,status_url:url+"/status",response_url:url,regen_token:"secret"};
 (async()=>{
@@ -31,6 +32,7 @@ const video={client_run:"eco:"+id,step:"eco_video",state:"submitted",updated_at:
  calls=[];result=await nxEcoHistory({runId:id},ctx);
  assert.equal(calls.length,3);assert.equal(calls[0].url.searchParams.get("client_run"),"eq.eco:"+id);
  assert.equal(result.value.jobs[0].video.url,"https://v3.fal.media/files/paid.mp4");assert.equal(result.value.charged,0);
+ calls=[];redirect=true;result=await nxEcoHistory({runId:id},ctx);assert.equal(calls.length,2);assert.equal(result.value.jobs[0].video.url,"");assert.equal(result.value.jobs[0].video.providerStatus,"UNAVAILABLE");redirect=false;
  calls=[];status="IN_PROGRESS";result=await nxEcoHistory({runId:id},ctx);assert.equal(calls.length,2);assert.equal(result.value.jobs[0].video.url,"");
  calls=[];rows=[{...video,status_url:"https://evil.example/requests/abc/status"}];result=await nxEcoHistory({runId:id},ctx);assert.equal(calls.length,1);assert.equal(result.value.jobs[0].video.url,"");
  calls=[];rows=[{...video,response_url:url.replace("abc123","another")}];result=await nxEcoHistory({runId:id},ctx);assert.equal(calls.length,1);

@@ -43,6 +43,14 @@
     if(!diffs.every(known))return chunks;
     return chunks.map((c,j)=>diffs.includes(j)?{...c,text:words[j]}:c);
   }
+  // Review two verified, context-specific Spanish ASR misspellings only on
+  // automatically recovered text. The original word timestamps stay immutable.
+  function recognizedScript(chunks,language){
+    const text=Array.isArray(chunks)?chunks.map(c=>String(c.text||"").trim()).join(" "):"";
+    if(language!=="es")return text;
+    return text.replace(/\bDiceño(?=\s+llamativo\b)/gi,w=>w[0]==="D"?"Diseño":"diseño")
+      .replace(/(\btoca la bolsa de )compra(?= aquí abajo\b)/gi,"$1compras");
+  }
   function captions(chunks,script,voiceDuration,ctaWords,norm,duration=SEC){
     // The spelling lock may not fabricate timecodes or silently caption a different script.
     const words=String(script||"").replace(/[—–]/g," ").trim().split(/\s+/).filter(w=>norm(w));
@@ -531,7 +539,7 @@
       return {...c,timestamp:[start,end]};
     });
   }
-  const api={masterAudio,lockKnownCtaSpelling,compactCaptionFrame,timelineWhooshes,captionTimes,SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
+  const api={masterAudio,recognizedScript,lockKnownCtaSpelling,compactCaptionFrame,timelineWhooshes,captionTimes,SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);
 
