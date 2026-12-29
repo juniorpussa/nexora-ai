@@ -69,3 +69,16 @@ test("the real import/economy and Superproduction call sites use V2; original-on
   assert.match(html,/if\(baseOnly===true && subStyle==="none"/);
   assert.match(html,/chunks=q\.lockKnownCtaSpelling\(chunks,script,stripAccentsUpper\)/);
 });
+test("Spanish ASR review fixes only the two verified phrases, retains immutable timing and respects other languages",()=>{
+  const text="Descubre el reloj. Diceño llamativo. Toca la bolsa de compra aquí abajo.";
+  const chunks=text.split(" ").map((text,i)=>({text,timestamp:[i/10,i/10+.09]}));
+  const raw=JSON.stringify(chunks);
+  const corrected=q.recognizedScript(chunks,"es");
+  assert.equal(corrected,"Descubre el reloj. Diseño llamativo. Toca la bolsa de compras aquí abajo.");
+  const locked=q.lockKnownCtaSpelling(chunks,corrected,norm);
+  assert.equal(locked.map(c=>c.text).join(" "),corrected);
+  assert.deepEqual(locked.map(c=>c.timestamp),chunks.map(c=>c.timestamp));
+  assert.equal(JSON.stringify(chunks),raw);
+  assert.equal(q.recognizedScript(chunks,"en"),text);
+  assert.equal(q.recognizedScript([{text:"Diceño personalizado, compra local"}],"es"),"Diceño personalizado, compra local");
+});

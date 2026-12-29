@@ -19,7 +19,7 @@ async function simulate(answer,expectedError){
     addEventListener(_,fn){listener=fn},removeEventListener(_,fn){assert.equal(fn,listener);cleaned=true},
     setTimeout,clearTimeout,setInterval,clearInterval};
   vm.runInNewContext(source,{window,Blob});
-  const pending=window.NX_LOCAL_CAPTION.request(voice);
+  const pending=window.NX_LOCAL_CAPTION.request(voice,"pt",{mode:"installed"});
   // A valid-looking message from another origin must be ignored.
   listener({origin:"https://invalid.example",source:popup,data:{type:"nx-caption-ready",nonce}});
   assert.equal(sent,0);
