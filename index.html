@@ -6534,7 +6534,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const now=detector.getImageData(0,0,64,112).data;
             scores.push(q.sceneDifference(prev,now));prev=now;
           }
-          if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec+0.5/q.FPS,style,size,q.SEC,Boolean(music?.premium));
+          if(blocks.length)q.drawCaption(ctx,q.WIDTH,q.HEIGHT,blocks,frame.sec+0.5/q.FPS,style,size,q.SEC,style==="viral_yellow"||Boolean(music?.premium));
           if(software){await sw.putFrame(canvas,i);}else{
             const vf=new VideoFrame(canvas,{timestamp:frame.timestamp,duration:frame.duration});
             try{ve.encode(vf,{keyFrame:i%q.FPS===0});}finally{vf.close();}
@@ -6544,13 +6544,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
         const fxTimes=whoosh?q.selectCuts(scores):[];
         if(whoosh){
-          if(music?.premium)q.scheduleWhoosh(off,comp,{...whoosh,gain:whoosh.premiumGain},fxTimes.map(t=>Math.max(0,t-.112)));
+          if(music?.premium)q.scheduleWhoosh(off,comp,{...whoosh,gain:whoosh.premiumGain},fxTimes);
           else q.scheduleWhoosh(off,comp,whoosh,fxTimes);
         }
         if(label)label.textContent="Finalizando áudio • "+fxTimes.length+" efeitos";
         const mixed=await off.startRendering();check();
         const left=mixed.getChannelData(0),right=mixed.getChannelData(1);
-        if(music?.premium){let peak=0;for(let i=0;i<left.length;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));const gain=peak>0?Math.min(1,10**(-2.4/20)/peak):1;for(let i=0;i<left.length;i++){left[i]*=gain;right[i]*=gain;}}
+        if(!baseOnly)window.__nxMasterReport=q.masterAudio(mixed);
         let outputBytes,softwareMeta=null;
         if(software){
           const result=await sw.encode(mixed);outputBytes=result.bytes;softwareMeta=result.meta;
@@ -7006,6 +7006,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         window.__nxV5SfxTrack.events=times.map(t=>({t,kind:"capcut",whoosh:true,impacto:false}));
       }
       const mixed=await off.startRendering();let peak=0;
+      if(totalSec===10){
+        window.__nxMasterReport=q.masterAudio(mixed);
+        nxV188MarkAudio("T12",window.__nxMasterReport.peak<=.80,"Pico de amostra "+window.__nxMasterReport.samplePeakDb+" dBFS; verifique pico verdadeiro no MP4.");
+        return mixed;
+      }
       for(let c=0;c<mixed.numberOfChannels;c++)for(const sample of mixed.getChannelData(c)){if(!Number.isFinite(sample))throw Error("Áudio inválido.");peak=Math.max(peak,Math.abs(sample));}
       // Do not normalize to the old -13 LUFS target or amplify the approved mix.
       if(peak>.90){const scale=.90/peak;for(let c=0;c<mixed.numberOfChannels;c++){const data=mixed.getChannelData(c);for(let i=0;i<data.length;i++)data[i]*=scale;}peak=.90;}
@@ -7484,8 +7489,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if(captionCfg&&captionCfg.style&&captionCfg.style!=="none"&&captionCfg.text){
         const q=window.NX_IMPORT_10S;
         if(!voiceMixedOk)throw Error("A legenda exige narração decodificada.");
-        const chunks=q.captionTimes(alignedWhisperChunks,window.__nxVoiceRate||1,window.__nxVoiceOffset||0,voiceTrimForSubs,totalSec);
+        let chunks=q.captionTimes(alignedWhisperChunks,window.__nxVoiceRate||1,window.__nxVoiceOffset||0,voiceTrimForSubs,totalSec);
         let script=captionCfg.text;
+        chunks=q.lockKnownCtaSpelling(chunks,script,stripAccentsUpper);
         const spoken=chunks.map(c=>String(c.text||"").trim()).join(" ");
         const words=t=>String(t).replace(/[—–]/g," ").trim().split(/\s+/).map(stripAccentsUpper).filter(Boolean).join(" ");
         if(words(script)!==words(spoken)){
@@ -7884,7 +7890,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const hideCapForEndCard = ctaMode === "endcard" && ctaActiveNow;
         if (!cleanVideoMode && !hideCapForEndCard && !sportCtaOwn && captionBlocks.length > 0 && captionCfg) {
           window.__nxCapSeg = nxV5One ? seg : null; // v5.10: plano atual → legenda inteligente (fora do rótulo/marca)
-          window.NX_IMPORT_10S.drawCaption(ctx,canvas.width,canvas.height,captionBlocks,clockSec+0.5/30,captionCfg.style,captionCfg.size||"normal",totalSec);
+          window.NX_IMPORT_10S.drawCaption(ctx,canvas.width,canvas.height,captionBlocks,clockSec+0.5/30,captionCfg.style,captionCfg.size||"normal",totalSec,totalSec===10&&captionCfg.style==="viral_yellow");
         }
       };
 
@@ -19824,7 +19830,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
-  <script src="./nexora-import-10s.js?v=12"></script>
+  <script src="./nexora-import-10s.js?v=13"></script>
   <script src="./nexora-local-caption.js?v=4"></script>
   <script src="./nexora-software-mp4.js?v=2"></script>
   <script src="./nexora-ugc.js?v=36"></script>

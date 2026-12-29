@@ -17,7 +17,7 @@ assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));asse
 const html=fs.readFileSync("index.html","utf8");
 assert.match(html,/await renderImported10sMp4\(vid, economySource\?10:rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
-assert.match(html,/nexora-import-10s\.js\?v=12/);
+assert.match(html,/nexora-import-10s\.js\?v=13/);
 assert.match(html,/inspectExactMp4\?\.\(videoArrayBuf/);
 assert.match(html,/MP4 original \(sem recodificação\)/);
 assert.match(html,/new Blob\(\[videoArrayBuf\],\{type:"video\/mp4"\}\)/);
@@ -150,17 +150,18 @@ assert.equal(q.sceneDifference(Uint8Array.from([0,0,0,255]),Uint8Array.from([255
 const scores=Array(300).fill(.012);
 for(const i of [39,80,123,169,218])scores[i]=.2;
 scores[40]=.16;scores[171]=.12;scores[25]=.07;
-assert.deepEqual(q.selectCuts(scores),[0,1.3,80/30,4.1,169/30,218/30]);
-assert.deepEqual(q.selectCuts(Array(300).fill(.06)),[0]);
+assert.deepEqual(q.selectCuts(scores),[1.3,80/30,4.1,169/30,218/30]);
+assert.deepEqual(q.selectCuts(Array(300).fill(.06)),[]);
 const rawPath=process.env.NX_RGB_FIXTURE;
 if(rawPath){
  const raw=fs.readFileSync(rawPath),size=64*112*4,values=[];
  for(let i=0;i<raw.length;i+=size)values.push(q.sceneDifference(i?raw.subarray(i-size,i):null,raw.subarray(i,i+size)));
- assert.deepEqual(q.selectCuts(values),[0,1.3,80/30,4.1,169/30,218/30]);
+ assert.deepEqual(q.selectCuts(values),[1.3,80/30,4.1,169/30,218/30]);
  console.log("Cortes confirmados no vídeo-base real: "+q.selectCuts(values).join(", "));
 }
 assert.match(html,/fxMode!=="original"/);
 assert.match(html,/q\.scheduleWhoosh\(off,comp,whoosh,fxTimes\)/);
+assert.doesNotMatch(html,/fxTimes\.map\(t=>Math\.max\(0,t-\.112\)\)/);
 assert.match(html,/q\.loadWhoosh\(audioCtx/);
 assert.match(q.WHOOSH_FILE,/whoosh-capcut-1213\.wav$/);
 const wav=musicFixture(.418,t=>Math.sin(t*100)*.4); // mocked decoded samples; not a generated track
@@ -191,7 +192,7 @@ for(const dur of [10,15,20,30]){
   assert.equal(q.captionFrame(blocks,end-.1,dur).words[0].text,"agora");
   assert.equal(q.captionFrame(blocks,end+.05,dur),null);
   assert.equal(q.captionFrame(blocks,dur,dur),null);
-  assert.deepEqual(q.timelineWhooshes([{start:0},{start:1.31},{start:dur-.6}],dur),[0,40/30,Math.ceil((dur-.6)*30-1e-8)/30]);
+  assert.deepEqual(q.timelineWhooshes([{start:0},{start:1.31},{start:dur-.6}],dur),[40/30,Math.ceil((dur-.6)*30-1e-8)/30]);
   const schedule=[];
   const fxCtx={createBufferSource:()=>({connect(){},start:(...args)=>schedule.push(args)}),createGain:()=>({connect(){},gain:{value:0}})};
   q.scheduleWhoosh(fxCtx,{}, {buffer:{duration:q.WHOOSH_DURATION},gain:.2}, [0,dur-.6],dur);
@@ -231,7 +232,7 @@ assert.equal(q.compactCaptionFrame(grouped,10),null);
 const premiumEvents=[];
 const premiumCtx={createBufferSource(){return {connect(){},start:(...args)=>premiumEvents.push(args)}},createGain(){return {connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}}};
 const premiumPlan=q.scheduleMusic(premiumCtx,{}, {buffer:musicFixture(10,t=>.2*Math.sin(t*80)),premium:true},9);
-assert.equal(premiumPlan.fullGain,.96);assert.equal(premiumPlan.duckGain,.86);
+assert.equal(premiumPlan.fullGain,.96);assert.equal(premiumPlan.duckGain,.72);
 assert.deepEqual(premiumEvents,[[0,0,10]]);
 assert.throws(()=>q.scheduleMusic(premiumCtx,{}, {buffer:good,premium:true},14,15),/somente para 10/);
 console.log("Padrão premium: grupos curtos, fim silencioso sem legendas e trilha original de 10s verificados.");
@@ -268,3 +269,4 @@ assert.equal(q.lockKnownCtaSpelling(otherChunks,otherPhrase,norm),otherChunks);
 const ptScript="Clique na sacolinha aqui embaixo";const ptChunks=ptScript.split(" ").map((text,i)=>({text:text==="sacolinha"?"sacóline":text,timestamp:[i*.25,i*.25+.2]}));
 assert.deepEqual(q.lockKnownCtaSpelling(ptChunks,ptScript,norm).map(c=>c.text),ptScript.split(" "));
 console.log("Regressões PT/ES: somente variantes conhecidas; tempos originais, texto aprovado e bloqueio de divergência preservados.");
+
