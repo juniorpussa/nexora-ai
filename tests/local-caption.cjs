@@ -37,7 +37,7 @@ const fillCode=sync.match(/if\(!scriptAtStart && \(labVoiceFileInput\.files\[0\]
 assert.ok(fillCode);
 for(const [scriptAtStart,uploaded,expected,updates,calibrated] of [["",true,"Olá agora",1],["Roteiro original",true,"Roteiro original",0],["Roteiro do Studio",false,"Roteiro do Studio",0],["",false,"",0],["",false,"Olá agora",1,true]]){
   const labVoiceScript={value:scriptAtStart};let calls=0;
-  vm.runInNewContext(fillCode,{scriptAtStart,labVoiceFileInput:{files:uploaded?[{}]:[]},labStudioVoice:calibrated?{fromFile:true,text:""}:null,labVoiceScript,doc,updateLabCharUI:()=>calls++});
+  vm.runInNewContext(fillCode,{window:{NX_IMPORT_10S:require("../nexora-import-10s.js")},language:"pt",scriptAtStart,labVoiceFileInput:{files:uploaded?[{}]:[]},labStudioVoice:calibrated?{fromFile:true,text:""}:null,labVoiceScript,doc,updateLabCharUI:()=>calls++});
   assert.equal(labVoiceScript.value,expected);assert.equal(calls,updates);
 }
 assert.match(lab,/if\(!scriptText && whisperChunks\?\.length\)/);
