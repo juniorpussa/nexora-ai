@@ -60,6 +60,9 @@
     "#nxSpPanel #spQueue{overflow-x:auto}#nxSpPanel .sp-schedule-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}",
     "#nxSpPanel #spScheduleSummary{flex:1 1 150px;min-width:0;font-size:12px;color:#9fb6c3;overflow-wrap:anywhere}",
     "@media (max-width:640px),(pointer:coarse){#nxSpPanel .sp-publish-actions button,#nxSpPanel .sp-slot button,#nxSpPanel .sp-schedule-footer button,#nxSpPanel .sp-slot input{min-height:44px}#nxSpPanel .sp-publish-actions{gap:8px}#nxSpPanel .sp-schedule-footer{align-items:flex-start}}",
+    // A 16px field font avoids automatic zoom on iOS; touch controls stay reachable
+    // without changing desktop layout or the approved publishing workflow.
+    "@media (max-width:640px),(pointer:coarse){#nxSpPanel{box-sizing:border-box;min-width:0;max-width:100%}#nxSpPanel input[type=text],#nxSpPanel input[type=url],#nxSpPanel input[type=datetime-local],#nxSpPanel textarea,#nxSpPanel select{font-size:16px;min-width:0;box-sizing:border-box}#nxSpPanel button,#nxSpPanel select{min-height:44px}#nxSpPanel .sp-card{min-width:0;overflow-wrap:anywhere}#nxSpPanel #spQueue{max-width:100%;-webkit-overflow-scrolling:touch}#nxSpPanel .sp-q td{overflow-wrap:anywhere}}",
     ".sp-media{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}",
     ".sp-media video,.sp-media img{max-height:220px;max-width:160px;border-radius:10px;background:#000}",
     ".sp-msg{font-size:13px;margin:8px 0;padding:8px 10px;border-radius:9px;background:rgba(56,189,248,.1)}.sp-msg.err{background:rgba(239,68,68,.15);color:#fecaca}.sp-msg.ok{background:rgba(34,197,94,.15);color:#bbf7d0}",

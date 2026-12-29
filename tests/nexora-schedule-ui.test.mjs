@@ -87,3 +87,11 @@ test("compact responsive layout lets buttons wrap based on available panel width
 test("TikTok upload requires fresh creator context and explicit consent",()=>{
  const {ui,elements,calls,dialogs}=fixture();elements.get("spTtConsent").checked=false;ui.submit(false);assert.equal(calls.length,0);assert.equal(dialogs.length,0);assert.match(elements.get("spMsg").textContent,/confirme as opções do TikTok/);
 });
+
+test("publishing touch layout uses 16px inputs and reachable controls",()=> {
+ const src = fs.readFileSync(new URL("../social-publisher.js", import.meta.url),"utf8");
+ assert.match(src, /@media \(max-width:640px\),\(pointer:coarse\)\{#nxSpPanel\{box-sizing:border-box;min-width:0;max-width:100%/);
+ assert.match(src, /#nxSpPanel select\{font-size:16px;min-width:0;box-sizing:border-box\}/);
+ assert.match(src, /#nxSpPanel button,#nxSpPanel select\{min-height:44px\}/);
+ assert.match(src, /#nxSpPanel #spQueue\{max-width:100%;-webkit-overflow-scrolling:touch\}/);
+});

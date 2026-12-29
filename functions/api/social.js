@@ -2,6 +2,7 @@
 // Nenhuma dependência dos motores de vídeo / Creative Studio / checkout. Tokens ficam só no servidor (service role).
 import { getOwnedLibraryItem, libraryRef, parseLibraryRef, PRIVATE_BUCKET, projectStorageInput, signItems, socialPath, signSocial } from "../_lib/library-storage.js";
 import { downloadMedia, isPublicHttps } from "../_lib/media-download.js";
+import { readBoundedBody } from "../_lib/bounded-body.js";
 const PLATFORMS = ["youtube", "instagram", "facebook", "tiktok"];
 const BASE_DEFAULT = "https://nexora-ai-czd.pages.dev";
 const KEYS = {
@@ -726,11 +727,13 @@ async function actUpload(env, user, request) {
   const ct = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   const ext = MEDIA_TYPES[ct];
   if (!ext) return fail("TIPO_DE_ARQUIVO_INVALIDO", 415, { message: "Envie MP4/MOV/WEBM ou PNG/JPG/WEBP." });
-  const declared = Number(request.headers.get("content-length") || 0);
-  if (declared > MEDIA_MAX) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
-  const buf = await request.arrayBuffer();
+  let buf;
+  try { buf = await readBoundedBody(request, MEDIA_MAX); }
+  catch (e) {
+    if (e?.code === "BODY_TOO_LARGE") return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
+    return fail("UPLOAD_FALHOU", 400, { message: "Envio do arquivo interrompido." });
+  }
   if (!buf.byteLength) return fail("ARQUIVO_VAZIO", 400);
-  if (buf.byteLength > MEDIA_MAX) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
   const path = `social/${user.id}/${crypto.randomUUID()}.${ext}`;
   const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${PRIVATE_BUCKET}/${path}`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": ct, "x-upsert": "false" }, body: buf }).catch(() => null);
   if (!r?.ok) return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível salvar a mídia privada." });
@@ -935,7 +938,12 @@ async function handle({ request, env }) {
     } catch (_) { return fail("ERRO_INTERNO", 500); }
   }
   let body;
-  try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
+  try {
+    const bytes = await readBoundedBody(request, 64 * 1024);
+    body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch (e) {
+    return e?.code === "BODY_TOO_LARGE" ? fail("PAYLOAD_GRANDE", 413) : fail("JSON_INVALIDO", 400);
+  }
   const action = String(body?.action || "");
   if (action === "cron-dispatch" || action === "run-scheduled") return actCron(env, request);
   if (!["status", "verify-connections", "renew-connections", "repair-youtube-identity", "tiktok-creator", "tiktok-post-status", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);

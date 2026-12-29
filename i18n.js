@@ -1239,6 +1239,178 @@
     "Video de 30 s (630–690 caracteres • objetivo 660)"
   ]
 ]);
+  // Homologação do fluxo de publicação e controles de produção.
+  ROWS.push(...[
+  [
+    "Agendado",
+    "Scheduled",
+    "Programado"
+  ],
+  [
+    "Publicado",
+    "Published",
+    "Publicado"
+  ],
+  [
+    "Falhou",
+    "Failed",
+    "Falló"
+  ],
+  [
+    "Pacote pronto",
+    "Package ready",
+    "Paquete listo"
+  ],
+  [
+    "Em processamento",
+    "Processing",
+    "En proceso"
+  ],
+  [
+    "Aguardando no TikTok",
+    "Waiting in TikTok",
+    "En espera en TikTok"
+  ],
+  [
+    "Publicado público",
+    "Public post confirmed",
+    "Publicación pública confirmada"
+  ],
+  [
+    "Publicado · visibilidade não confirmada",
+    "Posted · visibility not confirmed",
+    "Publicado · visibilidad no confirmada"
+  ],
+  [
+    "Envio registrado · consultar status",
+    "Submission recorded · check status",
+    "Envío registrado · consultar estado"
+  ],
+  [
+    "Consultar status",
+    "Check status",
+    "Consultar estado"
+  ],
+  [
+    "Rascunho enviado à caixa de entrada do TikTok; finalize no aplicativo.",
+    "Draft sent to the TikTok inbox; finish in the app.",
+    "Borrador enviado a la bandeja de entrada de TikTok; finaliza en la aplicación."
+  ],
+  [
+    "Nenhuma publicação ainda.",
+    "No posts yet.",
+    "Aún no hay publicaciones."
+  ],
+  [
+    "Arquivo acima de 50 MB.",
+    "File exceeds 50 MB.",
+    "El archivo supera los 50 MB."
+  ],
+  [
+    "Envio do arquivo interrompido.",
+    "File upload interrupted.",
+    "Carga del archivo interrumpida."
+  ],
+  [
+    "Baixar Extensão 1-Clique Chrome",
+    "Download the 1-Click Chrome Extension",
+    "Descargar la extensión de Chrome de 1 clic"
+  ],
+  [
+    "Suba de 1 a 3 prints da página do produto (TikTok Shop, Shopee, Mercado Livre — ficha técnica, descrição, o que acompanha). Diferente da foto principal acima. A IA lê os prints, preenche nome, macro e descrição visual e já gera uma narração nova com dados reais.",
+    "Upload 1 to 3 screenshots of the product page (TikTok Shop, Shopee, Mercado Livre — specifications, description and included items). These are separate from the main photo above. AI reads the screenshots, fills in the name, macro detail and visual description, and generates a new narration using real product data.",
+    "Sube de 1 a 3 capturas de la página del producto (TikTok Shop, Shopee, Mercado Livre — ficha técnica, descripción y contenido del paquete). Son distintas de la foto principal de arriba. La IA lee las capturas, completa el nombre, el detalle macro y la descripción visual, y genera una narración nueva con datos reales."
+  ],
+  [
+    "Blockbuster (Speed-Ramp + Corte Seco Limpo)",
+    "Blockbuster (Speed Ramp + Clean Hard Cut)",
+    "Blockbuster (Speed Ramp + Corte directo limpio)"
+  ],
+  [
+    "Cinema Limpo (Cortes Secos Suaves)",
+    "Clean Cinema (Smooth Hard Cuts)",
+    "Cine limpio (Cortes directos suaves)"
+  ],
+  [
+    "Hyper-Viral (Whip-Pan Agressivo)",
+    "Hyper-Viral (Aggressive Whip Pan)",
+    "Hiperviral (Barrido rápido intenso)"
+  ],
+  [
+    "Viral (Branco + Amarelo)",
+    "Viral (White + Yellow)",
+    "Viral (Blanco + Amarillo)"
+  ],
+  [
+    "Karaokê Pílula (CapCut)",
+    "Karaoke Pill (CapCut)",
+    "Karaoke pastilla (CapCut)"
+  ],
+  [
+    "Sem Legenda (Limpo)",
+    "No Captions (Clean)",
+    "Sin subtítulos (Limpio)"
+  ],
+  [
+    "Compacta (40px em Full HD)",
+    "Compact (40px in Full HD)",
+    "Compacta (40 px en Full HD)"
+  ],
+  [
+    "Padrão aprovado (45px em Full HD)",
+    "Approved Standard (45px in Full HD)",
+    "Estándar aprobado (45 px en Full HD)"
+  ],
+  [
+    "Média (50px em Full HD)",
+    "Medium (50px in Full HD)",
+    "Mediana (50 px en Full HD)"
+  ],
+  [
+    "Centralizada (67%)",
+    "Centered (67%)",
+    "Centrada (67%)"
+  ],
+  [
+    "Vídeo Limpo (Sem Botão na Tela • Padrão)",
+    "Clean Video (No On-Screen Button • Standard)",
+    "Video limpio (Sin botón en pantalla • Estándar)"
+  ],
+  [
+    "Placa Final Limpa (Estilo Nexora / Spotify)",
+    "Clean End Card (Nexora / Spotify Style)",
+    "Tarjeta final limpia (Estilo Nexora / Spotify)"
+  ],
+  [
+    "Selo Instagram / Facebook (Saiba Mais ➔)",
+    "Instagram / Facebook Badge (Learn More ➔)",
+    "Sello de Instagram / Facebook (Más información ➔)"
+  ],
+  [
+    "Selo Verde WhatsApp (Chame Agora)",
+    "Green WhatsApp Badge (Message Now)",
+    "Sello verde de WhatsApp (Escribe ahora)"
+  ],
+  [
+    "Automático por Nicho (12 Presets de Comercial TV)",
+    "Automatic by Niche (12 TV Commercial Presets)",
+    "Automático por nicho (12 ajustes de anuncio de TV)"
+  ],
+  [
+    "Rápido (Veo 3.1 Fast • ~1.5 min)",
+    "Fast (Veo 3.1 Fast • ~1.5 min)",
+    "Rápido (Veo 3.1 Fast • ~1,5 min)"
+  ],
+  [
+    "Econômico (Kling 2.5 Turbo Pro • menor custo)",
+    "Economy (Kling 2.5 Turbo Pro • lower cost)",
+    "Económico (Kling 2.5 Turbo Pro • menor coste)"
+  ]
+]);
+  ROWS.push(["Publicado ✅","Published ✅","Publicado ✅"],
+    ["Falhou ❌","Failed ❌","Falló ❌"],
+    ["Agendado ⏰","Scheduled ⏰","Programado ⏰"],
+    ["Pacote pronto 📦","Package ready 📦","Paquete listo 📦"]);
   var DICT = {};
   ROWS.forEach(function (r) { DICT[normKey(r[0])] = r; });
   function normKey(s) { return String(s).replace(/\s+/g, " ").trim().toLowerCase(); }
