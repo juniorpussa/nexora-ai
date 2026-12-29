@@ -307,6 +307,7 @@ async function pubYoutube(env, conn, post) {
   }).catch(() => null);
   const loc = init?.ok ? init.headers.get("location") : null;
   if (!loc) throw fe("REDE_RECUSOU", "O YouTube recusou iniciar o envio" + (init ? " (HTTP " + init.status + ")" : "."));
+  await savePostCheckpoint(env, post, "nx-attempt:"+post.id);
   const up = await gfetch(loc, { method: "PUT", headers: { "Content-Type": mime }, body: bytes });
   return String(up.id || "");
 }
@@ -323,7 +324,7 @@ async function downloadMedia(post) {
 // before calling media_publish; after an uncertain response we only reconcile, never repost blindly.
 const igCheckpoint = (post) => /^ig-(container|publishing):([A-Za-z0-9_-]+)$/.exec(String(post.external_post_id || ""));
 async function savePostCheckpoint(env, post, marker) {
-  const result = await fetch(sbUrl(env, `scheduled_posts?id=eq.${encodeURIComponent(post.id)}&user_id=eq.${encodeURIComponent(post.user_id)}&status=eq.pending&select=id,external_post_id`), {
+  const result = await fetch(sbUrl(env, `scheduled_posts?id=eq.${encodeURIComponent(post.id)}&user_id=eq.${encodeURIComponent(post.user_id)}&status=eq.pending${marker.startsWith("nx-attempt:")?"&external_post_id=is.null":""}&select=id,external_post_id`), {
     method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ external_post_id: marker }), signal: AbortSignal.timeout(10000)
   }).catch(() => null);
   const rows = result?.ok ? await result.json().catch(() => null) : null;
@@ -370,6 +371,7 @@ async function pubInstagram(env, conn, post) {
 async function pubFacebook(env, conn, post) {
   const isVideo = post.media_type === "video";
   if (!isVideo) {
+    await savePostCheckpoint(env, post, "nx-attempt:"+post.id);
     const d = await gfetch(`${GRAPH}/${conn.account_id}/photos`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url: post.media_url, caption: fullText(post), access_token: conn.access_token }) });
     return String(d.id || d.post_id || "");
   }
@@ -379,6 +381,7 @@ async function pubFacebook(env, conn, post) {
   form.append("access_token", conn.access_token); form.append("description", fullText(post));
   if (post.title) form.append("title", String(post.title).slice(0, 100));
   form.append("source", new Blob([bytes], { type: mime }), "nexora.mp4");
+  await savePostCheckpoint(env, post, "nx-attempt:"+post.id);
   const r = await fetch(`https://graph-video.facebook.com/v21.0/${conn.account_id}/videos`, { method: "POST", body: form, signal: AbortSignal.timeout(120000) }).catch(() => null);
   const d = await r?.json().catch(() => null);
   if (!r?.ok || d?.error || !(d?.id || d?.post_id)) throw fe("REDE_RECUSOU", "O Facebook não confirmou a publicação" + (d?.error?.message ? ": " + String(d.error.message).slice(0, 160) : r ? " (HTTP " + r.status + "). Confira a página antes de tentar novamente." : ". Confira a página antes de tentar novamente."));
@@ -540,9 +543,12 @@ async function pubTiktok(env,conn,post) {
   catch(_){return ttPending(next,"TikTok aceitou o envio, mas o registro precisa ser confirmado. Não reenviar.");}
   return ttStatus(token,post);
 }
+const genericAttempt = post => /^(?:nx-attempt:)/.test(String(post.external_post_id || ""));
+const noResend = post => ({status:"failed",external_post_id:post.external_post_id,error_message:"Envio sem confirmação final. Confira a publicação na rede antes de qualquer novo envio; não haverá reenvio automático."});
 const MANUAL = "Pacote pronto: baixe a mídia, copie a legenda com hashtags e publique manualmente na rede.";
 // Resultado: {status, external_post_id?, error_message?}. Nunca lança.
 async function dispatchPost(env, post) {
+  if (genericAttempt(post)) return noResend(post);
   const manual = (why) => ({ status: "ready_manual", error_message: why + " " + MANUAL });
   if (!configured(env, post.platform)) return post.platform==="tiktok" && ttMarker(post) ? ttPending(post.external_post_id,"Configure a chave do TikTok para consultar o envio existente.") : manual("A chave de API desta rede ainda não está configurada no servidor.");
   if (post.media_type === "image" && (post.platform === "youtube" || post.platform === "tiktok")) return manual("Esta rede aceita apenas vídeo nesta versão.");
@@ -569,9 +575,10 @@ async function dispatchPost(env, post) {
     const fn = { youtube: pubYoutube, instagram: pubInstagram, facebook: pubFacebook, tiktok: pubTiktok }[post.platform];
     const id = await fn(env, conn, post);
     if (id && typeof id === "object") return id;
+    if (!id && genericAttempt(post)) return noResend(post);
     if (!id) return { status: "failed", error_message: "A rede não devolveu uma confirmação válida. Confira a conta antes de reenviar." };
     return { status: "published", external_post_id: id, error_message: null };
-  } catch (e) { return { status: "failed", ...(post.platform==="tiktok" && ttMarker(post)?{external_post_id:post.external_post_id}:{}), error_message: redact(e?.message || "Falha ao publicar.").replace(/([?&]token=)[^&\s"']+/gi,"$1***").slice(0, 300) }; }
+  } catch (e) { if(genericAttempt(post))return noResend(post); return { status: "failed", ...(post.platform==="tiktok" && ttMarker(post)?{external_post_id:post.external_post_id}:{}), error_message: redact(e?.message || "Falha ao publicar.").replace(/([?&]token=)[^&\s"']+/gi,"$1***").slice(0, 300) }; }
 }
 function isPublicHttps(v) {
   try {
@@ -581,7 +588,10 @@ function isPublicHttps(v) {
   } catch (_) { return false; }
 }
 async function finishPost(env, id, uid, res) {
-  await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&user_id=eq.${uid}`), { method: "PATCH", headers: sbH(env), body: JSON.stringify({ status: res.status, external_post_id: res.external_post_id ?? null, error_message: res.error_message ?? null }) }).catch(() => {});
+  const body={ status: res.status, external_post_id: res.external_post_id ?? null, error_message: res.error_message ?? null };
+  const r=await fetch(sbUrl(env, `scheduled_posts?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(uid)}&status=eq.pending&select=id,status,external_post_id`), {method:"PATCH",headers:sbH(env,{Prefer:"return=representation"}),body:JSON.stringify(body),signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  const rows=r?.ok?await r.json().catch(()=>null):null;
+  return Array.isArray(rows)&&rows.length===1&&rows[0].id===id&&rows[0].status===body.status&&(rows[0].external_post_id??null)===body.external_post_id;
 }
 
 // ---------- ações ----------
@@ -893,7 +903,7 @@ async function actPublish(env, user, body) {
     const warn = degraded ? "Título/palavras-chave não foram salvos no banco: aplique o SQL supabase/migrations/social_publisher.sql." : null;
     if (!immediate) { results.push({ platform, status: "pending", postId: saved.id, scheduledFor: row.scheduled_for, ...(warn ? { message: warn } : {}) }); continue; }
     const res = await dispatchPost(env, saved);
-    await finishPost(env, saved.id, user.id, res);
+    if(!await finishPost(env,saved.id,user.id,res)){results.push({platform,status:"pending",postId:saved.id,message:"Resultado ainda não confirmado no banco. Confira a fila e a rede; não reenviar."});continue;}
     results.push({ platform, status: res.status, postId: saved.id, externalPostId: res.external_post_id || null, message: res.error_message || warn });
   }
   return json({ ok: true, scheduled: !immediate, results });
@@ -903,17 +913,18 @@ async function runDue(env, userId) {
   const now = new Date().toISOString(), stale = new Date(Date.now() - CLAIM_TTL_MS).toISOString();
   const own = userId ? `&user_id=eq.${encodeURIComponent(userId)}` : "";
   const r = await fetch(sbUrl(env, `scheduled_posts?status=eq.pending&scheduled_for=lte.${encodeURIComponent(now)}${own}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})&select=id&order=scheduled_for.asc&limit=20`), { headers: sbH(env) }).catch(() => null);
-  const due = r?.ok ? await r.json().catch(() => []) : [];
-  let published = 0, failed = 0, manual = 0, skipped = 0, processing = 0;
+  const due = r?.ok ? await r.json().catch(() => null) : null;
+  if(!Array.isArray(due))return {ok:false,code:"FILA_INDISPONIVEL"};
+  let published = 0, failed = 0, manual = 0, skipped = 0, processing = 0, unconfirmed = 0;
   for (const { id } of Array.isArray(due) ? due : []) {
     const c = await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&status=eq.pending${own}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})`), { method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ claimed_at: new Date().toISOString() }) }).catch(() => null);
     const post = c?.ok ? (await c.json().catch(() => []))?.[0] : null;
     if (!post) { skipped++; continue; }
     const res = await dispatchPost(env, post);
-    await finishPost(env, post.id, post.user_id, res);
+    if(!await finishPost(env,post.id,post.user_id,res)){unconfirmed++;continue;}
     if (res.status === "published") published++; else if (res.status === "failed") failed++; else if (res.status === "pending") processing++; else manual++;
   }
-  return { ok: true, processed: published + failed + manual + processing, published, failed, readyManual: manual, processing, skipped };
+  return { ok: unconfirmed===0, ...(unconfirmed?{code:"RESULTADO_NAO_CONFIRMADO"}:{}), processed: published + failed + manual + processing, published, failed, readyManual: manual, processing, skipped, unconfirmed };
 }
 // Cron externo (cron-job.org etc.): GET/POST /api/social?action=run-scheduled (alias: cron-dispatch) com CRON_SECRET em
 // x-cron-secret, Authorization: Bearer ou ?secret= . Sem CRON_SECRET configurado o endpoint fica desligado (503); comparação em tempo constante.
@@ -922,7 +933,7 @@ async function actCron(env, request) {
   if (!secret) return fail("CRON_NAO_CONFIGURADO", 503);
   const given = String(request.headers.get("x-cron-secret") || request.headers.get("authorization") || new URL(request.url).searchParams.get("secret") || "").replace(/^Bearer\s+/i, "");
   if (!safeEqual(given, secret)) return fail("NAO_AUTORIZADO", 401);
-  return json(await runDue(env, null));
+  const result=await runDue(env,null);return json(result,result.ok?200:503);
 }
 
 export async function onRequestOptions() { return new Response(null, { status: 204 }); }
@@ -951,7 +962,7 @@ async function handle({ request, env }) {
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
-    if (action === "run-due") return json(await runDue(env, user.id)); // só os vencidos do próprio usuário autenticado
+    if (action === "run-due") {const result=await runDue(env,user.id);return json(result,result.ok?200:503);} // só os vencidos do próprio usuário autenticado
     if (action === "status") return await actStatus(env, user);
     if (action === "tiktok-creator") return await actTiktokCreator(env,user);
     if (action === "tiktok-post-status") return await actTiktokStatus(env,user,body);

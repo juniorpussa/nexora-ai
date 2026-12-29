@@ -21,9 +21,11 @@ function fixture() {
    querySelectorAll(tag){const list=[];function walk(n){for(const c of n.children||[]){if(c?.tag===tag)list.push(c);if(typeof c==="object")walk(c);}}walk(this);return list;}
   };
  }
- for(const id of ["spSlots","spSchedule","spScheduleToggle","spNow","spAddSlot","spConfirmSchedule","spScheduleSummary","spMsg","spChk_youtube","spChk_tiktok","spChk_facebook","spChk_instagram","spTitle","spCaption","spTags","spKeywords"])elements.set(id,el("div",id));
+ for(const id of ["spSlots","spSchedule","spScheduleToggle","spNow","spAddSlot","spConfirmSchedule","spScheduleSummary","spMsg","spChk_youtube","spChk_tiktok","spChk_facebook","spChk_instagram","spTitle","spCaption","spTags","spKeywords","spMedia","spTtMode","spTtConsent"])elements.set(id,el("div",id));
  elements.get("spSchedule").hidden=true;elements.get("spChk_youtube").checked=true;elements.get("spChk_tiktok").checked=true;
  elements.get("spCaption").value="Descrição";
+ elements.get("spTtMode").value="draft";elements.get("spTtConsent").checked=true;
+ elements.get("spMedia").querySelector=tag=>tag==="video"?{duration:10}:null;
  const user="aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",token="x."+btoa(JSON.stringify({sub:user}))+".x";
  const window={confirm:s=>{dialogs.push(s);return answer;}};
  const localStorage={"auth-token":"",getItem:()=>JSON.stringify({access_token:token})};
@@ -35,6 +37,7 @@ function fixture() {
   }};
  vm.runInNewContext(instrumented,ctx);
  const ui=window.testUI;ui.state.media={type:"video",libraryId:"bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",owner:user,source:"Teste"};
+ ui.state.tt={owner:user,media:ui.state.media,creator:{accountId:"tt-test",nickname:"Conta de teste",maxDuration:60}};
  return {ui,elements,calls,dialogs,accept(v=true){answer=v;}};
 }
 async function idle(ui){for(let i=0;i<50&&ui.state.busy;i++)await new Promise(r=>setTimeout(r,0));assert.equal(ui.state.busy,false);}
@@ -61,7 +64,7 @@ test("schedule form adds/removes slots, validates duplicates and confirms batch 
  ui.submit(true);assert.equal(dialogs.length,1);assert.equal(calls.length,0);
  accept();ui.submit(true);await idle(ui);
  assert.equal(calls.length,1);assert.equal(calls[0].action,"schedule-batch");assert.equal(calls[0].scheduledForList.length,3);
- assert.equal(calls[0].scheduledFor,undefined);assert.equal(calls[0].platforms.length,2);
+ assert.equal(calls[0].scheduledFor,undefined);assert.equal(calls[0].platforms.length,2);assert.equal(calls[0].tiktokOptions.mode,"draft");assert.equal(calls[0].tiktokOptions.consent,true);
  assert.match(elements.get("spMsg").textContent,/6 publicações agendadas/);
  assert.equal(elements.get("spSchedule").hidden,true);
 });
@@ -79,4 +82,8 @@ test("compact responsive layout lets buttons wrap based on available panel width
  assert.match(source,/\.sp-schedule\{box-sizing:border-box;width:100%;max-width:720px;min-width:0/);
  assert.match(source,/#spSlots\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,320px\),1fr\)\)/);
  assert.match(source,/@media \(max-width:640px\),\(pointer:coarse\)\{[^}]*min-height:44px/);
+});
+
+test("TikTok upload requires fresh creator context and explicit consent",()=>{
+ const {ui,elements,calls,dialogs}=fixture();elements.get("spTtConsent").checked=false;ui.submit(false);assert.equal(calls.length,0);assert.equal(dialogs.length,0);assert.match(elements.get("spMsg").textContent,/confirme as opções do TikTok/);
 });
