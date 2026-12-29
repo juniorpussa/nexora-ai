@@ -26,11 +26,22 @@
     if(!Array.isArray(chunks))return chunks;
     const words=String(script||"").replace(/[—–]/g," ").trim().split(/\s+/).filter(w=>norm(w));
     if(words.length!==chunks.length)return chunks;
-    const diffs=words.map((w,i)=>norm(w)===norm(chunks[i].text)?-1:i).filter(i=>i>=0);
-    if(diffs.length!==1)return chunks;
-    const i=diffs[0],cta=words.slice(i-2,i+3).map(norm).join(" ");
-    if(i<2||cta!=="CLIQUE NA SACOLINHA AQUI EMBAIXO"||norm(chunks[i].text)!=="SACOLINE")return chunks;
-    return chunks.map((c,j)=>j===i?{...c,text:words[i]}:c);
+    const normalized=words.map(norm);
+    const diffs=normalized.map((w,i)=>w===norm(chunks[i].text)?-1:i).filter(i=>i>=0);
+    if(!diffs.length)return chunks;
+    // Only known recognition spellings in the validated phrase are corrected.
+    // All other mismatches, insertions/deletions and unknown transcription
+    // remain subject to the explicit review gate. Never change timestamps.
+    const context=(i,before,after)=>normalized.slice(Math.max(0,i-before),i+after+1).join(" ");
+    const known=i=>{
+      const heard=norm(chunks[i].text);
+      if(diffs.length===1&&i>=2&&context(i,2,2)==="CLIQUE NA SACOLINHA AQUI EMBAIXO"&&heard==="SACOLINE")return true;
+      if(normalized[i]==="DISENO"&&heard==="DICENO"&&context(i,0,1)==="DISENO LLAMATIVO")return true;
+      if(normalized[i]==="COMPRAS"&&heard==="COMPRA"&&i>=4&&context(i,4,2)==="TOCA LA BOLSA DE COMPRAS AQUI ABAJO")return true;
+      return false;
+    };
+    if(!diffs.every(known))return chunks;
+    return chunks.map((c,j)=>diffs.includes(j)?{...c,text:words[j]}:c);
   }
   function captions(chunks,script,voiceDuration,ctaWords,norm,duration=SEC){
     // The spelling lock may not fabricate timecodes or silently caption a different script.

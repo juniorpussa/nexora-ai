@@ -17,7 +17,7 @@ assert.throws(()=>q.captions(chunks,"Compre isso agora.",1,new Set(),norm));asse
 const html=fs.readFileSync("index.html","utf8");
 assert.match(html,/await renderImported10sMp4\(vid, economySource\?10:rawVidDur/);
 assert.match(html,/q\.assertResult\(\{\.\.\.meta,videoFrames:vFrames,audioChunks:aChunks\}\)/);
-assert.match(html,/nexora-import-10s\.js\?v=11/);
+assert.match(html,/nexora-import-10s\.js\?v=12/);
 assert.match(html,/inspectExactMp4\?\.\(videoArrayBuf/);
 assert.match(html,/MP4 original \(sem recodificação\)/);
 assert.match(html,/new Blob\(\[videoArrayBuf\],\{type:"video\/mp4"\}\)/);
@@ -206,7 +206,7 @@ assert.match(master,/q\.scheduleMusic\(/);assert.doesNotMatch(master,/scheduleTv
 const rendering=html.slice(html.indexOf("async function renderHollywoodMaster("),html.indexOf("async function remixLastSession("));
 assert.match(rendering,/q\.captionTimes\(/);assert.match(rendering,/NX_IMPORT_10S\.drawCaption\(/);
 assert.doesNotMatch(rendering,/holdWords|buildWordTimingsFromWhisperOrEstimate/);
-assert.match(html,/NX_LOCAL_CAPTION\.request\(audioBlob,"pt",/);
+assert.match(html,/NX_LOCAL_CAPTION\.request\(audioBlob,voiceLanguage,/);
 assert.match(html,/nxPreparedVoiceBuffers\.add\(exact\)/);
 console.log("Superprodução 10/15/20/30s: tempos válidos, última legenda sem repetição, trilha e whoosh compartilhados, transferência da voz calibrada; testes de contrato.");
 
@@ -250,3 +250,21 @@ console.log("Padrão premium: grupos curtos, fim silencioso sem legendas e trilh
  await assert.rejects(q.loadMusic({...c,decodeAudioData:async()=>musicFixture(9.98,()=>0)},"premium",null,fetcher,10),/contínuos/);
  console.log("Regressão MP3 gapless: tolerância curta no fade-out, trilha curta/silenciosa ainda rejeitada.");
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Regression: Spanish ASR spelling variants in the approved commercial phrases.
+const esScript="Descubre el reloj que realza tu estilo día a día. Diseño llamativo, esfera imponente y acabado de lujo para cualquier ocasión. Toca la bolsa de compras aquí abajo y hazlo tuyo.";
+const esChunks=esScript.split(/\s+/).map((text,i)=>({text:text==="Diseño"?"Diceño":text==="compras"?"compra":text,timestamp:[i*.25,i*.25+.2]}));
+const esFixed=q.lockKnownCtaSpelling(esChunks,esScript,norm);
+assert.deepEqual(esFixed.map(c=>c.text),esScript.split(/\s+/));
+assert.deepEqual(esFixed.map(c=>c.timestamp),esChunks.map(c=>c.timestamp));
+assert.equal(esChunks[10].text,"Diceño");
+assert.ok(q.captions(esFixed,esScript,8.03,new Set(),norm).length>0);
+const esUnexpected=esChunks.map((c,i)=>i===0?{...c,text:"Compra"}:c);
+assert.equal(q.lockKnownCtaSpelling(esUnexpected,esScript,norm),esUnexpected);
+assert.throws(()=>q.captions(esUnexpected,esScript,8.03,new Set(),norm),/diverge/);
+assert.equal(q.lockKnownCtaSpelling(esChunks.slice(0,-1),esScript,norm).length,esChunks.length-1);
+const otherPhrase="Diseño exclusivo";const otherChunks=[{text:"Diceño",timestamp:[0,.2]},{text:"exclusivo",timestamp:[.2,.4]}];
+assert.equal(q.lockKnownCtaSpelling(otherChunks,otherPhrase,norm),otherChunks);
+const ptScript="Clique na sacolinha aqui embaixo";const ptChunks=ptScript.split(" ").map((text,i)=>({text:text==="sacolinha"?"sacóline":text,timestamp:[i*.25,i*.25+.2]}));
+assert.deepEqual(q.lockKnownCtaSpelling(ptChunks,ptScript,norm).map(c=>c.text),ptScript.split(" "));
+console.log("Regressões PT/ES: somente variantes conhecidas; tempos originais, texto aprovado e bloqueio de divergência preservados.");
