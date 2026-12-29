@@ -1132,6 +1132,113 @@
     "Elegir escenario"
   ]
 ]);
+  ROWS = ROWS.concat([
+  [
+    "Motor de legendas",
+    "Caption engine",
+    "Motor de subtítulos"
+  ],
+  [
+    "Sincronizar legendas gratuitamente",
+    "Synchronize captions for free",
+    "Sincronizar subtítulos gratis"
+  ],
+  [
+    "OPCIONAL PARA MONTAR ROTEIRO",
+    "OPTIONAL FOR CREATING A SCRIPT",
+    "OPCIONAL PARA CREAR EL GUION"
+  ],
+  [
+    "Compacta (40px Full HD)",
+    "Compact (40px Full HD)",
+    "Compacta (40 px Full HD)"
+  ],
+  [
+    "Grande (50px Full HD)",
+    "Large (50px Full HD)",
+    "Grande (50 px Full HD)"
+  ],
+  [
+    "Centro (52%)",
+    "Center (52%)",
+    "Centro (52%)"
+  ],
+  [
+    "Topo (22%)",
+    "Top (22%)",
+    "Parte superior (22%)"
+  ],
+  [
+    "Original 21% (−60% vs. último teste)",
+    "Original 21% (−60% vs. last test)",
+    "Original 21% (−60% respecto a la última prueba)"
+  ],
+  [
+    "Original 52,5% (anterior)",
+    "Original 52.5% (previous)",
+    "Original 52,5% (anterior)"
+  ],
+  [
+    "Sincronize no idioma selecionado.",
+    "Synchronize in the selected language.",
+    "Sincroniza en el idioma seleccionado."
+  ],
+  [
+    "Use a narração gerada pelo catálogo atual da NEXORA primeiro.",
+    "First use a narration from NEXORA’s current catalog.",
+    "Primero utiliza una narración del catálogo actual de NEXORA."
+  ],
+  [
+    "A narração mudou. Sincronize novamente.",
+    "The narration changed. Synchronize again.",
+    "La narración cambió. Sincroniza de nuevo."
+  ],
+  [
+    "A transcrição local diverge do roteiro. Revise as palavras antes de exportar.",
+    "The local transcript differs from the script. Review the words before exporting.",
+    "La transcripción local difiere del guion. Revisa las palabras antes de exportar."
+  ],
+  [
+    "Envio sem confirmação final. Confira a publicação na rede antes de qualquer novo envio; não haverá reenvio automático.",
+    "Submission not confirmed. Check the post on the platform before sending again; it will not be retried automatically.",
+    "Envío sin confirmación final. Comprueba la publicación en la red antes de volver a enviar; no se reenviará automáticamente."
+  ],
+  [
+    "Resultado ainda não confirmado no banco. Confira a fila e a rede; não reenviar.",
+    "The result is not yet confirmed in the database. Check the queue and platform; do not resend.",
+    "Resultado aún no confirmado en la base de datos. Consulta la cola y la red; no vuelvas a enviar."
+  ],
+  [
+    "Revisão manual",
+    "Manual review",
+    "Revisión manual"
+  ],
+  [
+    "Não foi possível consultar a fila. Tente atualizar.",
+    "Could not check the queue. Try refreshing.",
+    "No se ha podido consultar la cola. Intenta actualizar."
+  ],
+  [
+    "Vídeo 10s (210–230 caracteres • alvo 220)",
+    "10s video (210–230 characters • target 220)",
+    "Video de 10 s (210–230 caracteres • objetivo 220)"
+  ],
+  [
+    "Vídeo 15s (315–345 caracteres • alvo 330)",
+    "15s video (315–345 characters • target 330)",
+    "Video de 15 s (315–345 caracteres • objetivo 330)"
+  ],
+  [
+    "Vídeo 20s (420–460 caracteres • alvo 440)",
+    "20s video (420–460 characters • target 440)",
+    "Video de 20 s (420–460 caracteres • objetivo 440)"
+  ],
+  [
+    "Vídeo 30s (630–690 caracteres • alvo 660)",
+    "30s video (630–690 characters • target 660)",
+    "Video de 30 s (630–690 caracteres • objetivo 660)"
+  ]
+]);
   var DICT = {};
   ROWS.forEach(function (r) { DICT[normKey(r[0])] = r; });
   function normKey(s) { return String(s).replace(/\s+/g, " ").trim().toLowerCase(); }

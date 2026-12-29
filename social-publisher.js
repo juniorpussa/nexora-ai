@@ -553,6 +553,7 @@
       var receipt=q.platform==="tiktok" && /^(?:tt-post:)?v_(?:pub|inbox)_/.test(q.external_post_id||"");
       if(receipt){var check=h("button",{type:"button",text:"Consultar status",onclick:function(){ttConsult(q,check);}});action.appendChild(check);}
       var label=q.status === "pending" && q.claimed_at ? "Em processamento" : L[q.status] || q.status;
+      if(/^nx-attempt:/.test(q.external_post_id||""))label="Revisão manual";
       if(receipt && q.status==="pending" && /Rascunho enviado/.test(q.error_message||""))label="Aguardando no TikTok";
       if(receipt && q.status==="published")label=/pública confirmada/.test(q.error_message||"")?"Publicado público ✅":/visibilidade pública/.test(q.error_message||"")?"Publicado · visibilidade não confirmada":"Envio registrado · consultar status";
       tb.appendChild(h("tr", {}, [h("td", { text: q.platform }), h("td", { text: label }),
