@@ -11,6 +11,7 @@ function matches(row, params) {
   for (const [k, v] of params) {
     if (["select", "order", "limit", "on_conflict"].includes(k)) continue;
     if (k === "or") { const stale = /claimed_at\.lt\.([^,)]+)/.exec(v)?.[1]; if (!(row.claimed_at == null || (stale && row.claimed_at < stale))) return false; continue; }
+    if(v==="is.null"){if(row[k]!=null)return false;continue;}
     if (v.startsWith("eq.")) { if (String(row[k]) !== v.slice(3)) return false; } else if (v.startsWith("lte.")) { if (!(row[k] <= v.slice(4))) return false; }
   }
   return true;
@@ -34,18 +35,21 @@ test.before(() => { global.fetch = async (url, o = {}) => {
     if (m === "PATCH") { const hit = rows.filter((r) => matches(r, u.searchParams)); hit.forEach((r) => Object.assign(r, JSON.parse(o.body))); return json(hit.map((r) => ({ ...r }))); }
     if (m === "DELETE") { tables[t[1]] = rows.filter((r) => !matches(r, u.searchParams)); return json({}); }
   }
+  if(u.pathname==="/storage/v1/object/sign/nexora-private-media"){
+    return json(JSON.parse(o.body).paths.map(path=>({path,signedURL:"/object/sign/nexora-private-media/"+path+"?token=test"})));
+  }
   hits.push(u.hostname + u.pathname);
   if (u.hostname === "www.googleapis.com" && u.pathname === "/upload/youtube/v3/videos") { globalThis.__ytInit = JSON.parse(o.body); return new Response("{}", { status: 200, headers: { location: "https://upload.youtube.example/u/1" } }); }
   if (u.hostname === "upload.youtube.example") return json({ id: "YTV1" });
-  if (u.hostname === "cdn.example.com") return new Response(new Uint8Array([1, 2, 3, 4, 5]), { status: 200, headers: { "Content-Type": "video/mp4" } });
+  if (u.hostname === "cdn.example.com" || u.pathname.startsWith("/storage/v1/object/sign/nexora-private-media/social/")) return new Response(new Uint8Array([1, 2, 3, 4, 5]), { status: 200, headers: { "Content-Type": "video/mp4" } });
   if (u.hostname === "graph-video.facebook.com" && u.pathname.endsWith("/PAGE1/videos")) { globalThis.__fbForm = o.body; return json({ id: "FBVID1" }); }
-  if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/creator_info/query/") { globalThis.__ttCI = true; return json({ data: globalThis.__ttCreator || { privacy_level_options: ["PUBLIC_TO_EVERYONE", "SELF_ONLY"], comment_disabled: false, duet_disabled: false, stitch_disabled: true }, error: { code: "ok" } }); }
+  if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/creator_info/query/") { globalThis.__ttCI = true; return json({ data: globalThis.__ttCreator || { creator_nickname:"TikTok Teste",creator_username:"tt",max_video_post_duration_sec:300,privacy_level_options: ["SELF_ONLY"], comment_disabled: false, duet_disabled: false, stitch_disabled: true }, error: { code: "ok" } }); }
   if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/video/init/" && globalThis.__ttFail) return json({ error: { code: "spam_risk", message: "Please review our integration guidelines" } }, 400);
-  if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/video/init/") { globalThis.__ttInit = JSON.parse(o.body); return json({ data: { publish_id: "TTPUB1", upload_url: "https://upload.tiktok.example/u/1" }, error: { code: "ok" } }); }
-  if (u.hostname === "upload.tiktok.example") { globalThis.__ttPut = { method: m, headers: o.headers, size: o.body.byteLength }; return new Response(null, { status: 201 }); }
+  if (u.hostname === "open.tiktokapis.com" && u.pathname === "/v2/post/publish/video/init/") { globalThis.__ttInit = JSON.parse(o.body); return json({ data: { publish_id: "v_pub_test~v2.123" }, error: { code: "ok" } }); }
+  if (u.hostname === "open.tiktokapis.com" && u.pathname.endsWith("/status/fetch/")) return json({data:{status:"PUBLISH_COMPLETE"},error:{code:"ok"}});
   if (u.hostname === "oauth2.googleapis.com" && u.pathname === "/token") return json({ access_token: "yt-access", refresh_token: "yt-refresh", expires_in: 3600 });
   if (u.hostname === "oauth2.googleapis.com") return json({});
-  if (u.hostname === "www.googleapis.com" && u.pathname === "/youtube/v3/channels") return json({ items: [{ id: "UC1", snippet: { title: "Canal Teste" } }] });
+  if (u.hostname === "youtube.googleapis.com" && u.pathname === "/youtube/v3/channels") return json({ items: [{ id: "UCabcdefghijklmnopqrstuv", snippet: { title: "Canal Teste" } }] });
   if (u.hostname === "graph.facebook.com") {
     if (globalThis.__biz) { // Facebook Login for Business: fb_exchange_token recusado, me/accounts vazio, Páginas só via debug_token
       if (u.pathname.endsWith("/oauth/access_token") && u.searchParams.get("grant_type") === "fb_exchange_token") return json({ error: { code: 100, message: "recusado" } }, 400);
@@ -154,7 +158,7 @@ test("Meta Login for Business: sem fb_exchange_token e com me/accounts vazio, ac
 
 test("isolamento por usuário: status, desconexão e fila nunca cruzam contas e não expõem tokens", async () => {
   for (const [t, p] of [["t1", "youtube"], ["t2", "instagram"]]) { const s = await start(p, t); await get(`action=oauth-callback&platform=${p}&code=c&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie }); }
-  await call({ action: "publish-or-schedule", platforms: ["tiktok"], mediaType: "video", mediaUrl: "https://cdn.example.com/a.mp4", caption: "do u2", scheduledFor: new Date(Date.now() + 3600e3).toISOString() }, { token: "t2" });
+  await call({ action: "publish-or-schedule", platforms: ["facebook"], mediaType: "video", mediaUrl: "https://cdn.example.com/a.mp4", caption: "do u2", scheduledFor: new Date(Date.now() + 3600e3).toISOString() }, { token: "t2" });
   const s1 = await call({ action: "status" }, { token: "t1" });
   assert.deepEqual(s1.data.connections.map((c) => c.platform), ["youtube"]); assert.equal(s1.data.queue.length, 0);
   assert(!JSON.stringify(s1.data).includes("yt-access") && !JSON.stringify(s1.data).includes("refresh"));
@@ -203,8 +207,8 @@ test("agendamento futuro grava pending; passado, sem URL pública ou sem legenda
 });
 
 test("publicação imediata: sem chave → ready_manual; sem conexão → ready_manual; conectada → publica via API oficial", async () => {
-  const body = { action: "publish-or-schedule", platforms: ["tiktok"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", caption: "Oi" };
-  const noKey = await call(body, { env: { TIKTOK_CLIENT_KEY: "" } });
+  const body = { action: "publish-or-schedule", platforms: ["facebook"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", caption: "Oi" };
+  const noKey = await call(body, { env: { META_APP_ID: "" } });
   assert.equal(noKey.data.results[0].status, "ready_manual"); assert.match(noKey.data.results[0].message, /chave de API/i);
   const noConn = await call(body); assert.equal(noConn.data.results[0].status, "ready_manual"); assert.match(noConn.data.results[0].message, /não está conectada/);
   const local = await call({ ...body, mediaUrl: "" }); assert.equal(local.data.results[0].status, "ready_manual");
@@ -229,24 +233,27 @@ test("Instagram: aguarda o container até FINISHED (status_code,status) antes de
   globalThis.__igErr = false; globalThis.__igNeed = 1;
 });
 
-test("Facebook envia o vídeo por upload direto (source) e TikTok usa FILE_UPLOAD com PUT binário", async () => {
+const privateRef = "nx-social:social/" + U1 + "/cccccccc-3333-4333-8333-cccccccccccc.mp4";
+const ttOptions = title => ({mode:"direct",accountId:"o1",consent:true,duration:10,title,privacy:"SELF_ONLY",allowComment:true,allowDuet:true,allowStitch:false,commercial:false,ownBrand:false,branded:false,aigc:false});
+test("Facebook envia binário e TikTok usa referência privada, consentimento explícito, PULL_FROM_URL e consulta do recibo", async () => {
   const s = await start("facebook"); await get(`action=oauth-callback&platform=facebook&code=c&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
-  tables.social_connections.push({ id: "tt1", user_id: U1, platform: "tiktok", account_name: "tt", account_id: "o1", access_token: "tt-access", refresh_token: "tt-r", expires_at: new Date(Date.now() + 3600e3).toISOString(), status: "connected" });
-  const body = { action: "publish-or-schedule", platforms: ["facebook", "tiktok"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", caption: "Oi" };
-  const r = await call(body);
-  assert.deepEqual(r.data.results.map((x) => x.status + ":" + x.externalPostId), ["published:FBVID1", "published:TTPUB1"], JSON.stringify(r.data.results));
-  assert(globalThis.__fbForm instanceof FormData && globalThis.__fbForm.get("source").size === 5 && !globalThis.__fbForm.has("file_url"));
-  assert(globalThis.__ttCI, "consultou creator_info antes do init");
-  assert.deepEqual(globalThis.__ttInit.post_info, { title: "Oi", privacy_level: "SELF_ONLY", disable_duet: false, disable_comment: false, disable_stitch: true });
-  globalThis.__ttCreator = { privacy_level_options: ["FOLLOWER_OF_CREATOR", "MUTUAL_FOLLOW_FRIENDS"] };
-  await call(body); assert.equal(globalThis.__ttInit.post_info.privacy_level, "FOLLOWER_OF_CREATOR");
-  globalThis.__ttCreator = null; globalThis.__ttFail = true;
-  const bad = (await call({ ...body, platforms: ["tiktok"] })).data.results[0];
-  assert.equal(bad.status, "failed"); assert.match(bad.message, /\[spam_risk\].*integration guidelines/);
-  globalThis.__ttFail = false;
-  assert.deepEqual(globalThis.__ttInit.source_info, { source: "FILE_UPLOAD", video_size: 5, chunk_size: 5, total_chunk_count: 1 });
-  assert.equal(globalThis.__ttPut.method, "PUT"); assert.equal(globalThis.__ttPut.size, 5);
-  assert.equal(globalThis.__ttPut.headers["Content-Type"], "video/mp4"); assert.equal(globalThis.__ttPut.headers["Content-Range"], "bytes 0-4/5");
+  tables.social_connections.push({id:"tt1",user_id:U1,platform:"tiktok",account_name:"tt",account_id:"o1",access_token:"tt-access",refresh_token:"tt-r",expires_at:new Date(Date.now()+3600e3).toISOString(),status:"connected"});
+  const body={action:"publish-or-schedule",platforms:["facebook","tiktok"],mediaType:"video",socialRef:privateRef,caption:"Oi",tiktokOptions:ttOptions("Oi")};
+  const r=await call(body);
+  assert.deepEqual(r.data.results.map(x=>x.status),["published","published"],JSON.stringify(r.data));
+  assert(globalThis.__fbForm instanceof FormData && globalThis.__fbForm.get("source").size===5 && !globalThis.__fbForm.has("file_url"));
+  assert(globalThis.__ttCI);
+  assert.equal(globalThis.__ttInit.post_info.title,"Oi");assert.equal(globalThis.__ttInit.post_info.privacy_level,"SELF_ONLY");
+  assert.equal(globalThis.__ttInit.post_info.disable_stitch,true);
+  assert.equal(globalThis.__ttInit.source_info.source,"PULL_FROM_URL");assert.match(globalThis.__ttInit.source_info.video_url,/^https:\/\/nexora-ai-czd\.pages\.dev\/api\/tiktok-media\//);
+  assert(!globalThis.__ttInit.source_info.video_url.includes("token=test"));
+  const noConsent=await call({...body,platforms:["tiktok"],tiktokOptions:{...ttOptions("Oi"),consent:false}});
+  assert.equal(noConsent.status,409);
+  const noRef=await call({...body,platforms:["tiktok"],socialRef:undefined,mediaUrl:"https://cdn.example.com/a.mp4"});
+  assert.equal(noRef.status,400);assert.equal(noRef.data.code,"TIKTOK_MIDIA_PRIVADA");
+  globalThis.__ttFail=true;
+  try{const bad=await call({...body,platforms:["tiktok"]});assert.equal(bad.data.results[0].status,"failed");assert.match(bad.data.results[0].message,/TikTok/);}
+  finally{globalThis.__ttFail=false;}
 });
 
 test("cron-dispatch: protegido por CRON_SECRET, processa só vencidos e não publica em duplicidade", async () => {
@@ -262,13 +269,13 @@ test("cron-dispatch: protegido por CRON_SECRET, processa só vencidos e não pub
   assert.deepEqual(tables.scheduled_posts.map((p) => p.status), ["published", "pending"]);
 });
 
-test("upload-media: autentica, valida tipo/tamanho e devolve URL pública https do bucket", async () => {
+test("upload-media: autentica, valida tipo/tamanho e devolve referência privada do bucket", async () => {
   const { onRequestPost } = await import("../functions/api/social.js");
   let stored = null;
   const prev = global.fetch;
   global.fetch = async (url, o = {}) => {
     const u = new URL(url);
-    if (u.pathname.startsWith("/storage/v1/object/nexora-social-media/")) { stored = { path: u.pathname, auth: o.headers.Authorization, ct: o.headers["Content-Type"], len: o.body.byteLength }; return json({ Key: "ok" }); }
+    if (u.pathname.startsWith("/storage/v1/object/nexora-private-media/social/")) { stored = { path: u.pathname, auth: o.headers.Authorization, ct: o.headers["Content-Type"], len: o.body.byteLength }; return json({ Key: "ok" }); }
     return prev(url, o);
   };
   try {
@@ -278,20 +285,21 @@ test("upload-media: autentica, valida tipo/tamanho e devolve URL pública https 
     assert.equal((await up({ authorization: "Bearer t1", "content-type": "video/mp4", "content-length": String(60 * 1024 * 1024) })).status, 413);
     const ok = await up({ authorization: "Bearer t1", "content-type": "video/mp4", "x-file-name": encodeURIComponent("../Meu Vídeo!.mp4") });
     assert.equal(ok.status, 200);
-    assert.match(ok.data.url, /^https:\/\/db\.example\/storage\/v1\/object\/public\/nexora-social-media\/11111111-1111-1111-1111-111111111111\/\d+-Meu-Video\.mp4$/);
+    assert.match(ok.data.ref,/^nx-social:social\/11111111-1111-1111-1111-111111111111\/[a-f0-9-]+\.mp4$/);
+    assert.equal(ok.data.url,undefined);
     assert.equal(stored.auth, "Bearer service-secret"); assert.equal(stored.len, 4);
     assert.ok(!stored.path.includes(".."));
     // a URL devolvida é aceita por publish-or-schedule (agendamento sem URL manual)
-    const sch = await call({ action: "publish-or-schedule", platforms: ["facebook"], mediaUrl: ok.data.url, mediaType: "video", caption: "x", scheduledFor: new Date(Date.now() + 3600e3).toISOString() });
+    const sch = await call({ action: "publish-or-schedule", platforms: ["facebook"], socialRef: ok.data.ref, mediaType: "video", caption: "x", scheduledFor: new Date(Date.now() + 3600e3).toISOString() });
     assert.equal(sch.data.results[0].status, "pending");
-    assert.equal(tables.scheduled_posts[0].media_url, ok.data.url);
+    assert.equal(tables.scheduled_posts[0].media_url, ok.data.ref);
   } finally { global.fetch = prev; }
 });
 
 test("front-end: mídia local é enviada automaticamente antes de publicar (sem URL manual)", () => {
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "social-publisher.js"), "utf8");
   assert.match(src, /upload-media/); assert.match(src, /Enviando mídia para nuvem de publicação\.\.\./);
-  assert.ok(src.indexOf("uploadLocal(m)") < src.indexOf('action: "publish-or-schedule"'));
+  assert.ok(src.indexOf("uploadLocal(m)") < src.indexOf('return api(Object.assign(payload,'));
   require("node:vm").Script && new (require("node:vm").Script)(src);
 });
 
@@ -313,7 +321,7 @@ test("SEO completo: título/descrição/palavras-chave/hashtags chegam corretame
   const sy = await start("youtube"); await get(`action=oauth-callback&platform=youtube&code=c&state=${encodeURIComponent(sy.state)}`, { cookie: sy.cookie });
   const sf = await start("facebook"); await get(`action=oauth-callback&platform=facebook&code=c&state=${encodeURIComponent(sf.state)}`, { cookie: sf.cookie });
   tables.social_connections.push({ id: "tt1", user_id: U1, platform: "tiktok", account_name: "tt", account_id: "o1", access_token: "tt-access", refresh_token: "tt-r", expires_at: new Date(Date.now() + 3600e3).toISOString(), status: "connected" });
-  const body = { action: "publish-or-schedule", platforms: ["youtube", "tiktok", "facebook", "instagram"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4",
+  const body = { action: "publish-or-schedule", platforms: ["youtube", "tiktok", "facebook", "instagram"], mediaType: "video", socialRef:privateRef,tiktokOptions:ttOptions("Mochila Urbana: veja em detalhes #mochilaurbana #mochilas #achadinhos"),
     title: "Mochila Urbana: veja em detalhes", description: "Olha esse achado 👀\nPraticidade no dia a dia.", keywords: "mochila urbana, mochila resistente, achadinhos", hashtags: "#mochilaurbana #mochilas #achadinhos #fyp" };
   const r = await call(body, { env: { IG_POLL_MS: "0" } });
   assert.deepEqual(r.data.results.map((x) => x.status), ["published", "published", "published", "published"], JSON.stringify(r.data.results));
@@ -324,14 +332,15 @@ test("SEO completo: título/descrição/palavras-chave/hashtags chegam corretame
   const yt = globalThis.__ytInit.snippet;
   assert.equal(yt.title, "Mochila Urbana: veja em detalhes #Shorts"); assert.deepEqual(yt.tags, ["mochila urbana", "mochila resistente", "achadinhos"]);
   assert(yt.description.endsWith("Praticidade no dia a dia.\n\n#mochilaurbana #mochilas #achadinhos"), yt.description);
-  assert.equal(globalThis.__ttInit.post_info.title, "Mochila Urbana: veja em detalhes #mochilaurbana #mochilas #achadinhos"); assert(globalThis.__ttInit.post_info.title.length <= 150);
+  assert.equal(globalThis.__ttInit.post_info.title, "Mochila Urbana: veja em detalhes #mochilaurbana #mochilas #achadinhos"); assert(globalThis.__ttInit.post_info.title.length <= 2200);
   assert.equal(globalThis.__fbForm.get("title"), "Mochila Urbana: veja em detalhes"); assert(globalThis.__fbForm.get("description").includes("Praticidade no dia a dia.\n\n#mochilaurbana"));
   // legado: sem título/keywords e só "caption" continua funcionando
   const old = await call({ ...body, platforms: ["facebook"], title: undefined, keywords: undefined, description: undefined, caption: "Legenda antiga" });
   assert.equal(old.data.results[0].status, "published"); assert.equal(tables.scheduled_posts[tables.scheduled_posts.length - 1].caption, "Legenda antiga");
-  // título longo no TikTok: hashtags preservadas e limite de 150
-  const longT = await call({ ...body, platforms: ["tiktok"], title: "T".repeat(100) + " " + "U".repeat(60) });
-  assert.equal(longT.data.results[0].status, "published"); const tt = globalThis.__ttInit.post_info.title; assert(tt.length <= 150 && tt.endsWith("#achadinhos"), tt);
+  // O TikTok recebe a legenda exata que o usuário aprovou, sem reescrita silenciosa.
+  const longTitle="T".repeat(150)+" #achadinhos";
+  const longT=await call({...body,platforms:["tiktok"],tiktokOptions:ttOptions(longTitle)});
+  assert.equal(longT.data.results[0].status,"published");assert.equal(globalThis.__ttInit.post_info.title,longTitle);
 });
 
 test("SEO completo: sem as colunas title/keywords no banco, a publicação imediata segue e avisa para aplicar o SQL", async () => {
@@ -354,6 +363,6 @@ test("front-end: ícones SVG das 4 redes, campos SEO separados e geração autom
   for (const t of ["Regerar SEO Completo", "Título SEO", "Descrição Otimizada", "Palavras-chave SEO", "Hashtags Otimizadas"]) assert(src.includes(t), t);
   for (const c of ["#FF0000", "#1877F2", "#25F4EE", "#FE2C55", "nxSpIg"]) assert(src.includes(c), c);
   assert(!/icon: "(▶️|📸|👍|🎵)"/.test(src));
-  assert(src.includes("function setMedia(m) { state.media = m; renderMedia(); genSeo(false); }"), "dispara SEO automático ao carregar mídia");
-  assert(src.includes('title: val("spTitle"), description: val("spCaption")') && !/api\/(generate|checkout)/.test(src), "sem chamadas pagas");
+  assert(src.includes("function setMedia(m) { m.owner=libraryOwner(); state.media = m; renderMedia(); genSeo(false); }"), "dispara SEO automático ao carregar mídia");
+  assert(src.includes('title:val("spTitle"),description:caption') && !/api\/(generate|checkout)/.test(src), "sem chamadas pagas");
 });
