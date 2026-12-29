@@ -227,8 +227,8 @@
     }
     return latest&&time<latest.end?{start:latest.start,end:latest.end,words:[latest]}:null;
   }
-  // Compact, time-based karaoke: pair only short neighboring words within a
-  // small spoken group. Never fill silence or bring back a previous word.
+  // V2: short, single-line karaoke groups on the actual word clock.
+  // Keep context visible within a phrase, but never show it in silence or after the voice.
   function compactCaptionFrame(blocks,time,duration=SEC){
     const active=captionFrame(blocks,time,duration);
     if(!active)return null;
@@ -237,8 +237,11 @@
     const groups=[];let group=[];
     for(const w of words){
       const prev=group.at(-1);
-      const short=w.end-w.start<.24||prev&&prev.end-prev.start<.24;
-      if(group.length&&(!short||group.length>=3||w.start-prev.end>.15||w.start-group[0].start>.70||w.isCta!==prev.isCta)) {groups.push(group);group=[];}
+      const phrase=[...group,w].map(x=>x.text).join(" ");
+      if(group.length&&(group.length>=4||phrase.length>25||
+          w.start-prev.end>.12||w.end-group[0].start>1.35||/[.!?,;:]$/.test(prev.text))){
+        groups.push(group);group=[];
+      }
       group.push(w);
     }
     if(group.length)groups.push(group);
@@ -274,8 +277,8 @@
       for(let i=0;i<60;i++){
         lines=layout();
         const widest=Math.max(...lines.map(l=>l.width));
-        if(lines.length<=2&&widest<=maxWidth)break;
-        font*=Math.min(.95,maxWidth/widest);
+        if(lines.length<=(compact?1:2)&&widest<=maxWidth)break;
+        font*=Math.min(.95,maxWidth/(compact?lines.reduce((n,l)=>n+l.width,0)+space*(lines.length-1):widest));
       }
       const lineH=font*1.22, centerY=height*CAPTION_SAFE.centerY;
       let active=-1;
@@ -296,7 +299,7 @@
           const act=k++===active;
           if(time<w.start&&!compact){x+=w.width+space;continue;}
           if(!native){ctx.strokeText(w.label,x,y);}
-          ctx.fillStyle=native?(act?(w.isCta?"#15803D":"#B45309"):"#111827"):(act?(w.isCta?"#22FF66":"#FFE600"):"#FFFFFF");
+          ctx.fillStyle=native?(act?(w.isCta?"#15803D":"#B45309"):"#111827"):(act?(compact&&style==="viral_yellow"?"#FFE600":w.isCta?"#22FF66":"#FFE600"):"#FFFFFF");
           ctx.fillText(w.label,x,y);x+=w.width+space;
         }
       }
@@ -365,11 +368,11 @@
       if(duration!==10)throw Error("Trilha premium homologada somente para 10 segundos.");
       const p=planMusic(music.buffer,voiceEnd,duration),src=ctx.createBufferSource(),g=ctx.createGain();
       src.buffer=music.buffer;src.connect(g);g.connect(dest);
-      g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(.86,.09);
+      g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(p.voiceEnd>0?.72:.96,.09);
       const tail=duration-.20;
-      if(p.voiceEnd>.09&&p.voiceEnd<tail){g.gain.setValueAtTime(.86,p.voiceEnd);g.gain.linearRampToValueAtTime(.96,Math.min(tail,p.voiceEnd+.12));}
-      g.gain.setValueAtTime(p.voiceEnd<tail?.96:.86,tail);g.gain.linearRampToValueAtTime(0,duration);
-      src.start(0,p.offset,duration);return {...p,fullGain:.96,duckGain:.86};
+      if(p.voiceEnd>0&&p.voiceEnd<tail){const resume=Math.max(.09,p.voiceEnd);g.gain.setValueAtTime(.72,resume);g.gain.linearRampToValueAtTime(.96,Math.min(tail,resume+.22));}
+      g.gain.setValueAtTime(p.voiceEnd<tail?.96:.72,tail);g.gain.linearRampToValueAtTime(0,duration);
+      src.start(0,p.offset,duration);return {...p,fullGain:.96,duckGain:.72};
     }
     const p=planMusic(music.buffer,voiceEnd,duration),src=ctx.createBufferSource(),g=ctx.createGain();
     src.buffer=music.buffer;src.connect(g);g.connect(dest);
@@ -402,16 +405,17 @@
     const picks=[];
     for(let i=1;i<scores.length;i++){
       const score=scores[i];
-      if(!Number.isFinite(score)||score<.10)continue;
+      if(!Number.isFinite(score)||score<.065)continue;
       const neighbors=scores.slice(Math.max(1,i-3),i+4);
       if(score<Math.max(...neighbors))continue;
       const context=scores.slice(Math.max(1,i-12),Math.max(1,i-2)).concat(scores.slice(i+3,i+13)).filter(Number.isFinite).sort((a,b)=>a-b);
       const median=context.length?context[Math.floor(context.length/2)]:0;
-      if(score<3.5*Math.max(.008,median))continue;
+      // Lower-contrast cuts must have substantially stronger local evidence.
+      if(score<(score<.10?6:3.5)*Math.max(.008,median))continue;
       picks.push({frame:i,score});
     }
     // Isolated peaks only; short flashes/close peaks cannot stack effects.
-    const chosen=[0];
+    const chosen=[]; // The opening is not a cut.
     for(const p of picks.sort((a,b)=>b.score-a.score||a.frame-b.frame)){
       if(p.frame/FPS+WHOOSH_DURATION>SEC||chosen.some(f=>Math.abs(f-p.frame)<FPS*.50))continue;
       chosen.push(p.frame);
@@ -427,7 +431,7 @@
     for(let i=0;i<buffer.numberOfChannels;i++)for(const v of buffer.getChannelData(i)){if(!Number.isFinite(v))throw Error("Whoosh inválido.");peak=Math.max(peak,Math.abs(v));power+=v*v;count++;}
     const rms=Math.sqrt(power/count);
     if(peak<.01||!Number.isFinite(rms)||rms<.001)throw Error("Whoosh aprovado silencioso.");
-    return {buffer,gain:Math.min(WHOOSH_RMS/rms,WHOOSH_PEAK/peak),premiumGain:Math.min(.036/rms,.30/peak)};
+    return {buffer,gain:Math.min(WHOOSH_RMS/rms,WHOOSH_PEAK/peak),premiumGain:Math.min(.039/rms,.30/peak)};
   }
   function scheduleWhoosh(ctx,dest,whoosh,times,duration=SEC){
     for(const time of times){
@@ -445,12 +449,77 @@
     for(let i=0;i<segments.length;i++){
       const start=Number(segments[i]?.start);
       if(!Number.isFinite(start)||start<0||start>=duration||(i&&start<=segments[i-1].start))throw Error("Cortes fora da timeline.");
+      if(i===0)continue; // No invented transition on the first scene.
       const frame=Math.ceil(start*FPS-1e-8);
       const time=Math.max(0,frame/FPS+offset);
       if(time+WHOOSH_DURATION>duration||picks.length&&time-picks.at(-1)<0.50)continue;
       picks.push(time);
     }
     return picks;
+  }
+  // Local 48 kHz stereo post-master. BS.1770 K-weighting and 400 ms/100 ms
+  // gating estimate; peak ceiling deliberately leaves AAC/inter-sample headroom.
+  // No synthesis, gain beyond +3 dB or destructive hard clipping.
+  function masterAudio(buffer,{target=-16,ceilingDb=-2,maxBoostDb=3}={}){
+    if(!buffer||buffer.sampleRate!==SR||buffer.numberOfChannels!==2||
+       !Number.isInteger(buffer.length)||buffer.length<SR*.4||
+       !Number.isFinite(target)||!Number.isFinite(ceilingDb)||ceilingDb>0||
+       !Number.isFinite(maxBoostDb)||maxBoostDb<0)throw Error("Mixagem estéreo inválida.");
+    const channels=[buffer.getChannelData(0),buffer.getChannelData(1)];
+    const db=p=>10*Math.log10(Math.max(p,1e-20));
+    const biquad=(b0,b1,b2,a1,a2)=>{
+      let x1=0,x2=0,y1=0,y2=0;
+      return x=>{const y=b0*x+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;return y;};
+    };
+    const hop=SR/10;
+    function measure(){
+      const energies=new Float64Array(Math.floor(buffer.length/hop));
+      let peak=0;
+      for(const data of channels){
+        if(data.length!==buffer.length)throw Error("Canal de áudio inválido.");
+        const shelf=biquad(1.53512485958697,-2.69169618940638,1.19839281085285,-1.69065929318241,.73248077421585);
+        const highpass=biquad(1,-2,1,-1.99004745483398,.99007225036621);
+        for(let i=0;i<data.length;i++){
+          const x=data[i];if(!Number.isFinite(x))throw Error("Áudio inválido.");
+          peak=Math.max(peak,Math.abs(x));
+          if(i<energies.length*hop){const y=highpass(shelf(x));energies[Math.floor(i/hop)]+=y*y/hop;}
+        }
+      }
+      const blocks=[];
+      for(let k=0;k+3<energies.length;k++)blocks.push((energies[k]+energies[k+1]+energies[k+2]+energies[k+3])/4);
+      const loud=p=>-.691+db(p),mean=a=>a.reduce((n,p)=>n+p,0)/a.length;
+      const abs=blocks.filter(p=>loud(p)>=-70);
+      const rel=abs.length?abs.filter(p=>loud(p)>=loud(mean(abs))-10):[];
+      return {lufs:rel.length?loud(mean(rel)):null,peak};
+    }
+    const before=measure();
+    const boost=before.lufs===null?1:10**(Math.min(maxBoostDb,target-before.lufs)/20);
+    const ceiling=10**(ceilingDb/20);
+    // Linked stereo, 5 ms look-ahead and 60 ms release, no timing shift.
+    // Both ends of each interpolated interval respect that block's peak limit.
+    const span=SR/200,limits=[];
+    for(let i=0;i<buffer.length;i+=span){
+      let peak=0;
+      for(let j=i;j<Math.min(i+span,buffer.length);j++)peak=Math.max(peak,Math.abs(channels[0][j]),Math.abs(channels[1][j]));
+      limits.push(peak>0?Math.min(boost,ceiling/peak):boost);
+    }
+    let g=limits[0],minGain=g;
+    const release=1-Math.exp(-.005/.060);
+    for(let k=0;k<limits.length;k++){
+      const start=k*span,end=Math.min(start+span,buffer.length);
+      const next=Math.min(limits[k],limits[k+1]??boost,g+(boost-g)*release);
+      for(let j=start;j<end;j++){
+        const gain=g+(next-g)*(j-start)/Math.max(1,end-start);
+        channels[0][j]*=gain;channels[1][j]*=gain;
+      }
+      minGain=Math.min(minGain,g,next);g=next;
+    }
+    const after=measure();
+    function round(x){return Number.isFinite(x)?Number(x.toFixed(2)):null;}
+    return {profile:"nexora-av-v2",integratedLufs:round(after.lufs),inputLufs:round(before.lufs),
+      gainDb:before.lufs===null||after.lufs===null?0:round(after.lufs-before.lufs),
+      requestedGainDb:round(20*Math.log10(boost)),maxReductionDb:round(20*Math.log10(boost/minGain)),
+      samplePeakDb:after.peak?round(20*Math.log10(after.peak)):null,peak:after.peak};
   }
   function captionTimes(chunks,rate,offset,trim,duration){
     if(!Array.isArray(chunks)||!chunks.length||!Number.isFinite(rate)||rate<=0||!Number.isFinite(offset)||offset<0||!Number.isFinite(trim)||trim<0)throw Error("Sincronize a narração antes de montar. Nenhum tempo estimado será usado.");
@@ -462,6 +531,7 @@
       return {...c,timestamp:[start,end]};
     });
   }
-  const api={lockKnownCtaSpelling,compactCaptionFrame,timelineWhooshes,captionTimes,SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
+  const api={masterAudio,lockKnownCtaSpelling,compactCaptionFrame,timelineWhooshes,captionTimes,SEC,FPS,FRAMES,WIDTH,HEIGHT,SR,isTenSecondSource,frameTime,assertInput,assertResult,captions,inspectExactMp4,MUSIC_CHOICES,WHOOSH_REDUCTION,MUSIC_REDUCTION,DEFAULT_ORIGINAL_GAIN,CAPTION_SIZE,CAPTION_SAFE,captionFrame,drawCaption,planMusic,loadMusic,scheduleMusic,WHOOSH_FILE,WHOOSH_DURATION,WHOOSH_RMS,WHOOSH_PEAK,sceneDifference,selectCuts,loadWhoosh,scheduleWhoosh};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.NX_IMPORT_10S=api;
 })(typeof window!=="undefined"?window:globalThis);
+
