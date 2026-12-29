@@ -1,6 +1,7 @@
 // NEXORA — módulo isolado "Publicar & Agendar": OAuth 2.0 + publicação/agendamento em YouTube, Instagram, Facebook e TikTok.
 // Nenhuma dependência dos motores de vídeo / Creative Studio / checkout. Tokens ficam só no servidor (service role).
 import { getOwnedLibraryItem, libraryRef, parseLibraryRef, PRIVATE_BUCKET, projectStorageInput, signItems, socialPath, signSocial } from "../_lib/library-storage.js";
+import { downloadMedia, isPublicHttps } from "../_lib/media-download.js";
 const PLATFORMS = ["youtube", "instagram", "facebook", "tiktok"];
 const BASE_DEFAULT = "https://nexora-ai-czd.pages.dev";
 const KEYS = {
@@ -16,7 +17,7 @@ const SCOPES = {
   tiktok: "user.info.basic,video.publish,video.upload",
 };
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STATE_TTL_MS = 10 * 60 * 1000, CLAIM_TTL_MS = 15 * 60 * 1000, MAX_VIDEO_BYTES = 100 * 1024 * 1024, IG_POLL_MS = 3000;
+const STATE_TTL_MS = 10 * 60 * 1000, CLAIM_TTL_MS = 15 * 60 * 1000, IG_POLL_MS = 3000;
 const enc = new TextEncoder();
 
 const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...h } });
@@ -291,12 +292,7 @@ async function gfetch(url, init) {
 async function pubYoutube(env, conn, post) {
   if (!conn.account_id || conn.account_id === YOUTUBE_PLACEHOLDER) throw fe("YOUTUBE_IDENTIDADE_NAO_CONFIRMADA", "Confirme a identidade do canal do YouTube antes de publicar.");
   const token = await freshToken(env, conn);
-  const src = await fetch(post.media_url, { signal: AbortSignal.timeout(40000) }).catch(() => null);
-  if (!src?.ok) throw fe("MIDIA_INACESSIVEL", "Não foi possível baixar o vídeo da URL informada.");
-  if (Number(src.headers.get("content-length") || 0) > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
-  const bytes = await src.arrayBuffer();
-  if (bytes.byteLength > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
-  const mime = (src.headers.get("content-type") || "video/mp4").split(";")[0];
+  const { bytes, mime } = await downloadMedia(post);
   const text = fullText(post), kw = toKeywordArray(post.keywords);
   const base = String(post.title || "").replace(/#\S+/g, "").replace(/\s+/g, " ").trim() || text.split("\n")[0].replace(/#\S+/g, "").trim() || "NEXORA";
   const title = (base.length + 8 <= 100 ? base + " #Shorts" : base.slice(0, 100)).trim();
@@ -310,15 +306,6 @@ async function pubYoutube(env, conn, post) {
   await savePostCheckpoint(env, post, "nx-attempt:"+post.id);
   const up = await gfetch(loc, { method: "PUT", headers: { "Content-Type": mime }, body: bytes });
   return String(up.id || "");
-}
-// Baixa a mídia pública no Worker (para upload direto às redes que não conseguem/permitem buscar a URL).
-async function downloadMedia(post) {
-  const src = await fetch(post.media_url, { signal: AbortSignal.timeout(40000) }).catch(() => null);
-  if (!src?.ok) throw fe("MIDIA_INACESSIVEL", "Não foi possível baixar o vídeo da URL informada" + (src ? " (HTTP " + src.status + ")." : "."));
-  if (Number(src.headers.get("content-length") || 0) > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
-  const bytes = await src.arrayBuffer();
-  if (bytes.byteLength > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
-  return { bytes, mime: (src.headers.get("content-type") || "video/mp4").split(";")[0] };
 }
 // Reuse a durable Instagram container across scheduler attempts. An acknowledged checkpoint is required
 // before calling media_publish; after an uncertain response we only reconcile, never repost blindly.
@@ -579,13 +566,6 @@ async function dispatchPost(env, post) {
     if (!id) return { status: "failed", error_message: "A rede não devolveu uma confirmação válida. Confira a conta antes de reenviar." };
     return { status: "published", external_post_id: id, error_message: null };
   } catch (e) { if(genericAttempt(post))return noResend(post); return { status: "failed", ...(post.platform==="tiktok" && ttMarker(post)?{external_post_id:post.external_post_id}:{}), error_message: redact(e?.message || "Falha ao publicar.").replace(/([?&]token=)[^&\s"']+/gi,"$1***").slice(0, 300) }; }
-}
-function isPublicHttps(v) {
-  try {
-    const u = new URL(String(v || ""));
-    const h = u.hostname.toLowerCase();
-    return u.protocol === "https:" && !u.username && !u.password && !u.port && h.includes(".") && !/^(localhost|.*\.local|.*\.internal)$/.test(h) && !/^[\d.]+$/.test(h) && !h.startsWith("[");
-  } catch (_) { return false; }
 }
 async function finishPost(env, id, uid, res) {
   const body={ status: res.status, external_post_id: res.external_post_id ?? null, error_message: res.error_message ?? null };
