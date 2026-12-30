@@ -282,18 +282,29 @@
     syncTiktok(false);
   }
   var CHECK_LABELS = {verified:"Identidade verificada na rede",refresh_needed:"Token precisa de renovação",reauth_needed:"Reconexão necessária",permission_needed:"Permissão precisa de revisão",identity_unknown:"Identidade não confirmada",unavailable:"Verificação indisponível",not_connected:"Não conectado"};
+  // One explicit click checks identities, then renews only existing expired grants
+  // for providers with a supported refresh flow. No post, reconnect or automatic retry.
   async function verifyConnections() {
-    var btn = $("spVerify"), owner = libraryOwner(); if (!btn || btn.disabled) return;
-    btn.disabled = true;
+    var btn = $("spVerify"), owner = libraryOwner(); if (!btn || btn.disabled || renewing || !owner) return;
+    btn.disabled = true; renewing = true;
     try {
       var d = await api({action:"verify-connections"});
       if (owner !== libraryOwner()) return;
       state.checks = {}; state.diagnostics = {}; state.candidates = {};
       (d.checks || []).forEach(rememberCheck);
-      renderCards();
-      msg("Verificação de identidade concluída. Nenhuma publicação foi criada.","ok");
-    } catch(e) {msg("Não foi possível verificar as conexões agora.","err");}
-    finally {btn.disabled=false;}
+      var platforms = ["youtube","tiktok"].filter(function(p){return state.checks[p]==="refresh_needed";});
+      if(platforms.length){
+        try {
+          var r=await api({action:"renew-connections",platforms:platforms});
+          if(owner!==libraryOwner())return;
+          (r.checks||[]).forEach(rememberCheck);
+          msg("Renovação consultada. Nenhuma publicação foi criada.",platforms.every(function(p){return state.checks[p]==="verified";})?"ok":"err");
+        } catch(e) { if(owner===libraryOwner())msg("Não foi possível renovar a autorização agora.","err"); }
+      } else {
+        msg("Verificação de identidade concluída. Nenhuma publicação foi criada.","ok");
+      }
+    } catch(e) {if(owner===libraryOwner())msg("Não foi possível verificar as conexões agora.","err");}
+    finally {renewing=false;btn.disabled=false;if(owner===libraryOwner())renderCards();}
   }
   function rememberCheck(c) {
     state.checks[c.platform]=c.status;
@@ -606,7 +617,7 @@
       '<div class="sp-msg" id="spBanner" hidden style="white-space:pre-line;font-weight:700"></div><div class="sp-bar"><div><h3>📲 Publicar &amp; Agendar</h3><p class="sp-hint">Publique ou agende o que você já produziu. Sem chave da rede, você recebe o pacote pronto + legenda SEO.</p></div><button type="button" id="spBack">← Voltar</button></div>' +
       '<div class="sp-row"><button type="button" id="spUseVideo">🎬 Último vídeo da Superprodução</button><button type="button" id="spUseCreative">🎨 Último criativo do Creative Studio</button><label>📁 <input type="file" id="spFile" accept="video/*,image/*"></label></div>' +
       '<div class="sp-row"><input type="url" id="spUrl" placeholder="https://… URL pública da mídia" style="flex:1;min-width:220px"><button type="button" id="spUseUrl">Usar URL</button></div>' +
-      '<div class="sp-media" id="spMedia"></div><div class="sp-row"><button type="button" id="spVerify">Verificar conexões (sem publicar)</button></div><div class="sp-grid" id="spCards"></div>' +
+      '<div class="sp-media" id="spMedia"></div><div class="sp-row"><button type="button" id="spVerify">Verificar e renovar conexões (sem publicar)</button></div><div class="sp-grid" id="spCards"></div>' +
       '<div class="sp-row"><input type="text" id="spProduct" placeholder="Nome do produto (opcional se já preenchido no estúdio)" style="flex:1;min-width:220px"><button type="button" id="spSeo">✨ Regerar SEO Completo</button><button type="button" id="spCopy">📋 Copiar tudo</button></div>' +
       '<label class="sp-lbl" for="spTitle">Título SEO <small>(YouTube e cabeçalho · máx. 100)</small></label><input type="text" id="spTitle" maxlength="100" placeholder="Título SEO" style="width:100%;box-sizing:border-box">' +
       '<label class="sp-lbl" for="spCaption">Descrição Otimizada <small>(gancho, benefícios e CTA)</small></label><textarea id="spCaption" maxlength="2200" placeholder="Descrição Otimizada"></textarea>' +
