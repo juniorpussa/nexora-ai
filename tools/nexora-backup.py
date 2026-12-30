@@ -168,6 +168,15 @@ def validated_crypto(certificate, private_key, fingerprint, env):
         raise BackupError("Certificado de backup não corresponde à impressão digital autorizada.")
     run(["openssl", "x509", "-checkend", "0", "-noout", "-in", str(certificate)],
         "Validade do certificado", env=env)
+    # Validate the passphrase and certificate/key pairing before any remote
+    # operation. Only the public part of the private key is returned.
+    cert_pub = run(["openssl", "x509", "-in", str(certificate), "-pubkey", "-noout"],
+                   "Chave pública do certificado", capture=True, env=env)
+    key_pub = run(["openssl", "pkey", "-in", str(private_key), "-passin",
+                   "env:NEXORA_BACKUP_KEY_PASSPHRASE", "-pubout"],
+                  "Acesso à chave de recuperação", capture=True, env=env)
+    if cert_pub.strip() != key_pub.strip():
+        raise BackupError("A chave de recuperação e o certificado não correspondem.")
 
 
 def encrypt(root, target, certificate, env):
@@ -191,7 +200,7 @@ def encrypt(root, target, certificate, env):
             raise BackupError("Criptografia falhou.")
 
 
-def verify_archive(path, certificate, private_key, env=None):
+def verify_archive(path, certificate, private_key, env=None, *, expected_project=None):
     # Does not extract or execute SQL. Verify all bytes after authenticated
     # decryption and require every file to occur exactly once.
     seen = {}
@@ -226,10 +235,16 @@ def verify_archive(path, certificate, private_key, env=None):
     if (not isinstance(manifest, dict) or manifest.get("format") != 1 or
             manifest.get("files") != seen or not all(x in seen for x in SCHEMA_FILES)):
         raise BackupError("Manifesto não confere com todos os arquivos criptografados.")
-    return {"project": manifest["project"], "files": len(seen), "buckets": manifest["buckets"]}
+    project = manifest.get("project")
+    if not isinstance(project, str) or not REF_PATTERN.fullmatch(project):
+        raise BackupError("Identificação do projeto inválida no manifesto.")
+    if expected_project is not None and project != expected_project:
+        raise BackupError("O backup pertence a outro projeto. Restauração não autorizada.")
+    return {"project": project, "files": len(seen), "buckets": manifest["buckets"]}
 
 
-def create_backup(project, output, certificate, private_key, fingerprint, repo, source=None):
+def preflight(project, output, certificate, private_key, fingerprint, repo, source=None):
+    """Validate local inputs only. No database dump, S3, or paid service calls."""
     source = dict(os.environ if source is None else source)
     if not REF_PATTERN.fullmatch(project) or not FINGERPRINT_PATTERN.fullmatch(fingerprint):
         raise BackupError("Project ref e impressão digital SHA-256 completa obrigatórios.")
@@ -246,6 +261,12 @@ def create_backup(project, output, certificate, private_key, fingerprint, repo, 
     crypto_env = {k: v for k, v in database_env.items() if k not in ("SUPABASE_ACCESS_TOKEN", "SUPABASE_DB_PASSWORD")}
     crypto_env["NEXORA_BACKUP_KEY_PASSPHRASE"] = source.get("NEXORA_BACKUP_KEY_PASSPHRASE", "")
     validated_crypto(certificate, private_key, fingerprint, crypto_env)
+    return output, s3env, database_env, crypto_env
+
+
+def create_backup(project, output, certificate, private_key, fingerprint, repo, source=None):
+    output, s3env, database_env, crypto_env = preflight(
+        project, output, certificate, private_key, fingerprint, repo, source)
     start = dt.datetime.now(dt.timezone.utc).isoformat()
     tag = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     final = output / f"nexora-{tag}.tar.gz.cms"
@@ -276,7 +297,7 @@ def create_backup(project, output, certificate, private_key, fingerprint, repo, 
         encrypt(root, encrypted, certificate, {k: v for k, v in crypto_env.items() if k != "NEXORA_BACKUP_KEY_PASSPHRASE"})
         # Verify by decrypting on this trusted host; an encryption-only host
         # intentionally cannot report completion of a recoverability check.
-        report = verify_archive(encrypted, certificate, private_key, crypto_env)
+        report = verify_archive(encrypted, certificate, private_key, crypto_env, expected_project=project)
         checksum = file_digest(encrypted)
         os.chmod(encrypted, 0o600)
         os.replace(encrypted, final)
@@ -292,24 +313,35 @@ def main():
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    c = sub.add_parser("create")
-    c.add_argument("--project", required=True)
-    c.add_argument("--output", type=Path, required=True)
-    c.add_argument("--certificate", type=Path, required=True)
-    c.add_argument("--private-key", type=Path, required=True)
-    c.add_argument("--fingerprint", required=True)
+    for command in ("create", "preflight"):
+        c = sub.add_parser(command)
+        c.add_argument("--project", required=True)
+        c.add_argument("--output", type=Path, required=True)
+        c.add_argument("--certificate", type=Path, required=True)
+        c.add_argument("--private-key", type=Path, required=True)
+        c.add_argument("--fingerprint", required=True)
     v = sub.add_parser("verify")
     v.add_argument("archive", type=Path)
+    v.add_argument("--project", required=True)
     v.add_argument("--certificate", type=Path, required=True)
     v.add_argument("--private-key", type=Path, required=True)
     v.add_argument("--fingerprint", required=True)
     args = p.parse_args()
     try:
+        repo = Path(__file__).resolve().parents[1]
         if args.command == "create":
-            create_backup(args.project, args.output, args.certificate, args.private_key, args.fingerprint, Path(__file__).resolve().parents[1])
+            create_backup(args.project, args.output, args.certificate, args.private_key, args.fingerprint, repo)
+        elif args.command == "preflight":
+            preflight(args.project, args.output, args.certificate, args.private_key, args.fingerprint, repo)
+            print(json.dumps({"project": args.project, "local_preflight": "passed",
+                              "remote_connectivity_tested": False, "backup_created": False,
+                              "restore_database_tested": False}))
         else:
+            if not REF_PATTERN.fullmatch(args.project):
+                raise BackupError("Project ref obrigatório.")
             validated_crypto(args.certificate, args.private_key, args.fingerprint, os.environ)
-            print(json.dumps(verify_archive(args.archive, args.certificate, args.private_key), ensure_ascii=False))
+            print(json.dumps(verify_archive(args.archive, args.certificate, args.private_key,
+                                            expected_project=args.project), ensure_ascii=False))
     except (BackupError, OSError, ValueError, KeyError, EOFError, tarfile.TarError):
         # Do not expose secret-bearing command lines or private file contents.
         raise SystemExit("Backup não concluído: verifique dependências, acesso, integridade e destino privado.")

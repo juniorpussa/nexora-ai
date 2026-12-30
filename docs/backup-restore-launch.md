@@ -11,7 +11,9 @@ Rotina versionada, não ativada na produção. O teste usa SQL e objetos fictíc
 - Destino existente, fora do repositório, diretório 0700 em volume criptografado. Reservar espaço suficiente para objetos + SQL + arquivo cifrado. A rotina usa temporários privativos e remove após execução, mas exclusão convencional não garante apagamento físico em SSD. O diretório não pode estar publicado pelo site. Avaliar quota de egress: a verificação de bytes lê os objetos novamente e pode consumir transferência.
 
 ## Execução
-Com acesso e chave já configurados no ambiente do host, executar:
+Com acesso e chave já configurados no ambiente do host, executar primeiro o mesmo comando abaixo substituindo `create` por `preflight`. O preflight é exclusivamente local: confere dependências, variáveis necessárias, destino privado, fingerprint, validade do certificado e a correspondência da chave pública com a chave privada protegida. Não chama o Supabase ou S3, não cria arquivos de backup e não demonstra conectividade, consistência nem restauração. Só prosseguir para `create` após o preflight passar; ambos exigem os mesmos argumentos.
+
+Executar:
 ```bash
 python tools/nexora-backup.py create \
   --project REF_REAL_DO_PROJETO \
@@ -22,10 +24,11 @@ python tools/nexora-backup.py create \
 ```
 O programa exige as credenciais, valida o certificado, gera dumps de roles/schema/dados conforme procedimento Supabase, baixa todos os objetos, valida inventários e conteúdo, cifra em CMS AES-256-GCM por chave pública (sem criar tar plaintext), e verifica a cópia após descriptografia. Resultado: `.tar.gz.cms` certificado e sidecar SHA-256. Falha ou inventário divergente não é sucesso. O JSON de saída inclui quantidade de arquivos/buckets e `restore_database_tested: false`; a verificação local **não** é restore SQL. Não há upload automático ou agendamento habilitado.
 
-Conferir posteriormente em host privado com a mesma chave e senha:
+Conferir posteriormente em host privado com a mesma chave e senha. O comando exige o projeto esperado, rejeitando um arquivo de outro projeto, mesmo se criptografado com chave válida:
 ```bash
 sha256sum -c nexora-ARQUIVO.tar.gz.cms.sha256
 python tools/nexora-backup.py verify nexora-ARQUIVO.tar.gz.cms \
+  --project REF_REAL_DO_PROJETO \
   --certificate /caminho/privado/backup-cert.pem \
   --private-key /caminho/privado/backup-key.pem \
   --fingerprint IMPRESSAO_SHA256_SEM_DOIS_PONTOS

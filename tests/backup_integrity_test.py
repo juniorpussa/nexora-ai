@@ -103,6 +103,40 @@ class BackupTests(unittest.TestCase):
                 nx.create_backup(PROJECT, self.out, self.cert, self.key, "A" * 64, self.repo, self.env)
         self.assertEqual(list(self.out.iterdir()), [])
 
+    def generate_key(self, cert, key, env):
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048",
+                        "-keyout", str(key), "-out", str(cert), "-days", "1",
+                        "-subj", "/CN=NEXORA fixture", "-passout",
+                        "env:NEXORA_BACKUP_KEY_PASSPHRASE"], env=env,
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        key.chmod(0o600)
+        return hashlib.sha256(subprocess.check_output([
+            "openssl", "x509", "-in", str(cert), "-outform", "DER"])).hexdigest()
+
+    def test_preflight_validates_key_before_any_remote_access(self):
+        env = dict(os.environ, NEXORA_BACKUP_KEY_PASSPHRASE="fixture-only") | self.env
+        fingerprint = self.generate_key(self.cert, self.key, env)
+        otherkey = self.root / "other.pem"
+        self.generate_key(self.root / "other-cert.pem", otherkey, env)
+        calls = []
+        real_run = nx.run
+        def local_only(args, label, capture=False, env=None):
+            calls.append(args[0])
+            self.assertEqual(args[0], "openssl")
+            self.assertNotIn("SUPABASE_DB_PASSWORD", env)
+            self.assertNotIn("NEXORA_BACKUP_S3_SECRET_KEY", env)
+            return real_run(args, label, capture=capture, env=env)
+        with patch.object(nx.shutil, "which", return_value="/fixture"), \
+             patch.object(nx, "run", side_effect=local_only):
+            nx.preflight(PROJECT, self.out, self.cert, self.key, fingerprint, self.repo, env)
+            self.assertTrue(calls)
+            for wrong_key, wrong_env in ((otherkey, env),
+                                        (self.key, env | {"NEXORA_BACKUP_KEY_PASSPHRASE": "wrong"})):
+                with self.assertRaises(nx.BackupError):
+                    nx.create_backup(PROJECT, self.out, self.cert, wrong_key,
+                                     fingerprint, self.repo, wrong_env)
+        self.assertEqual(list(self.out.iterdir()), [])
+
     def test_encryption_and_full_verification_with_fixtures(self):
         # Real OpenSSL crypto; all SQL and S3 operations synthetic.
         env = dict(os.environ, NEXORA_BACKUP_KEY_PASSPHRASE="fixture-only")
@@ -122,7 +156,10 @@ class BackupTests(unittest.TestCase):
              patch.object(nx, "run", side_effect=run_fixture), \
              contextlib.redirect_stdout(io.StringIO()):
             archive = nx.create_backup(PROJECT, self.out, self.cert, self.key, fingerprint, self.repo, env | self.env)
-        report = nx.verify_archive(archive, self.cert, self.key, env)
+        report = nx.verify_archive(archive, self.cert, self.key, env, expected_project=PROJECT)
+        with self.assertRaisesRegex(nx.BackupError, "outro projeto"):
+            nx.verify_archive(archive, self.cert, self.key, env,
+                              expected_project="z" * 20)
         self.assertEqual(report["files"], 5)
         self.assertEqual(report["buckets"], dict.fromkeys(BUCKETS, 1))
         self.assertEqual(report["project"], PROJECT)
