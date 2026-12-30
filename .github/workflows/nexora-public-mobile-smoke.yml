@@ -1,0 +1,30 @@
+name: Nexora public mobile smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/nexora-public-mobile-smoke.yml'
+      - 'tests/mobile-production-smoke.cjs'
+permissions:
+  contents: read
+concurrency:
+  group: nexora-public-mobile-smoke
+  cancel-in-progress: false
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install test-only browser dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nx-playwright" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/nx-playwright/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Check public production (no paid or signed-in operations)
+        run: NODE_PATH="$RUNNER_TEMP/nx-playwright/node_modules" node tests/mobile-production-smoke.cjs
