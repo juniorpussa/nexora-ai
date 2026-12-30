@@ -490,6 +490,9 @@
         state.session = null;
         state.user = null;
         state.credits = null;
+        state.isAdmin = false;
+        state.adminUsers = [];
+        state.ledger = [];
         renderTopBar();
       }
       return null;
@@ -805,7 +808,8 @@
 
   async function openAdminModal() {
     if (!state.session || !state.isAdmin) return;
-    await refreshProfileFromServer();
+    const profile = await refreshProfileFromServer();
+    if (!profile?.user?.is_admin || !state.session || !state.isAdmin) return;
     const opts = state.adminUsers
       .map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.email)} — ${escapeHtml(u.credits ?? 0)} créditos (${escapeHtml(u.plan_name || "Plano")})</option>`)
       .join("");
@@ -825,33 +829,65 @@
       </button>
     `);
 
-    document.getElementById("nxExecAdminSave").onclick = async () => {
-      const fb = document.getElementById("nxExecAdminFb");
-      const targetUserId = document.getElementById("nxExecAdminUser")?.value;
-      const amount = parseInt(document.getElementById("nxExecAdminAmt")?.value || "0", 10);
-      const planName = (document.getElementById("nxExecAdminPlan")?.value || "").trim();
-
-      if (!targetUserId || !amount) {
-        fb.innerHTML = `<div class="nx-alert-err">Selecione o cliente e informe a quantidade.</div>`;
+    const save = document.getElementById("nxExecAdminSave");
+    const fields = ["nxExecAdminUser", "nxExecAdminAmt", "nxExecAdminPlan"].map(id => document.getElementById(id));
+    const fb = document.getElementById("nxExecAdminFb");
+    let pending = null, busy = false;
+    // Preserve unresolved operation across modal reopen/reload. No credentials are stored.
+    const storageKey = "nxAdminCreditPending:" + state.user.id;
+    try {
+      pending = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+      if (pending) {
+        fields[0].value = pending.targetUserId;
+        fields[1].value = pending.amount;
+        fields[2].value = pending.planName;
+        fb.textContent = "Ajuste anterior não confirmado. Reenvie os mesmos dados para consultar sem duplicar.";
+      }
+    } catch (_) {}
+    const lockFields = value => fields.forEach(f => { f.disabled = value; });
+    if (pending) lockFields(true);
+    save.onclick = async () => {
+      if (busy || !state.session?.access_token || !state.isAdmin) return;
+      const targetUserId = fields[0].value;
+      const amount = Number(fields[1].value);
+      const planName = fields[2].value.trim();
+      if (!targetUserId || !Number.isSafeInteger(amount) || !amount || Math.abs(amount) > 2147483647 || planName.length > 120) {
+        fb.textContent = "Selecione o cliente e informe uma quantidade inteira válida.";
         return;
       }
-
-      fb.innerHTML = `<div class="nx-alert-ok">Atualizando saldo...</div>`;
-      const res = await fetch("/api/me", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${state.session.access_token}`,
-        },
-        body: JSON.stringify({ targetUserId, amount, planName, description: "Liberação pelo Painel Administrativo" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        fb.innerHTML = `<div class="nx-alert-err">${escapeHtml(data.error || "Erro ao salvar.")}</div>`;
-        return;
+      if (!pending) {
+        pending = { targetUserId, amount, planName, description: "Liberação pelo Painel Administrativo", requestId: crypto.randomUUID() };
+        try { sessionStorage.setItem(storageKey, JSON.stringify(pending)); }
+        catch (_) { pending = null; fb.textContent = "Armazenamento indisponível. Ajuste não enviado."; return; }
       }
-      await refreshProfileFromServer();
-      fb.innerHTML = `<div class="nx-alert-ok">Atualizado com sucesso! Novo saldo: ${escapeHtml(data.newBalance)} créditos.</div>`;
+      busy = true; save.disabled = true; lockFields(true);
+      fb.textContent = "Atualizando saldo...";
+      try {
+        const res = await fetch("/api/me", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.session.access_token}` },
+          body: JSON.stringify(pending),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok === true && Number.isInteger(data.newBalance)) {
+          sessionStorage.removeItem(storageKey); pending = null;
+          fields[1].value = "";
+          fb.textContent = "Ajuste confirmado. Saldo registrado: " + data.newBalance + " créditos.";
+          await refreshProfileFromServer().catch(() => {});
+        } else if ([400,403,404,409,413].includes(res.status) && typeof data.error === "string") {
+          // A definitive rejection means no new mutation occurred. Conflicts require inspection.
+          if (res.status !== 409 || !data.error.includes("Identificação")) {
+            sessionStorage.removeItem(storageKey); pending = null;
+          }
+          fb.textContent = data.error;
+        } else {
+          fb.textContent = "Ajuste ainda não confirmado. Clique novamente sem alterar os dados.";
+        }
+      } catch (_) {
+        fb.textContent = "Ajuste ainda não confirmado. Clique novamente sem alterar os dados.";
+      } finally {
+        busy = false; save.disabled = false; lockFields(Boolean(pending));
+      }
     };
   }
 
