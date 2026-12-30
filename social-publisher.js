@@ -496,6 +496,39 @@
       Object.assign(q,d.result);renderQueue();msg(d.result.error_message||"Status atualizado sem nova publicação.","ok");
     }).catch(function(e){msg(errMsg(e.code||e.message,e.message),"err");}).finally(function(){btn.disabled=false;});
   }
+  function providerReceipt(q){
+    var id=String(q.external_post_id||"");
+    return q.status==="published" && (q.platform==="youtube"?/^[A-Za-z0-9_-]{11}$/.test(id):["instagram","facebook"].indexOf(q.platform)>=0 && /^\d{1,30}(?:_\d{1,30})?$/.test(id));
+  }
+  var RECEIPT_LABELS={
+    public_confirmed:"Publicado público ✅",
+    nonpublic:"Localizado · não público",
+    found:"Localizado na rede · visibilidade não confirmada",
+    processing:"Processamento confirmado na rede",
+    provider_failed:"Falha informada pela rede",
+    not_confirmed:"Publicação não confirmada na consulta",
+    identity_unknown:"Conta da publicação não confirmada",
+    reauth_needed:"Verifique ou renove a conexão antes de consultar",
+    permission_needed:"A rede não autorizou a consulta",
+    unavailable:"Consulta indisponível · não reenviar"
+  };
+  function providerConsult(q,btn){
+    if(btn.disabled||q.receiptBusy||!providerReceipt(q))return;
+    var owner=libraryOwner();if(!owner)return;
+    btn.disabled=true;q.receiptBusy=true;
+    return api({action:"provider-post-receipt",postId:q.id}).then(function(d){
+      if(owner!==libraryOwner()||state.queue.indexOf(q)<0)return;
+      if(d.postId!==q.id||d.platform!==q.platform||!Object.prototype.hasOwnProperty.call(RECEIPT_LABELS,d.status))throw new Error("Consulta não confirmada");
+      q.receiptCheck=d.status;
+      msg(RECEIPT_LABELS[d.status],["public_confirmed","found","nonpublic","processing"].indexOf(d.status)>=0?"ok":"err");
+    }).catch(function(){
+      if(owner!==libraryOwner()||state.queue.indexOf(q)<0)return;
+      q.receiptCheck="unavailable";msg(RECEIPT_LABELS.unavailable,"err");
+    }).finally(function(){
+      q.receiptBusy=false;btn.disabled=false;
+      if(owner===libraryOwner()&&state.queue.indexOf(q)>=0)renderQueue();
+    });
+  }
   function submit(schedule) {
     if (state.busy) return;
     var plats = selected(), m = state.media;
@@ -574,7 +607,11 @@
       }
       var receipt=q.platform==="tiktok" && /^(?:tt-post:)?v_(?:pub|inbox)_/.test(q.external_post_id||"");
       if(receipt){var check=h("button",{type:"button",text:"Consultar status",onclick:function(){ttConsult(q,check);}});action.appendChild(check);}
+      var otherReceipt=providerReceipt(q);
+      if(otherReceipt){var confirm=h("button",{type:"button",text:"Consultar status",onclick:function(){providerConsult(q,confirm);}});confirm.disabled=!!q.receiptBusy;action.appendChild(confirm);}
       var label=q.status === "pending" && q.claimed_at ? "Em processamento" : L[q.status] || q.status;
+      if(otherReceipt)label=RECEIPT_LABELS[q.receiptCheck]||"Envio registrado · consultar status";
+      else if(q.status==="published" && q.platform!=="tiktok")label="Publicado · sem recibo consultável";
       if(/^nx-attempt:/.test(q.external_post_id||""))label="Revisão manual";
       if(receipt && q.status==="pending" && /Rascunho enviado/.test(q.error_message||""))label="Aguardando no TikTok";
       if(receipt && q.status==="published")label=/pública confirmada/.test(q.error_message||"")?"Publicado público ✅":/visibilidade pública/.test(q.error_message||"")?"Publicado · visibilidade não confirmada":"Envio registrado · consultar status";

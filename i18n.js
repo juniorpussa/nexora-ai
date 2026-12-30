@@ -1287,6 +1287,56 @@
     "Envío registrado · consultar estado"
   ],
   [
+    "Publicado · sem recibo consultável",
+    "Posted · no receipt available",
+    "Publicado · sin recibo consultable"
+  ],
+  [
+    "Localizado · não público",
+    "Found · not public",
+    "Localizado · no público"
+  ],
+  [
+    "Localizado na rede · visibilidade não confirmada",
+    "Found on platform · visibility not confirmed",
+    "Localizado en la red · visibilidad no confirmada"
+  ],
+  [
+    "Processamento confirmado na rede",
+    "Processing confirmed by platform",
+    "Procesamiento confirmado por la red"
+  ],
+  [
+    "Falha informada pela rede",
+    "Platform reported failure",
+    "Fallo informado por la red"
+  ],
+  [
+    "Publicação não confirmada na consulta",
+    "Post not confirmed by lookup",
+    "Publicación no confirmada en la consulta"
+  ],
+  [
+    "Conta da publicação não confirmada",
+    "Posting account not confirmed",
+    "Cuenta de publicación no confirmada"
+  ],
+  [
+    "Verifique ou renove a conexão antes de consultar",
+    "Verify or renew the connection before checking",
+    "Verifica o renueva la conexión antes de consultar"
+  ],
+  [
+    "A rede não autorizou a consulta",
+    "Platform did not authorize the lookup",
+    "La red no autorizó la consulta"
+  ],
+  [
+    "Consulta indisponível · não reenviar",
+    "Lookup unavailable · do not resend",
+    "Consulta no disponible · no reenviar"
+  ],
+  [
     "Consultar status",
     "Check status",
     "Consultar estado"

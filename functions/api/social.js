@@ -593,6 +593,53 @@ async function actTiktokStatus(env,user,body) {
   if(!Array.isArray(saved)||saved.length!==1||saved[0].id!==post.id||saved[0].status!==res.status)return fail("TIKTOK_CONSULTA_INDISPONIVEL",409,{message:"Motivo: fila alterada durante consulta; atualize sem reenviar."});
   return json({ok:true,result:saved[0]});
 }
+// Historic receipts: only look up a stored, authenticated user's successful submission.
+// Never publish, renew tokens, change the queue, or imply that a missing/private post failed.
+async function actProviderReceipt(env,user,body) {
+  if(!UUID_RX.test(String(body.postId||"")))return fail("ID_INVALIDO",400);
+  const q=await fetch(sbUrl(env,"scheduled_posts?id=eq."+body.postId+"&user_id=eq."+user.id+"&select=id,user_id,platform,media_type,status,external_post_id&limit=1"),{headers:sbH(env),signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  if(!q?.ok)return fail("CONSULTA_INDISPONIVEL",503);
+  const rows=await q.json().catch(()=>null),post=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+  if(!post||post.id!==body.postId||post.user_id!==user.id||post.status!=="published"||!["youtube","instagram","facebook"].includes(post.platform))return fail("SEM_RECIBO",404);
+  const id=String(post.external_post_id||""), platform=post.platform;
+  if(!(platform==="youtube"?/^[A-Za-z0-9_-]{11}$/.test(id):/^\d{1,30}(?:_\d{1,30})?$/.test(id)))return fail("SEM_RECIBO",404);
+  const result=(status)=>json({ok:true,postId:post.id,platform,status,checkedAt:new Date().toISOString()});
+  const conn=await loadConn(env,user.id,platform);
+  if(!conn||conn.user_id!==user.id||conn.platform!==platform||!conn.access_token||!conn.account_id||needsRenewal(conn))return result("reauth_needed");
+  if(platform==="youtube"&&conn.account_id===YOUTUBE_PLACEHOLDER)return result("identity_unknown");
+  try {
+    const u=platform==="youtube"
+      ? new URL("https://youtube.googleapis.com/youtube/v3/videos")
+      : new URL(GRAPH+"/"+encodeURIComponent(id));
+    if(platform==="youtube"){u.searchParams.set("id",id);u.searchParams.set("part","snippet,status");u.searchParams.set("fields","items(id,snippet/channelId,status(uploadStatus,privacyStatus))");}
+    else {
+      u.searchParams.set("fields",platform==="instagram"?"id,owner":"id,from,created_time");
+      if(String(env.META_APP_SECRET||"").trim())u.searchParams.set("appsecret_proof",await metaProof(String(env.META_APP_SECRET).trim(),conn.access_token));
+    }
+    const r=await fetch(u.toString(),{method:"GET",headers:{Authorization:"Bearer "+conn.access_token},signal:AbortSignal.timeout(15000),redirect:"manual"});
+    const d=await r.json().catch(()=>null);
+    const code=String(d?.error?.code||"");
+    if(r.status===401||code==="190")return result("reauth_needed");
+    if(r.status===403||["10","200"].includes(code))return result("permission_needed");
+    if(!r.ok||!d||d.error)return result("unavailable");
+    if(platform==="youtube"){
+      const item=Array.isArray(d.items)?d.items.find(x=>x?.id===id):null;
+      if(!item)return result("not_confirmed");
+      if(item.snippet?.channelId!==conn.account_id)return result("identity_unknown");
+      const upload=item.status?.uploadStatus,privacy=item.status?.privacyStatus;
+      if(["deleted","failed","rejected"].includes(upload))return result("provider_failed");
+      if(upload==="uploaded")return result("processing");
+      if(upload!=="processed")return result("found");
+      return result(privacy==="public"?"public_confirmed":["private","unlisted"].includes(privacy)?"nonpublic":"found");
+    }
+    if(String(d.id||"")!==id)return result("not_confirmed");
+    const owner=platform==="instagram"?d.owner?.id:d.from?.id;
+    if(String(owner||"")!==String(conn.account_id))return result("identity_unknown");
+    // A successful lookup verifies that the object exists under the current identity.
+    // Meta's object read alone does not establish public audience or feed visibility.
+    return result("found");
+  }catch(_){return result("unavailable");}
+}
 async function actStatus(env, user) {
   const [c, q] = await Promise.all([
     fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&select=platform,account_name,status,expires_at`), { headers: sbH(env) }).catch(() => null),
@@ -946,7 +993,7 @@ async function handle({ request, env }) {
   }
   const action = String(body?.action || "");
   if (action === "cron-dispatch" || action === "run-scheduled") return actCron(env, request);
-  if (!["status", "verify-connections", "renew-connections", "repair-youtube-identity", "tiktok-creator", "tiktok-post-status", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
+  if (!["status", "verify-connections", "renew-connections", "repair-youtube-identity", "tiktok-creator", "tiktok-post-status", "provider-post-receipt", "oauth-start", "disconnect", "publish-or-schedule", "schedule-batch", "cancel-scheduled", "run-due"].includes(action)) return fail("ACAO_INVALIDA", 400);
   try {
     const user = await authUser(env, request);
     if (!user) return fail("NAO_AUTENTICADO", 401);
@@ -954,6 +1001,7 @@ async function handle({ request, env }) {
     if (action === "status") return await actStatus(env, user);
     if (action === "tiktok-creator") return await actTiktokCreator(env,user);
     if (action === "tiktok-post-status") return await actTiktokStatus(env,user,body);
+    if (action === "provider-post-receipt") return await actProviderReceipt(env,user,body);
     if (action === "verify-connections") return await actVerifyConnections(env, user);
     if (action === "renew-connections") return await actRenewConnections(env,user,body);
     if (action === "repair-youtube-identity") return await actRepairYouTubeIdentity(env,user,body);
