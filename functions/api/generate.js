@@ -18,6 +18,7 @@
 
 import { generatedMediaProxy } from "../_lib/generated-media-proxy.js";
 import { deductGenerationCredits, refundGenerationCredits, pendingRefund, refundResponse, ambiguousProviderResult } from "../_lib/generation-credit-receipt.js";
+import { NX_ECO_VIDEO, NX_ECO_VIDEO_CAP, NX_ECO_VOICE_CAP, NX_ECO_TOTAL, NX_ECO_SECONDS, NX_ECO_RESOLUTION, blockedLegacyVideo, quoteEconomy, economyBudgetSummary } from "../_lib/economy-budget.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
 const NEXORA_HOOK_CTA_ENFORCED_V3 =
@@ -3129,32 +3130,8 @@ async function auditVideoPillars(body, falKey) {
 
 
 function budgetSummary(env) {
-  const cfg = getRuntimeConfig(env);
-  const perDuration = {};
-  const engineModel = VIDEO_ENGINE_CHAINS[cfg.videoEngine][0];
-  for (const d of [10, 15, 20, 30]) {
-    const plan = planClip(d, cfg, engineModel, clipSecondsForModel(engineModel, {}, d));
-    perDuration[`${d}s`] = {
-      model: plan.model,
-      clips: plan.clipsNeeded,
-      estClipsUsd: plan.totalClipsUsd,
-      estClipsBrl: plan.totalClipsBrl,
-      estVideoBrl: plan.estVideoBrl,
-      budgetBrl: plan.budgetBrl,
-      fits: plan.fits,
-    };
-  }
-  return {
-    videoEngine: cfg.videoEngine,
-    lockedModel: engineModel,
-    fallbackChain: VIDEO_ENGINE_CHAINS[cfg.videoEngine],
-    resolution: cfg.resolution,
-    usdToBrl: cfg.usdToBrl,
-    budgetBrl10s: cfg.budgetBrl10s,
-    budgetBrl30s: cfg.budgetBrl30s,
-    enforceBudget: cfg.enforceBudget,
-    perDuration,
-  };
+  // Report the actual enabled production path, not the disabled legacy engine.
+  return economyBudgetSummary(getRuntimeConfig(env).usdToBrl);
 }
 
 // ============================================================================
@@ -4984,8 +4961,8 @@ export async function onRequestGet(context) {
     return jsonResponse({
       ok: true,
       creditReceiptVersion: 1,
-      defaultClipModel: DEFAULT_CLIP_MODEL,
-      clipModels: Object.keys(CLIP_MODEL_TIERS),
+      defaultClipModel: NX_ECO_VIDEO,
+      clipModels: [NX_ECO_VIDEO],
       clipBudget: budgetSummary(context.env),
       ...listarOpcoesInterface(),
     });
@@ -6126,16 +6103,14 @@ async function handleV5Action(action, body, ctx) {
 }
 
 
-// NX_ECO_060 — one video and one paid voice per confirmed run, no automatic paid retries.
-// A quote is an estimate, not a provider price lock. Reserves: video $0.50, voice $0.10.
-const NX_ECO_VIDEO = "minimax/h3-max-turbo/image-to-video";
-const NX_ECO_TOTAL = 0.60;
+// NX_ECO_040 — one $0.40-capped video and one separately quoted paid voice per run.
+// Server validates the exact current account quote; no automatic paid retries.
 async function nxEcoPayloads(body) {
   const image = String(body.image || "");
   if (!/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(image) || image.length > 3500000) throw Error("Envie uma foto JPEG preparada de um único produto.");
   const product = String(body.productName || "").trim().slice(0,120);
   if (!product) throw Error("Informe o produto.");
-  if (Number(body.durationSec) !== 10) throw Error("O orçamento de US$ 0,60 é exclusivo do vídeo de 10 segundos.");
+  if (Number(body.durationSec) !== NX_ECO_SECONDS) throw Error("O motor econômico está disponível exclusivamente para vídeos de 10 segundos.");
   const desc = String(body.description || "").trim().slice(0,300);
   const script = String(body.text || "").trim();
   if (!script || script.length > 250) throw Error("Roteiro obrigatório, máximo 250 caracteres em 10s.");
@@ -6147,7 +6122,7 @@ async function nxEcoPayloads(body) {
   const customVoiceId="";
   const gender=String(body.gender||"male");
   if (/^(pf_|pm_|af_|am_|ef_|em_|kokoro)/i.test(voiceIdRaw)) throw Error("Selecione uma voz paga do catálogo ElevenLabs ou MiniMax.");
-  const video={image_url:image,duration:10,resolution:"768P",generate_audio:false,enable_safety_checker:true,prompt_expansion_mode:"fast",
+  const video={image_url:image,duration:NX_ECO_SECONDS,resolution:NX_ECO_RESOLUTION,generate_audio:false,enable_safety_checker:true,prompt_expansion_mode:"fast",
     prompt:"Create a premium vertical 9:16 product advertisement, 10 seconds. Product: "+product+". Verified description: "+desc+". Keep the original product identical to reference, accurate shape, material, colors, markings and proportions. Six varied real cinematic shots with five clear hard cuts, restrained push-ins, close texture, final hero product. Natural motion, no static slides, no invented features, no repeated shot, no on-screen text or captions, no logos added, no audio. Maintain safe lower-center space for subtitles."};
   const ELEVEN_MAP = {
         roger: "Roger", brian: "Brian", charlie: "Charlie", liam: "Liam",
@@ -6191,20 +6166,7 @@ async function nxEcoPayloads(body) {
   return {video:{endpoint_id:NX_ECO_VIDEO,input:video},voice:{endpoint_id:voiceEndpoint,input:voice},textClean};
 }
 async function nxEcoQuote(items,key){
-  const response=await fetch("https://api.fal.ai/v1/models/pricing/estimate?expand=account_pricing",{
-    method:"POST",headers:{Authorization:"Key "+key,"Content-Type":"application/json"},body:JSON.stringify({items}),signal:AbortSignal.timeout(12000)});
-  const q=await response.json().catch(()=>null);
-  if(!response.ok||!q||q.status!=="complete"||q.currency!=="USD"||!Array.isArray(q.items)||q.items.length!==items.length)throw Error("Cotação exata indisponível. Nenhuma geração iniciada.");
-  const prices=items.map(item=>{
-    const v=q.items.find(z=>z.endpoint_id===item.endpoint_id);
-    if(!v||v.status!=="complete"||v.cost_total===null||v.cost_total===undefined||v.cost_total==="")throw Error("Cotação incompleta. Nenhuma geração iniciada.");
-    const n=Number(v.cost_total);
-    const cap=item.endpoint_id===NX_ECO_VIDEO?0.46:0.06;
-    if(!Number.isFinite(n)||n<0||n>cap+1e-9)throw Error("Cotação acima da margem de segurança: US$ "+String(v.cost_total)+". Nenhuma geração iniciada.");
-    return n;
-  });
-  if(prices.reduce((a,b)=>a+b,0)>NX_ECO_TOTAL)throw Error("Teto de produção excedido.");
-  return prices;
+  return quoteEconomy(items,key);
 }
 // NX_ECO_RECOVERY: authenticated, read-only, no generation/debit/refund.
 async function nxEcoHistory(body,{env,falKey,user}){
@@ -6261,7 +6223,7 @@ async function nxEcoAction(action,body,{env,falKey,user}){
     const p=await nxEcoPayloads(body);
     if(action==="nx_economy_quote"){
       const prices=await nxEcoQuote(body.reuseVoice===true?[p.video]:[p.video,p.voice],falKey);
-      return jsonResponse({ok:true,video:prices[0],voice:prices[1]||0,total:prices.reduce((a,b)=>a+b,0),cap:NX_ECO_TOTAL,narrationText:p.textClean,creditCost:body.reuseVoice===true?3:4});
+      return jsonResponse({ok:true,video:prices[0],voice:prices[1]||0,total:Number(prices.reduce((a,b)=>a+b,0).toFixed(9)),cap:NX_ECO_TOTAL,videoCap:NX_ECO_VIDEO_CAP,voiceCap:NX_ECO_VOICE_CAP,narrationText:p.textClean,creditCost:body.reuseVoice===true?3:4});
     }
     const runId=String(body.runId||"");
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(runId))return fail("Identificação da produção inválida.");
@@ -6293,7 +6255,7 @@ async function nxEcoAction(action,body,{env,falKey,user}){
     if(reservation.charged!==amount)return fail("Reserva financeira inconsistente. Nenhuma nova chamada paga.");
     // Exactly one POST. On timeout or ambiguity keep reservation; never retry blindly.
     let response;
-    try{response=await fetch(FAL_QUEUE_BASE+"/"+item.endpoint_id,{method:"POST",headers:{Authorization:"Key "+falKey,"Content-Type":"application/json"},body:JSON.stringify(item.input),signal:AbortSignal.timeout(25000)});}
+    try{response=await fetch(FAL_QUEUE_BASE+"/"+item.endpoint_id,{method:"POST",redirect:"error",headers:{Authorization:"Key "+falKey,"Content-Type":"application/json"},body:JSON.stringify(item.input),signal:AbortSignal.timeout(25000)});}
     catch(e){return fail("Envio sem confirmação do provedor. Reserva mantida; não gere novamente.","NX_ECO_UNCERTAIN",502);}
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
@@ -6341,8 +6303,8 @@ export async function onRequestPost(context) {
       return jsonResponse({
         ok: true,
         creditReceiptVersion: 1,
-        defaultClipModel: DEFAULT_CLIP_MODEL,
-        clipModels: Object.keys(CLIP_MODEL_TIERS),
+        defaultClipModel: NX_ECO_VIDEO,
+        clipModels: [NX_ECO_VIDEO],
         clipBudget: budgetSummary(env),
         ...listarOpcoesInterface(),
       });
@@ -6367,7 +6329,7 @@ export async function onRequestPost(context) {
         const pacote = sanitizeScriptFieldsDeep(gerarPacoteMultiContas(opcoes, quantidade));
         return jsonResponse({
           ok: true,
-          defaultClipModel: DEFAULT_CLIP_MODEL,
+          defaultClipModel: NX_ECO_VIDEO,
           pacote,
           selecao: pacote[0],
         });
@@ -6375,7 +6337,7 @@ export async function onRequestPost(context) {
       const selecao = sanitizeScriptFieldsDeep(selecionarMelhorPrompt(opcoes));
       return jsonResponse({
         ok: true,
-        defaultClipModel: DEFAULT_CLIP_MODEL,
+        defaultClipModel: NX_ECO_VIDEO,
         selecao,
       });
     }
@@ -6417,7 +6379,7 @@ export async function onRequestPost(context) {
 
     if (action === "nx_economy_history") return nxEcoHistory(body,{env,falKey,user});
     if (action === "nx_economy_quote" || action === "nx_economy_clip" || action === "nx_economy_voice") return nxEcoAction(action,body,{env,falKey,user});
-    if (["v5_step","submit_clip","homolog_step"].includes(action)) return jsonResponse({error:"Motor legado bloqueado pelo teto de US$ 0,60. Use a produção econômica de 10 segundos ou importe vídeo existente.",code:"NX_ECO_LEGACY_BLOCKED",charged:0},402);
+    if (blockedLegacyVideo(action)) return jsonResponse({error:"Motor legado bloqueado pelo teto de US$ 0,40 da base de vídeo. Use a produção econômica de 10 segundos ou importe vídeo existente.",code:"NX_ECO_LEGACY_BLOCKED",charged:0},402);
     if (String(body.clientRun||"").startsWith("eco:")) return jsonResponse({error:"Registro financeiro reservado ao motor econômico.",charged:0},403);
     const resolvedImageList = extractImageInputList(body);
     const resolvedImageUrl = resolvedImageList[0] || "";
