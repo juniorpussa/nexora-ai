@@ -1,0 +1,30 @@
+# Commercial release gates — 2026-12-30
+
+Production remains available on https://nexora-ai-czd.pages.dev/. Do not restart or redesign the application. Checkout remains intentionally unavailable until commercial release gates are resolved.
+
+## Completed and evidence
+- English and Spanish real 10-second exports using existing assets and voices, no paid regeneration: H.264 1080×1920, 30 fps, 300 frames, AAC stereo 48 kHz; integrated loudness -16.1 LUFS, peak -1.9 dBTP for each. Visual sample and transcript validated; full subjective listening and complete new paid generation not claimed.
+- Four social account identities checked. Autonomous scheduled TikTok *draft* dispatched and receipt confirmed. Public Direct Post general audit still unconfirmed; do not confuse a private account receipt/draft with approval.
+- Atomic admin credit adjustment and permission hardening (PR #15); sole administrative owner verified; protected server-role credit operations and test rollback confirmed. Password-leak protection and backup readiness remain separate.
+- Password recovery prepared and disabled by default (PR #16). Site URL now production. No real recovery email delivered.
+- Native file sharing as optional addition to final MP4 download (PR #17, ae591f8a0a0463236f68bfb3496926511adc3d90). Production HTML references nexora-file-share.js?v=1; 7 isolated tests validate file, support, cancellation, error and concurrency. Physical device not yet tested.
+- Regional price smoke checks: nine configured packages exceed the existing stress margin floor (20%). These are modeled costs, not live foreign exchange, tax calculations or guaranteed profits. Checkout GET states unavailable and POST rejects with 503 without payment/network invocation. Preserve hold until real checkout/webhook homologation.
+
+## Blocking readiness checks
+1. **Transactional email and domain**: choose an exclusive studio hostname and a verified sending domain (do not overwrite the existing catalogue at nexora.jcaatacadista.com.br). Cloudflare signed-in administration access unavailable in this session. Attach hostname in Pages first, configure confirmed DNS records, verify HTTPS, then update authenticated redirect allowlists, provider callbacks and TikTok URL property. Set up a dedicated SMTP service with verified sender; Zoho Mail's ordinary mailbox is not suitable for automated transactional traffic under its usage policy. Validate real external message delivery, 6-digit recovery, expiry, recovery abuse limits and account isolation before setting PASSWORD_RECOVERY_ENABLED=true. Do not force email confirmation before delivery is verified. See password-recovery-launch.md.
+2. **Mobile**: real Android Chrome and iOS Safari or authorized mobile-device environment. Validate authentication, language selection, navigation, local upload, narration/legends, existing-asset export/download/native share (where supported), library reuse and publish/schedule configuration. Avoid repeat paid synthesis. Verify filenames and ability to reopen final video on device; desktop browser and mocked tests are not mobile homologation.
+3. **Social**: verify final TikTok Developer review in authenticated portal or official notification. Leave submitted review intact. Validate user-selected public/private post and status by actual provider receipt for each platform; no duplicated public posts. Existing scheduled draft example is evidence only for that path.
+4. **Privacy & terms**: current privacy notice mentions account, credits and social publishing, but does not adequately describe content uploads, prompts, AI processing, recipients and retention. Inventory actual storage, AI/API providers, cross-border transfers, deletion/backup behavior, account identity, payment data and contact. Verify operator's legal identity, applicable legal bases, retention and deletion, rights operationally supported, and contractual/vendor safeguards. Publish accurate versions in PT/EN/ES after verification and qualified legal review; do not invent operator registration, retention times, authorization, guarantees or statutory remedies. Review actual commercial-use and redistribution scope for built-in soundtrack/SFX catalogue; user-authorized assets do not automatically establish every track's rights. Review proposed terms/credit refunds, conditions and support against actual technical behavior, applicable consumer rules and launch territories.
+5. **Security and operations**: confirm backup/restoration procedure, password-leak protection and abuse/rate controls, account isolation, secure credential rotation, incident handling, production monitoring and rollback. Do not treat unit tests as proof of universal security or regulatory compliance.
+6. **Checkout last**: determine actual merchant entity, supported countries/currencies, payment methods, provider account verification and tax treatment; validate payment/FX/tax fees against launch-economics.js assumptions. Implement regional server-side allowlisted package/currency, authenticated checkout, unique request id/idempotency, signed webhook verification, amount/currency/payment-state validation, unique transaction credit ledger, duplicate event, refund, chargeback, cancellation and reconciliation. Test exclusively in provider test mode until approved; verify failure does not credit user. Do not enable live checkout or create charges before other launch gates and payment test completion.
+
+References:
+- Supabase custom SMTP: https://supabase.com/docs/guides/auth/auth-smtp
+- Cloudflare Pages custom domains: https://developers.cloudflare.com/pages/configuration/custom-domains/
+- Zoho Mail acceptable usage: https://www.zoho.com/mail/help/usage-policy.html
+- Native file sharing: https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share
+- ANPD rights: https://www.gov.br/anpd/pt-br/assuntos/titular-de-dados
+- GDPR Art. 13: https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/
+- Stripe Checkout fulfillment: https://docs.stripe.com/checkout/fulfillment
+
+No new paid generation, transactions, DNS alteration, or new subscription for this audit.
