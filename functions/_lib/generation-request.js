@@ -5,6 +5,10 @@ import { readBoundedBody } from "./bounded-body.js";
 export const PUBLIC_GENERATION_BYTES = 256 * 1024;
 export const PRIVATE_GENERATION_BYTES = 32 * 1024 * 1024;
 
+export function generationRequestLimits() {
+  return { version: 1, publicMaxBytes: PUBLIC_GENERATION_BYTES, authenticatedMaxBytes: PRIVATE_GENERATION_BYTES };
+}
+
 export async function readGenerationJson(request, authenticated) {
   const max = authenticated === true ? PRIVATE_GENERATION_BYTES : PUBLIC_GENERATION_BYTES;
   try {
