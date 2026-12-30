@@ -17,6 +17,7 @@
 } from "./prompts-database.js";
 
 import { generatedMediaProxy } from "../_lib/generated-media-proxy.js";
+import { deductGenerationCredits, refundGenerationCredits, pendingRefund, refundResponse, ambiguousProviderResult } from "../_lib/generation-credit-receipt.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
 const NEXORA_HOOK_CTA_ENFORCED_V3 =
@@ -4982,6 +4983,7 @@ export async function onRequestGet(context) {
   if (actionParam === "get_options" || actionParam === "catalog" || actionParam === "list_options") {
     return jsonResponse({
       ok: true,
+      creditReceiptVersion: 1,
       defaultClipModel: DEFAULT_CLIP_MODEL,
       clipModels: Object.keys(CLIP_MODEL_TIERS),
       clipBudget: budgetSummary(context.env),
@@ -5106,86 +5108,6 @@ async function getAuthenticatedUser(env, accessToken) {
   if (!res.ok) return null;
   const user = await res.json();
   return user && user.id ? user : null;
-}
-
-async function deductUserCredits(env, userId, amount, task, description) {
-  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/deduct_credits`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-    },
-    body: JSON.stringify({
-      p_user_id: userId,
-      p_amount: amount,
-      p_task: task,
-      p_description: description,
-      p_reference_id: `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    }),
-  });
-
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error("Erro ao validar saldo de créditos: " + txt);
-  }
-
-  const data = await res.json();
-  const row = Array.isArray(data) ? data[0] : data;
-  const rawBalance = row?.new_balance ?? row?.remaining_credits ?? row?.credits ?? 0;
-  return {
-    ok: Boolean(row?.ok),
-    newBalance: Number(rawBalance),
-  };
-}
-
-async function refundUserCredits(env, userId, amount, task, reason) {
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !userId || amount <= 0) return;
-  try {
-    const rpcRes = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/add_credits`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-      },
-      body: JSON.stringify({
-        p_user_id: userId,
-        p_amount: amount,
-        p_task: `${task}_refund`,
-        p_description: `Estorno automático: ${reason}`,
-        p_reference_id: `ref_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      }),
-    });
-
-    if (!rpcRes.ok) {
-      const getRes = await fetch(
-        `${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=credits`,
-        {
-          headers: {
-            apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-            Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-          },
-        }
-      );
-      if (getRes.ok) {
-        const rows = await getRes.json();
-        const cur = Number(rows?.[0]?.credits ?? 0);
-        await fetch(
-          `${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`,
-          {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-            },
-            body: JSON.stringify({ credits: cur + amount }),
-          }
-        );
-      }
-    }
-  } catch (_) {}
 }
 
 async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
@@ -6153,12 +6075,14 @@ async function handleV5Action(action, body, ctx) {
     const why = usd.why === "persist" ? "Controle financeiro indisponível (não foi possível registrar a reserva); nenhuma chamada paga foi feita." : `Orçamento autorizado esgotado: gasto estimado US$ ${usd.spentPool.toFixed(2)} (pool US$ ${usd.cfg.pool || "—"}; por produção US$ ${usd.cfg.run || "—"}) + passo ${step} US$ ${usd.cost.toFixed(2)}. Nenhuma chamada paga foi feita.`;
     return jsonResponse({ error: why, code: "V5_USD_BUDGET", usd: { spentPool: usd.spentPool ?? null, spentRun: usd.spentRun ?? null, cap: usd.cfg.pool || null, capRun: usd.cfg.run || null } }, 402);
   }
-  let debited = 0;
+  let debited = 0, debit = null;
   if (creditCost > 0) {
-    const debit = await deductUserCredits(env, user.id, creditCost, "v5_" + base, "Comercial V5.0 (" + base + ")");
+    debit = await deductGenerationCredits(env, user.id, creditCost, "v5_" + base, "Comercial V5.0 (" + base + ")");
+    if (debit.unconfirmed) { if (usd.release) await usd.release(); return jsonResponse({ error: "Débito não confirmado. Nenhuma geração foi iniciada; consulte seu histórico.", code: "CREDIT_DEBIT_UNCONFIRMED", creditReference: debit.reference }, 503); }
     if (!debit.ok) { if (usd.release) await usd.release(); return jsonResponse({ error: "Seus créditos acabaram! Recarregue seu saldo ou assine um plano para continuar gerando.", code: "INSUFFICIENT_CREDITS", credits: debit.newBalance }, 402); }
     debited = creditCost;
   }
+  let providerStarted = false;
   try {
     if (base === "video_b1") {
       const [f, l] = await Promise.all([homologHostImage(falKey, homologImg(body.firstFrameUrl)), homologHostImage(falKey, homologImg(body.lastFrameUrl))]);
@@ -6171,13 +6095,15 @@ async function handleV5Action(action, body, ctx) {
       endpoint = CLIP_MODEL_KLING26_PRO;
       payload = { prompt: base === "video_b2" ? P.video_b2 : base === "video_bp" ? P.video_bp : P.video_b3, start_image_url: await homologHostImage(falKey, homologImg(body.imageUrl)), duration: "5", generate_audio: false, negative_prompt: base === "video_b2" ? (isDemoScene ? V5_NEG_DEMO : V5_NEG_ACTION) : (base === "video_bp" || base === "video_b3") ? V5_NEG_PRODUCT_EXTRA + V5_NEG_HERO : V5_NEG_HERO };
     }
+    providerStarted = true;
     const up = await falFetch(endpoint, falKey, "POST", payload);
     if (!up || !up.ok) {
-      if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Falha ao iniciar passo V5.0");
-      if (usd.release) await usd.release(); // v8.1: não chegou a cobrar na fal — libera a reserva
       const errMsg = formatFalError(up?.data, "Falha ao iniciar passo do comercial V5.0.");
       const bal = isFalBalanceExhausted(up?.data);
-      return jsonResponse({ error: `${errMsg} [HTTP ${Number(up?.status || 0)}]`, code: bal ? "FAL_BALANCE_EXHAUSTED" : "V5_UPSTREAM", refunded: debited > 0 }, bal ? 503 : 502);
+      const uncertain = !bal && ambiguousProviderResult(up);
+      const refund = uncertain ? pendingRefund(debit) : await refundGenerationCredits(env,user.id,debit);
+      if (!uncertain && usd.release) await usd.release();
+      return jsonResponse(refundResponse(refund,{ error: `${errMsg} [HTTP ${Number(up?.status || 0)}]`, code: bal ? "FAL_BALANCE_EXHAUSTED" : "V5_UPSTREAM" }), bal ? 503 : 502);
     }
     const upData = up.data || {};
     const statusUrl = normalizeFalQueueUrl(upData.status_url || upData.statusUrl) || buildQueueUrlFromRequestId(endpoint, upData.request_id || upData.requestId);
@@ -6193,9 +6119,9 @@ async function handleV5Action(action, body, ctx) {
       ...(isVideo ? { regenToken: await signRegenToken(env, user.id, regenKey) } : {}),
     });
   } catch (e) {
-    if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Erro inesperado V5.0");
-    if (usd.release) await usd.release();
-    return jsonResponse({ error: "Falha ao iniciar passo do comercial V5.0: " + String(e && e.message || e).slice(0, 200), code: "V5_ERROR", refunded: debited > 0 }, 502);
+    const refund = providerStarted ? pendingRefund(debit) : await refundGenerationCredits(env,user.id,debit);
+    if (!providerStarted && usd.release) await usd.release();
+    return jsonResponse(refundResponse(refund,{ error: "Falha ao iniciar passo do comercial V5.0.", code: "V5_ERROR" }), 502);
   }
 }
 
@@ -6391,6 +6317,7 @@ async function nxEcoAction(action,body,{env,falKey,user}){
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  let requestDebit = null;
 
   try {
     configureTrademarkExtras(env);
@@ -6413,6 +6340,7 @@ export async function onRequestPost(context) {
     if (action === "get_options") {
       return jsonResponse({
         ok: true,
+        creditReceiptVersion: 1,
         defaultClipModel: DEFAULT_CLIP_MODEL,
         clipModels: Object.keys(CLIP_MODEL_TIERS),
         clipBudget: budgetSummary(env),
@@ -6944,7 +6872,9 @@ export async function onRequestPost(context) {
 
     let debit = { ok: true, newBalance: null };
     if (creditCost > 0) {
-      debit = await deductUserCredits(env, user.id, creditCost, action, actionDesc);
+      debit = await deductGenerationCredits(env, user.id, creditCost, action, actionDesc);
+      requestDebit = debit;
+      if (debit.unconfirmed) return jsonResponse({ error: "Débito não confirmado. Nenhuma geração foi iniciada; consulte seu histórico.", code: "CREDIT_DEBIT_UNCONFIRMED", creditReference: debit.reference }, 503);
       if (!debit.ok) {
         return jsonResponse({
           error: "Seus créditos acabaram! Recarregue seu saldo ou assine um plano para continuar gerando.",
@@ -7133,26 +7063,21 @@ export async function onRequestPost(context) {
         sceneMeta.engineChain = tried;
     const hitFalBalance = !upstream?.ok && (isFalBalanceExhausted(upstream?.data) || tried.some((x) => x.balanceExhausted));
     if (hitFalBalance) {
-      if (creditCost > 0) {
-        try { await refundUserCredits(env, user.id, creditCost, action, `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}`); } catch {}
-      }
-      return jsonResponse({
+      const refund = await refundGenerationCredits(env,user.id,debit);
+      return jsonResponse(refundResponse(refund,{
         error: `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}`,
         code: "FAL_BALANCE_EXHAUSTED",
         billingUrl: FAL_BALANCE_BILLING_URL,
-        refunded: creditCost > 0,
         sceneMeta,
-      }, 503);
+      }), 503);
     }
     if ((isSceneKeyframe || isHeroPng) && (!upstream || !upstream.ok)) {
       const directImg = isHeroPng
         ? ((Array.isArray(editImgs) && editImgs[0]) || resolvedImageUrl || "")
         : ((Array.isArray(editImgs) && editImgs[editImgs.length - 1]) || resolvedImageUrl || "");
       if (directImg && !(isHeroPng && body.strictSingleUnitRequired === true)) {
-        if (isHeroPng && creditCost > 0) {
-          try { await refundUserCredits(env, user.id, creditCost, action, "Fallback automático Hero PNG (foto original mantida)"); } catch {}
-        }
-        return jsonResponse({ ok: true, imageUrl: directImg, directPassthrough: true, heroFallback: isHeroPng, sceneMeta });
+        const refund = isHeroPng ? (ambiguousProviderResult(upstream) ? pendingRefund(debit) : await refundGenerationCredits(env,user.id,debit)) : {};
+        return jsonResponse(refundResponse(refund,{ ok: true, imageUrl: directImg, directPassthrough: true, heroFallback: isHeroPng, sceneMeta }));
       }
     }
 
@@ -7210,11 +7135,8 @@ export async function onRequestPost(context) {
       // 1) Costura: último frame do clipe anterior, ou imagem-base (stitchMode "reanchor")
       const stitch = await resolveClipSourceImage(body, falKey, resolvedImageUrl);
       if (!stitch.imageUrl) {
-        if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Imagem inicial ausente");
-        return jsonResponse({
-          error: "Envie a imagem da cena (ou o clipe anterior) para gerar o vídeo.",
-          refunded: creditCost > 0,
-        }, 400);
+        const refund = await refundGenerationCredits(env,user.id,debit);
+        return jsonResponse(refundResponse(refund,{ error: "Envie a imagem da cena (ou o clipe anterior) para gerar o vídeo." }), 400);
       }
 
       // V104: pipeline 100% Veo 3.1 (lite → fast). Prompt = Arquitetura Modular de 6 Blocos; sem motores/prompt legados.
@@ -7536,8 +7458,8 @@ export async function onRequestPost(context) {
       const audioMime = String(body.mimeType || "audio/wav").trim();
       const audioDataUrl = rawAudioUrl || (rawAudioB64 ? `data:${audioMime};base64,${rawAudioB64}` : "");
       if (!audioDataUrl) {
-        if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Áudio de referência ausente");
-        return jsonResponse({ error: "Envie um áudio de referência para clonar a voz." }, 400);
+        const refund = await refundGenerationCredits(env,user.id,debit);
+        return jsonResponse(refundResponse(refund,{ error: "Envie um áudio de referência para clonar a voz." }), 400);
       }
       upstream = await falFetch(usedEndpoint, falKey, "POST", {
         audio_url: audioDataUrl,
@@ -7551,11 +7473,8 @@ export async function onRequestPost(context) {
       // PT-BR: pipeline original (claims + unidades por extenso). EN/ES: só remove marcas e normaliza espaços (os roteiros EN/ES já saem do motor AIDA sem alegações; unidades em PT não se aplicam).
       const textClean = (ttsLang === "pt" ? expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text, { specs: body.specsSummary || "" })) : String(brandScan.text).replace(/\s+/g, " ").trim()).slice(0, 800);
       if (!textClean) {
-        if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Texto vazio após remover marcas");
-        return jsonResponse({
-          error: "O roteiro ficou vazio após remover marcas registradas. Descreva o produto com termos genéricos.",
-          refunded: creditCost > 0,
-        }, 400);
+        const refund = await refundGenerationCredits(env,user.id,debit);
+        return jsonResponse(refundResponse(refund,{ error: "O roteiro ficou vazio após remover marcas registradas. Descreva o produto com termos genéricos." }), 400);
       }
       ttsMeta = { narrationText: textClean, brandsRemoved: brandScan.removed, timing: NX_VOICE_TIMING };
 
@@ -7650,8 +7569,8 @@ export async function onRequestPost(context) {
       usedEndpoint = "fal-ai/whisper";
       const audioUrl = String(body.audio_url || body.audioUrl || "").trim();
       if (!audioUrl) {
-        if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Áudio ausente para legendas");
-        return jsonResponse({ error: "Áudio não encontrado para gerar legendas." }, 400);
+        const refund = await refundGenerationCredits(env,user.id,debit);
+        return jsonResponse(refundResponse(refund,{ error: "Áudio não encontrado para gerar legendas." }), 400);
       }
       upstream = await falFetch(usedEndpoint, falKey, "POST", {
         audio_url: audioUrl,
@@ -7681,8 +7600,8 @@ export async function onRequestPost(context) {
         });
       }
     } else {
-      if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Ação desconhecida");
-      return jsonResponse({ error: "Ação de geração não reconhecida." }, 400);
+      const refund = await refundGenerationCredits(env,user.id,debit);
+      return jsonResponse(refundResponse(refund,{ error: "Ação de geração não reconhecida." }), 400);
     }
 
     if (!upstream || !upstream.ok) {
@@ -7690,17 +7609,15 @@ export async function onRequestPost(context) {
       const isBal = isFalBalanceExhausted(upstream?.data) || isFalBalanceExhausted(errMsg);
       // Ambiguous TTS submission might have reached the provider. Do not falsely promise a refund.
       const uncertainVoice = action === "submit_tts" && (!upstream || [408,429,500,502,503,504].includes(Number(upstream.status)));
-      if (uncertainVoice) return jsonResponse({error:"Envio de voz sem confirmação do provedor. Consulte o histórico; nenhuma repetição automática.",code:"VOICE_SUBMISSION_UNCERTAIN",refundPendingReview:true},502);
-      if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, errMsg);
+      if (uncertainVoice) return jsonResponse(refundResponse(pendingRefund(debit),{error:"Envio de voz sem confirmação do provedor. Consulte o histórico; nenhuma repetição automática.",code:"VOICE_SUBMISSION_UNCERTAIN"}),502);
+      const refund = !isBal && ambiguousProviderResult(upstream) ? pendingRefund(debit) : await refundGenerationCredits(env,user.id,debit);
       const upStatus = Number(upstream?.status || 0);
       const outStatus = isBal ? 503 : (upStatus >= 400 && upStatus < 500 && ![401, 402, 403, 429].includes(upStatus) ? 422 : 502);
-      return jsonResponse({
+      return jsonResponse(refundResponse(refund,{
         error: `${errMsg} [HTTP ${upStatus}]`,
         ...(clipMeta ? { debug: { engineAttempts: clipMeta.engineAttempts, klingDebug: clipMeta.klingDebug || null, pipeline: clipMeta.pipeline } } : {}),
         
-        ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance + creditCost } : {}),
-        refunded: creditCost > 0,
-      }, outStatus);
+      }), outStatus);
     }
 
     const upData = upstream.data || {};
@@ -7737,6 +7654,6 @@ export async function onRequestPost(context) {
       charged: creditCost,
     });
   } catch (err) {
-    return jsonResponse({ error: "Erro no servidor de geração: " + (err?.message || "erro interno") }, 500);
+    return jsonResponse(refundResponse(pendingRefund(requestDebit),{ error: "Erro no servidor de geração. Consulte seu histórico antes de tentar de novo." }), 500);
   }
 }
