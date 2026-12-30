@@ -58,5 +58,5 @@ test('public catalog reports actual deployed request caps and cost translation c
  const src=readFileSync(new URL('../functions/api/generate.js',import.meta.url),'utf8');
  assert.equal((src.match(/requestLimits: generationRequestLimits\(\)/g)||[]).length,2);
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- assert.match(html,/i18n\.js\?v=57/);
+ assert.match(html,/i18n\.js\?v=58/);
 });
