@@ -1,0 +1,10 @@
+# Release checkpoint — 30 December 2026
+
+Do not redesign or restart. Keep live checkout closed until verified.
+
+- Production URL https://nexora-ai-czd.pages.dev/ was accessible with the existing titular session (3044 credits); three demo videos had readyState 4 and no media error. Verified language switching PT/EN/ES, restored PT.
+- The production catalog returned a single locked 768p MiniMax H3 Max Turbo base video, 10 seconds, $0.40 base cap, $0.06 separate paid voice cap, $0.46 combined maximum, 1080×1920 local export, no fallback/long-duration video. The BRL estimate in the catalog is based on configured FX, not today's confirmed exchange rate. No paid inference or charge was made.
+- PR #28 merged 1194c3b26bbe06a84f29eb485238a9aa1f83e6a0: generation JSON input bounded (256 KiB public, 32 MiB after verifying session; declared and streamed bytes). Malformed JSON and oversize responses return 400/413 with zero charge, before debit/inference. Auth timeout. PR #29 merged e21575c06dd86fac01ec299109426ca62930d84b: catalog exposes actual limits; i18n version was refreshed to prevent stale price labels.
+- Additional release patch: landing text describes 10-second Full HD final export and PT/EN/ES narration/captions, previously incorrectly promoting Portuguese only; exact screen-reader translations for demo controls and gallery, upload errors localized. No change to design or media.
+- 196 Node tests passed, including the new production request boundary and international copy regression tests. No paid real-world video generation run; these are code-level tests.
+- Cloudflare admin sign-in returned "There was a problem with verification. Please reload and try again." before credentials, including after one reload. Do not retry indefinitely. Domain, dedicated SMTP, real backup/offsite restore and physical mobile remain blocked; do not overwrite the historical catalogue hostname. TikTok general audit still unconfirmed. Checkout remains last and disabled. See docs/commercial-release-gates.md and prior checkpoint.
