@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readGenerationJson,PUBLIC_GENERATION_BYTES,PRIVATE_GENERATION_BYTES} from '../functions/_lib/generation-request.js';
+import {readGenerationJson,generationRequestLimits,PUBLIC_GENERATION_BYTES,PRIVATE_GENERATION_BYTES} from '../functions/_lib/generation-request.js';
 const url='https://nexora.example.test/api/generate';
 const req=(body,headers={})=>new Request(url,{method:'POST',headers,body,...(body instanceof ReadableStream?{duplex:'half'}:{})});
 function streamed(chunks,size) {
@@ -51,4 +51,12 @@ test('generation verifies the token before allowing media, rejects invalid body 
  assert.equal((code.match(/getAuthenticatedUser\(env, token\)/g)||[]).length,1);
  assert.match(code,/if \(!user\) \{\s*return jsonResponse\(/);
  assert.match(code,/code: parsed.code, charged: 0/);
+});
+
+test('public catalog reports actual deployed request caps and cost translation cache is refreshed',()=>{
+ assert.deepEqual(generationRequestLimits(),{version:1,publicMaxBytes:PUBLIC_GENERATION_BYTES,authenticatedMaxBytes:PRIVATE_GENERATION_BYTES});
+ const src=readFileSync(new URL('../functions/api/generate.js',import.meta.url),'utf8');
+ assert.equal((src.match(/requestLimits: generationRequestLimits\(\)/g)||[]).length,2);
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.match(html,/i18n\.js\?v=57/);
 });

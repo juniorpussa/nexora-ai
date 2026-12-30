@@ -17,7 +17,7 @@
 } from "./prompts-database.js";
 
 import { generatedMediaProxy } from "../_lib/generated-media-proxy.js";
-import { readGenerationJson } from "../_lib/generation-request.js";
+import { readGenerationJson, generationRequestLimits } from "../_lib/generation-request.js";
 import { deductGenerationCredits, refundGenerationCredits, pendingRefund, refundResponse, ambiguousProviderResult } from "../_lib/generation-credit-receipt.js";
 import { NX_ECO_VIDEO, NX_ECO_VIDEO_CAP, NX_ECO_VOICE_CAP, NX_ECO_TOTAL, NX_ECO_SECONDS, NX_ECO_RESOLUTION, blockedLegacyVideo, quoteEconomy, economyBudgetSummary } from "../_lib/economy-budget.js";
 
@@ -4964,6 +4964,7 @@ export async function onRequestGet(context) {
       creditReceiptVersion: 1,
       defaultClipModel: NX_ECO_VIDEO,
       clipModels: [NX_ECO_VIDEO],
+      requestLimits: generationRequestLimits(),
       clipBudget: budgetSummary(context.env),
       ...listarOpcoesInterface(),
     });
@@ -6313,6 +6314,7 @@ export async function onRequestPost(context) {
         creditReceiptVersion: 1,
         defaultClipModel: NX_ECO_VIDEO,
         clipModels: [NX_ECO_VIDEO],
+        requestLimits: generationRequestLimits(),
         clipBudget: budgetSummary(env),
         ...listarOpcoesInterface(),
       });
