@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>NEXORA.AI — Recuperar acesso</title>
+<link rel="stylesheet" href="/auth-recovery.css">
+<script type="module" src="/auth-recovery-page.mjs"></script>
+</head>
+<body>
+<main>
+  <div class="top"><strong>NEXORA<span>.AI</span></strong><label><span class="sr-only" id="languageLabel">Idioma</span><select id="language" aria-labelledby="languageLabel"><option value="pt">PT</option><option value="en">EN</option><option value="es">ES</option></select></label></div>
+  <h1 id="heading">Recuperar acesso</h1>
+  <p id="intro">Verificando disponibilidade…</p>
+  <form id="request" hidden>
+    <label for="email" id="emailLabel">E-mail da conta</label>
+    <input id="email" type="email" autocomplete="email" required maxlength="254">
+    <button id="send" type="submit">Enviar código</button>
+  </form>
+  <form id="verify" hidden>
+    <label for="code" id="codeLabel">Código do e-mail</label>
+    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+    <button id="verifyButton" type="submit">Verificar código</button>
+  </form>
+  <form id="reset" hidden>
+    <label for="password" id="passwordLabel">Nova senha</label>
+    <input id="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72">
+    <label for="confirmation" id="confirmLabel">Confirme a nova senha</label>
+    <input id="confirmation" type="password" autocomplete="new-password" required minlength="12" maxlength="72">
+    <p id="passwordHint">Use pelo menos 12 caracteres e uma senha exclusiva.</p>
+    <button id="save" type="submit">Salvar nova senha</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+  <button id="restart" type="button" class="secondary" hidden>Começar novamente</button>
+  <a id="back" href="/">Voltar para a NEXORA.AI</a>
+</main>
+</body>
+</html>

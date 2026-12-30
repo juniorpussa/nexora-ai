@@ -590,6 +590,13 @@
     } catch (_) {}
   }
 
+  function paintRecoveryLink() {
+    const el = document.getElementById("nxRecoveryLink");
+    const lang = window.nxI18n?.lang || document.documentElement.lang.slice(0, 2);
+    if (el) el.textContent = ({pt:"Esqueci minha senha",en:"Forgot my password",es:"Olvidé mi contraseña"})[lang] || "Esqueci minha senha";
+  }
+  window.addEventListener("nx:language-changed", paintRecoveryLink);
+
   function openAuthModal(mode = "login") {
     const ovOpen = document.getElementById("nxExecOverlay");
     // chamadas automáticas (ex.: 401 de varredura em segundo plano) NÃO podem refazer/fechar um login já aberto nem apagar o que o usuário digitou
@@ -624,12 +631,24 @@
             ${isRegister ? '<label class="nxl-f"><input id="nxExecName" type="text" class="nxl-in" placeholder="Seu nome ou nome da loja" autocomplete="name" /></label>' : ""}
             <label class="nxl-f"><span>E-mail</span><input id="nxExecEmail" type="email" class="nxl-in" placeholder="seu@email.com" autocomplete="email" /></label>
             <label class="nxl-f"><span>Senha</span><div class="nxl-pw"><input id="nxExecPass" type="password" class="nxl-in" placeholder="Sua senha (mínimo 6 caracteres)" autocomplete="${isRegister ? "new-password" : "current-password"}" /><button type="button" class="nxl-eye" id="nxExecPassEye" aria-label="Mostrar senha" title="Mostrar senha" aria-pressed="false">&#128065;</button></div></label>
+            ${isRegister ? "" : '<a id="nxRecoveryLink" class="nxl-alt" href="/recuperar" hidden style="display:none">Esqueci minha senha</a>'}
             <button id="nxExecAuthSubmit" type="button" class="nxl-go">${isRegister ? "Criar Minha Conta" : "ENTRAR NA NEXORA.AI"}</button>
             <button type="button" class="nxl-alt" onclick="window.NexoraSaas.openAuthModal('${isRegister ? "login" : "register"}')">${isRegister ? "Já tenho conta" : "Criar minha conta"}</button>
           </div>
         </section>
       </div>
     `);
+    if (!isRegister) {
+      const recovery = document.getElementById("nxRecoveryLink");
+      paintRecoveryLink();
+      void fetchPublicConfig().then(cfg => {
+        if (recovery?.isConnected && cfg?.passwordRecoveryEnabled === true) {
+          recovery.hidden = false;
+          recovery.style.removeProperty("display");
+          paintRecoveryLink();
+        }
+      }).catch(() => {});
+    }
     const ov = document.getElementById("nxExecOverlay");
     ov.classList.add("nx-auth-full");
     setTimeout(() => { try { if (ov.classList.contains("open") && ov.classList.contains("nx-auth-full")) sessionStorage.setItem("nxLoginOpen", mode); } catch (_) {} }, 700); // aberto de verdade (não barrado) => sobrevive ao atualizar
