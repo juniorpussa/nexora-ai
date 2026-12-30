@@ -17,6 +17,7 @@
 } from "./prompts-database.js";
 
 import { generatedMediaProxy } from "../_lib/generated-media-proxy.js";
+import { readGenerationJson } from "../_lib/generation-request.js";
 import { deductGenerationCredits, refundGenerationCredits, pendingRefund, refundResponse, ambiguousProviderResult } from "../_lib/generation-credit-receipt.js";
 import { NX_ECO_VIDEO, NX_ECO_VIDEO_CAP, NX_ECO_VOICE_CAP, NX_ECO_TOTAL, NX_ECO_SECONDS, NX_ECO_RESOLUTION, blockedLegacyVideo, quoteEconomy, economyBudgetSummary } from "../_lib/economy-budget.js";
 
@@ -5081,6 +5082,7 @@ async function getAuthenticatedUser(env, accessToken) {
       apikey: env.SUPABASE_ANON_KEY,
       Authorization: `Bearer ${accessToken}`,
     },
+    signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) return null;
   const user = await res.json();
@@ -6287,7 +6289,13 @@ export async function onRequestPost(context) {
     GEMINI_API_KEY = String(env.GEMINI_API_KEY || "").trim();
     const runtimeCfg = getRuntimeConfig(env);
 
-    const body = await request.json();
+    // Verify the caller before permitting large base64 media; anonymous public
+    // helpers remain available with a small request cap, including during an auth outage.
+    const token = getBearerToken(request);
+    const user = token ? await getAuthenticatedUser(env, token).catch(() => null) : null;
+    const parsed = await readGenerationJson(request, !!user);
+    if (!parsed.ok) return jsonResponse({error: parsed.error, code: parsed.code, charged: 0}, parsed.status);
+    const body = parsed.body;
     const rawAction = String(body.action || body.mode || body.task || "").trim().toLowerCase();
     const action = ACTION_ALIASES[rawAction] || rawAction;
     const sportStillKey = rawAction === "sport_scene_still" ? String(body.stillKey || "").trim() : ""; // v189: allowlist — o cliente só escolhe a chave, o prompt é montado aqui
@@ -6371,8 +6379,6 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "Configuração do banco de dados incompleta no servidor." }, 500);
     }
 
-    const token = getBearerToken(request);
-    const user = await getAuthenticatedUser(env, token);
     if (!user) {
       return jsonResponse({ error: "Faça login para gerar imagens, vídeos ou narrações." }, 401);
     }
