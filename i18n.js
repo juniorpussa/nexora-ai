@@ -1451,6 +1451,15 @@
   }
   function tr(body, lang) {
     var i = IDX[lang], row = DICT[normKey(body)];
+    // Dynamic import statuses: translate only known UI templates; preserve filenames and numbers exactly.
+    var loaded = /^(✅\s*)?Vídeo carregado: (.+) \(([\d.]+)s • (\d+)x(\d+)\) — agora escreva o produto abaixo!$/.exec(body);
+    if(loaded) return (loaded[1]||"")+(lang==="en"?"Video loaded: ":"Video cargado: ")+loaded[2]+" ("+loaded[3]+"s • "+loaded[4]+"x"+loaded[5]+") — "+(lang==="en"?"enter the product below!":"escribe el producto abajo!");
+    var loading = /^Carregando modelo de legenda: (\d+)% do arquivo atual\.$/.exec(body);
+    if(loading) return (lang==="en"?"Loading caption model: ":"Cargando modelo de subtítulos: ")+loading[1]+(lang==="en"?"% of the current file.":"% del archivo actual.");
+    var frame = /^(?:(Renderizando Vídeo com Narração & Legenda) \()?Quadro (\d+)\/(\d+) • MP4 10 s(\))?$/.exec(body);
+    if(frame) return (frame[1]?(lang==="en"?"Rendering Video with Narration & Captions (":"Renderizando video con narración y subtítulos ("):"")+(lang==="en"?"Frame ":"Fotograma ")+frame[2]+"/"+frame[3]+" • MP4 10 s"+(frame[4]||"");
+    var encoding = /^(?:(Renderizando Vídeo com Narração & Legenda) \()?Codificando MP4 por software: (\d+)%(\))?$/.exec(body);
+    if(encoding) return (encoding[1]?(lang==="en"?"Rendering Video with Narration & Captions (":"Renderizando video con narración y subtítulos ("):"")+(lang==="en"?"Software MP4 encoding: ":"Codificación MP4 por software: ")+encoding[2]+"%"+(encoding[3]||"");
     var counted = /^(\d+) palavras sincronizadas\. Confira o roteiro\. Nenhuma API de legenda\.$/.exec(body);
     if(counted) return counted[1]+" "+DICT[normKey("palavras sincronizadas. Confira o roteiro. Nenhuma API de legenda.")][i];
     if (row) return caps(body, row[i]);
