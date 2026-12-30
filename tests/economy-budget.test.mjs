@@ -108,3 +108,14 @@ test('API catalog and UI use the same guard',()=>{
  assert.match(html,/<select id="nxSelectMotorCusto" disabled>/);
  assert.doesNotMatch(html,/Teto de solicitação US\$ 0,60/);
 });
+
+test('new production selector exposes only 10 seconds while preserving local recovery options',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const pills=html.match(/<div class="nx-dur-pills" id="nxDurationPills"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+ assert.ok(pills);
+ assert.deepEqual([...pills.matchAll(/data-dur="(\d+)"/g)].map(m=>m[1]),['10']);
+ assert.match(pills,/aria-pressed="true"/);
+ assert.match(html,/<select id="minDuration" class="nx-sr-hidden" aria-hidden="true" tabindex="-1">[\s\S]*?<option value="30">/);
+ const embeddedVoice=html.match(/document\.getElementById\("btnUseVoiceInVideo"\)\?\.addEventListener\("click", async \(event\) => \{([\s\S]*?)btn\.disabled=true;/)?.[1];
+ assert.ok(embeddedVoice);assert.match(embeddedVoice,/if\(sec!==10\).*?return;/);
+});
