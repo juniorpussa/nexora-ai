@@ -4565,10 +4565,22 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     });
 
     async function callApi(payload, timeoutMs = 26000, outerSignal = null) {
-      // Kit 3D: UMA única cobrança por kit — a 1ª chamada de geração/recorte é cobrada; blocos seguintes e retries vão como kitRetry (grátis)
-      if (window.__nxKitRun && payload && (payload.task === "generate_angle" || payload.task === "remove_bg") && !payload.sceneKeyframe) {
-        if (!window.__nxKitRun.charged) window.__nxKitRun.charged = true;
-        else payload = { ...payload, kitRetry: true };
+      // A confirmed server receipt, never an optimistic client flag, unlocks included kit calls.
+      const kit = window.__nxKitRun && payload && (payload.task === "generate_angle" || payload.task === "remove_bg") && !payload.sceneKeyframe ? window.__nxKitRun : null;
+      if (outerSignal?.aborted) throw new Error("ABORTED_RUN");
+      let firstKit = false;
+      if (kit) {
+        if (!kit.pending) {
+          firstKit = true;
+          kit.pending = new Promise(resolve => { kit.resolveReceipt = resolve; });
+          payload = { ...payload, kitRetry:false };
+          delete payload.kitReceipt;
+        } else {
+          const receipt = await kit.pending;
+          if (outerSignal?.aborted) throw new Error("ABORTED_RUN");
+          if (!receipt) { const e = new Error("Débito inicial do kit não confirmado. Nenhuma nova cobrança."); e.code="KIT_RETRY_DENIED"; e.status=409; throw e; }
+          payload = { ...payload, kitRetry:true, kitReceipt:receipt };
+        }
       }
       const ctrl = new AbortController();
       const onAbort = () => ctrl.abort();
@@ -4583,12 +4595,14 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         let data;
         try { data = JSON.parse(txt); } catch { const e = new Error(`Resposta inválida (HTTP ${res.status}).`); e.status = res.status; throw e; }
         if (!res.ok || data.error) { const baseMsg = String(data.error || `Erro HTTP ${res.status}`); const kdbg = data && data.debug && data.debug.klingDebug ? ` | payload Kling: ${JSON.stringify(data.debug.klingDebug).slice(0, 240)}` : ""; const e = new Error((/HTTPs*d{3}/i.test(baseMsg) ? baseMsg : `${baseMsg} [HTTP ${res.status}]`) + kdbg); e.status = res.status; e.debug = data.debug || null; e.code = data.code || ""; e.billingUrl = data.billingUrl || ""; throw e; }
+        if (firstKit) kit.resolveReceipt(data.charged === 1 && typeof data.kitReceipt === "string" ? data.kitReceipt : null);
         return data;
       } catch (err) {
         if (outerSignal && outerSignal.aborted) throw new Error("ABORTED_RUN");
         if (err && err.name === "AbortError") { const e = new Error("TIMEOUT_REQ"); e.transient = true; throw e; }
         throw err;
       } finally {
+        if (firstKit) kit.resolveReceipt(null);
         clearTimeout(timer);
         if (outerSignal) outerSignal.removeEventListener("abort", onAbort);
       }
@@ -11395,8 +11409,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     // Recorte rápido: birefnet (até 9 s) → bria (resto do orçamento). Orçamento total ~12-14 s; devolve null se estourar (nunca trava o kit)
-    async function removeBgFast(imageUrl, onStatus, signal, budgetMs = 13000, isRetry = false) {
+    async function removeBgFast(imageUrl, onStatus, signal, budgetMs = 13000, isRetry = false, initialReceipt = null) {
       const t0 = Date.now();
+      let receipt = initialReceipt;
       for (const engIdx of [2, 0]) { // bria primário (~1.5 s), birefnet só como fallback
         if (signal && signal.aborted) return null;
         const left = budgetMs - (Date.now() - t0);
@@ -11407,7 +11422,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (signal) signal.addEventListener("abort", onAb, { once: true });
         const timer = setTimeout(() => ctrl.abort(), slice);
         try {
-          const qb = await callApi({ task: "remove_bg", engineIndex: engIdx, imageUrl, ...(isRetry || engIdx === 0 ? { kitRetry: true } : {}) }, Math.min(slice, 10000), ctrl.signal);
+          const qb = await callApi({ task: "remove_bg", engineIndex: engIdx, imageUrl, ...(receipt || isRetry || engIdx === 0 ? { kitRetry: true, kitReceipt: receipt } : {}) }, Math.min(slice, 10000), ctrl.signal);
+          if (qb?.kitReceipt) receipt = qb.kitReceipt;
           const rb = await pollFalJob(qb, (st) => { if (onStatus) onStatus(st); }, ctrl.signal);
           if (rb && rb.imageUrl) return rb.imageUrl;
         } catch (err) {
@@ -11550,6 +11566,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (startDelayMs > 0) await sleep(startDelayMs);
       const refs = Array.isArray(baseImageOrList) ? baseImageOrList.filter(Boolean) : [baseImageOrList].filter(Boolean);
       let lastErr = new Error("Falha ao criar ângulo 3D 9:16.");
+      let retryReceipt = null;
 
       // V58: geração (NB2.1 em 1K) com teto de 18 s + recorte rápido (birefnet/bria, teto 12 s). Retry só se a 1ª tentativa falhou RÁPIDO (<6 s).
       for (let attempt = 1; attempt <= 2; attempt++) {
@@ -11569,8 +11586,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             imageUrl: refs[0] || "",
             ...(refs.length > 1 ? { referenceImages: refs } : {}),
             imagePrompt: anglePrompt,
-            ...(isRetry || attempt > 1 ? { kitRetry: true } : {})
+            ...(isRetry || attempt > 1 ? { kitRetry: true, kitReceipt: retryReceipt } : {})
           }, 12000, ctrl.signal);
+          if (qa?.kitReceipt) retryReceipt = qa.kitReceipt;
           const ra = await pollFalJob(qa, (st) => {
             setAngleSlotState(slotIdx, `3D 9:16: ${st}`, false);
           }, ctrl.signal);
@@ -11579,7 +11597,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           setAngleSlotState(slotIdx, "Recortando PNG...", false);
           const pngUrl = await removeBgFast(ra.imageUrl, (st) => {
             setAngleSlotState(slotIdx, `PNG: ${st}`, false);
-          }, signal, 12500, isRetry || attempt > 1);
+          }, signal, 12500, isRetry || attempt > 1, retryReceipt);
           // recorte lento/falhou → usa o ângulo em estúdio branco (o slot SEMPRE preenche; nunca fica pendurado)
           const finalUrl = pngUrl || ra.imageUrl;
           const permanentDataUrl = await urlToCompactPngDataUrl(finalUrl, 720, 1280);
@@ -11831,7 +11849,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         activeRunController = new AbortController();
         const sig = activeRunController.signal;
         const myKitCtrl = activeRunController;
-        window.__nxKitRun = { charged: false };
+        window.__nxKitRun = {};
         window.nxGenerationRunId = `${Date.now()}_${(typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
         window.__nxAuditCache = new Map();
         window.__nxLockedEnv = "";
