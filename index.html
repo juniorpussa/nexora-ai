@@ -1557,11 +1557,9 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div id="durFieldWrap">
                 <label for="minDuration">Duração</label>
                 <div class="nx-dur-pills" id="nxDurationPills" role="group" aria-label="Duração do Vídeo">
-                  <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>6 Cortes • ~1,6s cada</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="15"><strong>15s</strong><span>8-9 Cortes • ~1,7s cada</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="20"><strong>20s</strong><span>11-12 Cortes • ~1,7s cada</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="30"><strong>30s</strong><span>15-18 Cortes • ~1,8s cada</span></button>
+                  <button type="button" class="nx-dur-pill active" data-dur="10" aria-pressed="true"><strong>10s</strong><span>6 Cortes • ~1,6s cada</span></button>
                 </div>
+                <!-- Long-duration options are retained only for previously saved local productions. New generation is restricted to 10s. -->
                 <select id="minDuration" class="nx-sr-hidden" aria-hidden="true" tabindex="-1">
                   <option value="10" selected>⚡ 10s (6 Cortes)</option>
                   <option value="15">🔥 15s (8-9 Cortes)</option>
@@ -1854,7 +1852,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
           <section class="card" id="nxVoiceCardSection">
             <div class="step-header">
               <div class="step-title"><span class="step-num">03</span> Voz &amp; Narração</div>
-              <span class="step-meta">10s, 15s, 20s e 30s</span>
+              <span class="step-meta">10s</span>
             </div>
             <div class="audio-panel">
               <div class="grid-2 nx-legacy-music-hidden">
@@ -8999,6 +8997,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         });
         document.getElementById("btnUseVoiceInVideo")?.addEventListener("click", async (event) => {
           const btn=event.currentTarget, info=document.getElementById("studioPaceInfo");
+          if(sec!==10){info.textContent="O motor econômico gera exclusivamente 10s. Use 10s para manter o teto de US$ 0,40 da base.";return;}
           if(!Number.isFinite(pace.duration)||pace.fits===false||pace.duration>sec){info.textContent="A voz não cabe na duração alvo. Revise antes de iniciar a Superprodução.";return;}
           btn.disabled=true;
           try{
@@ -16453,10 +16452,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     flex-shrink: 0;
   }
 
-  /* Seletor Rápido de Duração (10s / 15s / 20s / 30s) */
+  /* Seletor de duração da nova Superprodução (10s) */
   .nx-dur-pills {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: 1fr;
     gap: 8px;
   }
   .nx-dur-pill {
@@ -16760,7 +16759,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     .navbar-inner { flex-wrap: wrap !important; }
   }
   @media (max-width: 720px) {
-    .nx-dur-pills { grid-template-columns: repeat(2, 1fr); }
     .nx-toggle-cards { grid-template-columns: 1fr !important; }
     .nx-step-arrow { display: none; }
     .nx-step-item { min-width: 136px; flex: 0 0 auto; }
