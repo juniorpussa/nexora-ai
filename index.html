@@ -1757,12 +1757,8 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div class="grid-3">
                 <div>
                   <label for="videoEngine">Motor de Vídeo 3D</label>
-                  <select id="videoEngine">
-                    <option value="veo31_fast" selected>⚡ Google Veo 3.1 Fast Contínuo (Padrão Econômico • Sem Áudio Nativo) — Matriz Combinatória + Modo Limpo 9:16</option>
-                    <option value="veo31_ultra">💎 Google Veo 3.1 Ultra Contínuo (Opcional • Máxima Qualidade • Sem Áudio Nativo)</option>
-                    <option value="seedance_25">🚀 Seedance 2.5 Reference-to-Video + FLUX 3 Edit (10s Multi-Keyframe)</option>
-                    <option value="h3_max">⚡ H3 Max Multi-Ângulo (Alternativo Econômico • /s)</option>
-                    <option value="kling26">🎬 Kling 2.6 Pro Cinema (Manual • /s)</option>
+                  <select id="videoEngine" disabled>
+                    <option value="h3-turbo" selected>MiniMax H3 Max Turbo • 10s • 768p</option>
                   </select>
                 </div>
                 <div>
@@ -1893,9 +1889,8 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
 
               <div id="nxMotorCustoBox" style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:6px;">
                 <label for="nxSelectMotorCusto">⚙️ Motor de vídeo / custo</label>
-                <select id="nxSelectMotorCusto">
-                  <option value="fast" selected>Rápido (Veo 3.1 Fast • ~1.5 min)</option>
-                  <option value="eco">Econômico (Kling 2.5 Turbo Pro • menor custo)</option>
+                <select id="nxSelectMotorCusto" disabled>
+                  <option value="h3-turbo" selected>MiniMax H3 Max Turbo • 10s • 768p</option>
                 </select>
               </div>
 
@@ -2294,7 +2289,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
               <div class="nx-qs-row"><span>Modelo &amp; Trilha</span><strong id="nxQsStyle" class="qs-ok">⭐ Automático • Lyria 2</strong></div>
               <div class="nx-qs-row"><span>Voz &amp; Legenda</span><strong id="nxQsVoice">Somente trilha</strong></div>
             </div>
-            <button type="button" class="btn-generate nx-qs-btn" id="btnBuildMirror">🎬 Gerar Vídeo 9:16 Econômico (10s)</button><small style="display:block;text-align:center;color:#a5f3fc;margin-top:6px">Teto de solicitação US$ 0,60 • 10s • cotação antes de gerar</small><button type="button" class="dl-btn" id="btnEcoHistory" style="width:100%;margin-top:8px">Recuperar produção existente (grátis)</button>
+            <button type="button" class="btn-generate nx-qs-btn" id="btnBuildMirror">🎬 Gerar Vídeo 9:16 Econômico (10s)</button><small style="display:block;text-align:center;color:#a5f3fc;margin-top:6px">Base de vídeo até US$ 0,40 • narração cotada separadamente</small><button type="button" class="dl-btn" id="btnEcoHistory" style="width:100%;margin-top:8px">Recuperar produção existente (grátis)</button>
             <div class="nx-qs-trust">🛡️ Estorno automático de créditos em caso de falha na IA</div>
           </div>
         </div>
@@ -2310,7 +2305,7 @@ html:has(.mode-btn.active[data-mode="video"]) .preview-col #stage:has(> .empty-h
 
   <footer class="site-footer">
     <div><strong>NEXORA.AI</strong> — Plataforma Comercial de Criação Audiovisual IA para E-commerce &amp; TikTok Shop</div>
-    <div>Google Veo 3.1 Contínuo • Matriz Combinatória por Nicho • FLUX 3 Edit • Gate Gemini Vision • 60 Vozes PT-BR • Render 9:16 HD</div>
+    <div>MiniMax H3 Max Turbo • 10s • 60 vozes • montagem local 9:16 Full HD</div>
   </footer>
 
   <canvas id="renderCanvas" width="1080" height="1920" style="display:none;"></canvas>
@@ -9570,7 +9565,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const sec=Number(minDuration.value)||10;
       const photo=uploadedDataUrl,product=inlineProductName.value.trim(),script=inlineVoiceScript.value.trim();
       if(!window.NX_IMPORT_10S||!window.NX_LOCAL_CAPTION||!window.NX_VOICE_PACE||!window.NX_SOFTWARE_MP4){nxEcoStage("Preparação local indisponível neste navegador. Use o Chrome do notebook; nenhuma geração foi iniciada.");return;}
-      if(sec!==10){nxEcoStage("O teto de US$ 0,60 está disponível para 10s. As durações maiores foram bloqueadas neste fluxo.");return;}
+      if(sec!==10){nxEcoStage("O motor econômico gera exclusivamente 10s. Use 10s para manter o teto de US$ 0,40 da base.");return;}
       if(!photo||!product||!script){nxEcoStage("Envie uma foto real limpa de uma unidade, preencha o nome e gere/revise o roteiro local antes de produzir.");return;}
       if(script.length>250){nxEcoStage("O roteiro de 10s precisa ter até 250 caracteres. Revise o texto sem cortar palavras.");return;}
       const voiceId=inlineVoiceStyle.value,gender=inlineVoiceGender.value,lang=String(document.documentElement.lang||"pt").slice(0,2);
@@ -9597,8 +9592,24 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const payload={durationSec:10,image,productName:product,description:desc,text:script,voiceId,gender,lang,reuseVoice};
           let q=await callApi({...payload,task:"nx_economy_quote"},20000,ctrl.signal);
           if(reuseVoice&&q.narrationText!==script){reuseVoice=false;payload.reuseVoice=false;q=await callApi({...payload,task:"nx_economy_quote"},20000,ctrl.signal);}
-          if(!Number.isFinite(q.total)||q.total<0||q.total>0.60)throw Error("Cotação acima do teto ou indisponível.");
-          if(!window.confirm("Produção econômica 10s\nEstimativa atual US$ "+q.total.toFixed(3)+" (margem até US$ 0,60).\n"+q.creditCost+" créditos NEXORA.\nVídeo 768p ampliado localmente para Full HD; voz paga, trilha, whoosh e legendas locais.\nSem nova tentativa paga automática. Autoriza uma geração?\n\nRoteiro: "+q.narrationText)){nxEcoStage("Cancelado, sem geração.");return;}
+          const t=msg=>window.nxI18n?.t(msg)||msg;
+          if(!q.ok||q.videoCap!==0.40||q.voiceCap!==0.06||q.cap!==0.46||
+            ![q.video,q.voice,q.total].every(v=>Number.isFinite(v)&&v>=0)||
+            q.video>q.videoCap||q.voice>q.voiceCap||q.total>q.cap||
+            Math.abs(q.total-q.video-q.voice)>1e-9)
+            throw Error(t("Cotação acima do teto ou indisponível."));
+          const money=v=>"US$ "+v.toFixed(9).replace(/0{1,7}$/,"");
+          const confirmText=[
+            t("Produção econômica de 10s"),
+            t("Vídeo-base")+": "+money(q.video)+" ("+t("teto de US$ 0,40")+")",
+            t("Narração")+": "+money(q.voice),
+            t("Estimativa total")+": "+money(q.total)+" ("+t("teto de US$ 0,46")+")",
+            q.creditCost+" "+t("créditos NEXORA"),
+            t("Vídeo 768p ampliado localmente para Full HD; voz paga, trilha, whoosh e legendas locais."),
+            t("Sem nova tentativa paga automática. Autoriza uma geração?"),
+            "",t("Roteiro")+": "+q.narrationText
+          ].join("\n");
+          if(!window.confirm(confirmText)){nxEcoStage(t("Cancelado, sem geração."));return;}
           window.NX_PAID.explicit(30);
           // Stable run ID for identical input even after reload; no automatic new paid run.
           const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(signature))),b=>b.toString(16).padStart(2,"0")).join("");
