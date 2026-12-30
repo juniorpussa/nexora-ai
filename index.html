@@ -12375,60 +12375,56 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // BIBLIOTECA PERMANENTE "MEUS PRODUTOS SALVOS" (INDEXEDDB • 6 ÂNGULOS • 0 CRÉDITOS)
     // =========================================================================
     (function initNexoraProductVault() {
-      const DB_NAME = "nexora_product_vault_v1";
+      // The old unowned v1 database is retained, but never opened or assigned to an account.
       const STORE_NAME = "products";
       let activeVaultId = null;
       let cachedVaultItems = [];
       let editSaveTimer = null;
-
-      function openVaultDB() {
+      function currentVaultOwner() { return window.NexoraSaas?.getMediaOwner?.() || ""; }
+      function vaultOwnerMatches(owner) { return Boolean(owner && owner === currentVaultOwner()); }
+      function openVaultDB(owner) {
         return new Promise((resolve, reject) => {
-          if (!window.indexedDB) return reject(new Error("IndexedDB indisponível"));
-          const req = indexedDB.open(DB_NAME, 1);
+          if (!vaultOwnerMatches(owner) || !window.indexedDB) return reject(new Error("Biblioteca indisponível sem conta verificada"));
+          const req = indexedDB.open(window.NXAccountIsolation.vaultDbName(owner), 1);
           req.onupgradeneeded = (e) => {
             const db = e.target.result;
-            if (!db.objectStoreNames.contains(STORE_NAME)) {
-              db.createObjectStore(STORE_NAME, { keyPath: "id" });
-            }
+            if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: "id" });
           };
-          req.onsuccess = () => resolve(req.result);
+          req.onsuccess = () => {
+            if (!vaultOwnerMatches(owner)) { req.result.close(); reject(new Error("Sessão alterada")); return; }
+            resolve(req.result);
+          };
           req.onerror = () => reject(req.error || new Error("Erro ao abrir biblioteca"));
         });
       }
-
-      async function vaultGetAll() {
-        const db = await openVaultDB();
+      async function vaultGetAll(owner = currentVaultOwner()) {
+        if (!vaultOwnerMatches(owner)) return [];
+        const db = await openVaultDB(owner);
         return new Promise((resolve, reject) => {
+          if (!vaultOwnerMatches(owner)) { db.close(); resolve([]); return; }
           const tx = db.transaction(STORE_NAME, "readonly");
           const req = tx.objectStore(STORE_NAME).getAll();
-          req.onsuccess = () => {
-            const list = Array.isArray(req.result) ? req.result : [];
-            list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          tx.oncomplete = () => {
+            db.close();
+            const list = vaultOwnerMatches(owner) && Array.isArray(req.result) ? req.result : [];
+            list.sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0));
             resolve(list);
           };
-          req.onerror = () => reject(req.error);
+          tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error("Erro na leitura")); };
         });
       }
-
-      async function vaultPut(record) {
-        const db = await openVaultDB();
+      async function vaultWrite(owner, operation) {
+        const db = await openVaultDB(owner);
         return new Promise((resolve, reject) => {
+          if (!vaultOwnerMatches(owner)) { db.close(); reject(new Error("Sessão alterada")); return; }
           const tx = db.transaction(STORE_NAME, "readwrite");
-          tx.objectStore(STORE_NAME).put(record);
-          tx.oncomplete = () => resolve(record);
-          tx.onerror = () => reject(tx.error);
+          operation(tx.objectStore(STORE_NAME));
+          tx.oncomplete = () => { db.close(); if (vaultOwnerMatches(owner)) resolve(true); else reject(new Error("Sessão alterada")); };
+          tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error("Erro na gravação")); };
         });
       }
-
-      async function vaultDelete(id) {
-        const db = await openVaultDB();
-        return new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, "readwrite");
-          tx.objectStore(STORE_NAME).delete(id);
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => reject(tx.error);
-        });
-      }
+      function vaultPut(record, owner) { return vaultWrite(owner, store => store.put(record)); }
+      function vaultDelete(id, owner) { return vaultWrite(owner, store => store.delete(id)); }
 
       function fmtVaultDate(ts) {
         try {
@@ -12489,9 +12485,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const id = delBtn.getAttribute("data-del-id");
             if (!id) return;
             try {
-              await vaultDelete(id);
+              const owner = currentVaultOwner();
+              if (!vaultOwnerMatches(owner)) return;
+              await vaultDelete(id, owner);
+              const list = await vaultGetAll(owner);
+              if (!vaultOwnerMatches(owner)) return;
               if (activeVaultId === id) activeVaultId = null;
-              cachedVaultItems = await vaultGetAll();
+              cachedVaultItems = list;
               renderVaultList();
               setVaultStatusMsg("Produto removido da biblioteca", "#94a3b8");
             } catch {}
@@ -12500,6 +12500,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       async function saveCurrentProductToVault(reasonLabel = "automático") {
+        const owner = currentVaultOwner();
+        if (!vaultOwnerMatches(owner)) return null;
         if (!uploadedBase64 && !uploadedDataUrl) return null;
         try {
           const dataUrl = uploadedDataUrl || `data:${uploadedMime || "image/png"};base64,${uploadedBase64}`;
@@ -12528,6 +12530,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             });
           }
 
+          if (!vaultOwnerMatches(owner)) return null;
           if (!activeVaultId) {
             activeVaultId = `prod_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
           }
@@ -12547,14 +12550,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             updatedAt: Date.now()
           };
 
-          await vaultPut(record);
-          cachedVaultItems = await vaultGetAll();
-          if (cachedVaultItems.length > 30) {
-            for (const old of cachedVaultItems.slice(30)) {
-              try { await vaultDelete(old.id); } catch {}
+          await vaultPut(record, owner);
+          const list = await vaultGetAll(owner);
+          if (!vaultOwnerMatches(owner)) return null;
+          if (list.length > 30) {
+            for (const old of list.slice(30)) {
+              if (!vaultOwnerMatches(owner)) return null;
+              try { await vaultDelete(old.id, owner); } catch {}
             }
-            cachedVaultItems = cachedVaultItems.slice(0, 30);
           }
+          if (!vaultOwnerMatches(owner)) return null;
+          cachedVaultItems = list.slice(0, 30);
           renderVaultList();
           const saveBtn = document.getElementById("btnVaultSaveNow");
           if (saveBtn) {
@@ -12576,7 +12582,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       function loadSavedProductToWorkspace(item) {
-        if (!item || !item.mainDataUrl) return;
+        if (!currentVaultOwner() || !item || !item.mainDataUrl || !cachedVaultItems.includes(item)) return;
         activeVaultId = item.id;
 
         const base64 = String(item.mainDataUrl).includes(",") ? String(item.mainDataUrl).split(",")[1] : "";
@@ -12730,12 +12736,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         });
       });
 
-      vaultGetAll()
-        .then((list) => {
+      function refreshAccountVault() {
+        clearTimeout(editSaveTimer);
+        activeVaultId = null;
+        cachedVaultItems = [];
+        renderVaultList();
+        const owner = currentVaultOwner();
+        if (!owner) return;
+        vaultGetAll(owner).then(list => {
+          if (!vaultOwnerMatches(owner)) return;
           cachedVaultItems = list;
           renderVaultList();
-        })
-        .catch(() => {});
+        }).catch(() => {});
+      }
+      window.addEventListener("nx:media-owner", refreshAccountVault);
+      refreshAccountVault();
     })();
   // =========================================================================
   // NEXORA SUPERPRODUÇÃO v14.0 — MOTOR UNIFICADO (ZERO CONFLITOS)
@@ -19823,12 +19838,13 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js?v=44"></script>
+<script src="./nexora-account-isolation.js?v=1"></script>
+<script src="./nexora-saas.js?v=45"></script>
   <script src="./nexora-cinema-ui.js?v=38"></script>
   <script src="./creative-intelligence-bridge.js?v=36"></script>
   <script src="./creative-intelligence-embed.js?v=40"></script>
   <script src="./social-publisher.js?v=50"></script>
-  <script src="./media-library.js?v=40"></script>
+  <script src="./media-library.js?v=41"></script>
   <script src="./nexora-director.js?v=37"></script>
   <script src="./nexora-router.js?v=36"></script>
   <script src="./nexora-modular.js?v=36"></script>
