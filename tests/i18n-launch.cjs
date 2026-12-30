@@ -26,3 +26,6 @@ const dynamicRows=[
 ];
 for(const [pt,en,es] of dynamicRows){assert.equal(translate(pt,"en"),en);assert.equal(translate(pt,"es"),es);assert.equal(translate(pt,"pt"),pt);}
 console.log(dynamicRows.length+" dynamic import statuses tested in three languages.");
+
+assert.equal(translate("Verificar e renovar conexões (sem publicar)","en"),"Check and renew connections (without posting)");
+assert.equal(translate("Verificar e renovar conexões (sem publicar)","es"),"Verificar y renovar conexiones (sin publicar)");
