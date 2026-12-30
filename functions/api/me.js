@@ -75,6 +75,8 @@ export async function onRequestGet(context) {
     const publicConfig = {
       supabaseUrl: String(env.SUPABASE_URL || "").trim().replace(/\/+$/, ""), // sanitiza quebra de linha/espaço/barra final colados na variável de ambiente
       supabaseAnonKey: String(env.SUPABASE_ANON_KEY || "").trim(),
+      // Enable only after real SMTP delivery and recovery are tested.
+      passwordRecoveryEnabled: env.PASSWORD_RECOVERY_ENABLED === "true",
     };
 
     const token = getBearerToken(request);
