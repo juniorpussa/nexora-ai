@@ -27,7 +27,7 @@ function fixture() {
  elements.get("spTtMode").value="draft";elements.get("spTtConsent").checked=true;
  elements.get("spMedia").querySelector=tag=>tag==="video"?{duration:10}:null;
  const user="aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",token="x."+btoa(JSON.stringify({sub:user}))+".x";
- const window={confirm:s=>{dialogs.push(s);return answer;}};
+ const window={NexoraSaas:{getMediaOwner:()=>user,getMediaToken:()=>token},confirm:s=>{dialogs.push(s);return answer;}};
  const localStorage={"auth-token":"",getItem:()=>JSON.stringify({access_token:token})};
  const ctx={window,document:{getElementById:id=>elements.get(id),createElement:tag=>el(tag),createTextNode:s=>s},
   localStorage,Date,Intl,atob,console,fetch:async(url,init)=>{

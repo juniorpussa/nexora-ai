@@ -12,7 +12,7 @@ function takeCredits(c){if(c&&c.admin===false){credit.admin=false;if(Number.isFi
 function showBalance(){const el=$("sessionReady");if(!el||!isClient()||el.hidden)return;el.textContent=el.textContent.replace(/ · Saldo:.*$/,"")+" · Saldo: "+(credit.balance==null?"indisponível":creditsLabel(credit.balance));}
 
 // Standalone auth: never navigate to the legacy modal or lose the selected photo.
-let loginBusy=false,needsReauth=false,sdkPromise=null,authRevision=0;
+let loginBusy=false,needsReauth=false,sdkPromise=null,authRevision=0,workspaceOwner="",ownerBlocked=false;
 function loadSdk(){
   if(window.supabase?.createClient)return Promise.resolve(window.supabase);
   if(!sdkPromise)sdkPromise=new Promise((resolve,reject)=>{
@@ -107,7 +107,7 @@ $("loginForm").addEventListener("submit",async e=>{
   $("loginPassword").value="";
   try{
     await auth.signIn(email,password);
-    connected();await checkAccount();
+    connected();await checkAccount();await offerHandoff();
   }catch(error){showLogin(error.message,true);}
   finally{loginBusy=false;$("loginSubmit").disabled=false;invalidate();}
 });
@@ -116,7 +116,7 @@ async function restoreSession(){
   try{
     const access=await auth.getAccessToken();
     if(revision!==authRevision)return;
-    if(access){connected();await checkAccount();}
+    if(access){connected();await checkAccount();await offerHandoff();}
     else showLogin("");
   }catch(error){if(revision===authRevision)showLogin(error.message);}
 }
@@ -138,15 +138,35 @@ function lock(on){
 }
 const readFile=file=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(file);});
 const loadImage=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src;});
+async function verifiedAccess(){
+  if(ownerBlocked)return "";
+  const access=await auth.getAccessToken(), owner=libraryOwner(access);
+  if(!owner||(workspaceOwner&&workspaceOwner!==owner)){
+    if(workspaceOwner){ownerBlocked=true;location.reload();}
+    return "";
+  }
+  if(embed){
+    if(parent.NexoraSaas?.getMediaOwner?.()!==owner)return "";
+  }else if(!workspaceOwner){
+    const response=await fetch("/api/me",{headers:{Authorization:"Bearer "+access},cache:"no-store"});
+    const info=await response.json().catch(()=>null);
+    if(!response.ok||info?.user?.id!==owner)return "";
+  }
+  if(ownerBlocked||libraryOwner(await auth.getAccessToken())!==owner||(embed&&parent.NexoraSaas?.getMediaOwner?.()!==owner))return "";
+  if(workspaceOwner&&workspaceOwner!==owner){ownerBlocked=true;location.reload();return "";}
+  workspaceOwner=owner;return access;
+}
 async function request(body,paid=false,onAccess=null){
   let access="";
   if(!needsReauth){
-    try{access=await auth.getAccessToken();}catch(error){showLogin(error.message,true);throw error;}
+    try{access=await verifiedAccess();}catch(error){showLogin(error.message,true);throw error;}
   }
   if(!access){showLogin("Entre com sua conta NEXORA antes de continuar.",true);throw Error("Entre na sua conta NEXORA antes de continuar.");}
   if(onAccess)onAccess(access);
+  const owner=libraryOwner(access);
   const res=await fetch("/api/creative-intelligence",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access,...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)});
   const data=await res.json().catch(()=>({}));
+  if(libraryOwner(await verifiedAccess())!==owner)throw Error("Sessão alterada.");
   if(res.status===401)showLogin("Sua sessão expirou. Entre novamente.",true);
   if(!res.ok||!data.ok){const e=Error(data.code||"Falha HTTP "+res.status);e.estimate=data.charged;e.credits=data.credits;if(data.code==="SALDO_INSUFICIENTE"&&Number.isFinite(data.credits)&&!credit.admin){credit.balance=data.credits;showBalance();}takeCredits(typeof data.credits==="object"?data.credits:null);e.providerStatus=Number.isInteger(data.providerStatus)?data.providerStatus:null;e.errorType=typeof data.errorType==="string"?data.errorType:null;throw e;}
   return data;
@@ -176,7 +196,7 @@ function libraryOwner(access){
   try{
     const part=access.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
     const sub=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,"="))).sub;
-    return typeof sub==="string"&&/^[0-9a-f-]{36}$/i.test(sub)?sub:"";
+    return typeof sub==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sub)?sub.toLowerCase():"";
   }catch(_){return "";}
 }
 function libraryNote(){
@@ -217,9 +237,9 @@ async function sourceFromData(data,name,niche){
   if(niche&&!$("pniche").value.trim())$("pniche").value=niche;
   autoTexts();
   poster=null;
-  let owner="";try{owner=libraryOwner(await auth.getAccessToken());}catch(_){}
+  let owner="";try{owner=libraryOwner(await verifiedAccess());}catch(_){}
   const rec=owner?await idbGet("ci_scene_cache","posters",owner+"|"+refSig+"|"+$("fmt").value):null;
-  if(rec&&rec.data&&rec.texts&&Date.now()-rec.ts<7*864e5){poster={data:rec.data,texts:rec.texts,fmt:$("fmt").value,owner,key:refSig,name:rec.name||"",productContext:rec.productContext||{},libraryState:rec.libraryState==="saved"?"saved":"failed",ts:rec.ts};setTexts(rec.texts);copyTouched=true;msg("Criativo restaurado do cache local deste navegador (sem custo).","ok");}
+  if(rec&&rec.owner===owner&&owner===libraryOwner(await verifiedAccess())&&rec.data&&rec.texts&&Date.now()-rec.ts<7*864e5){poster={data:rec.data,texts:rec.texts,fmt:$("fmt").value,owner,key:refSig,name:rec.name||"",productContext:rec.productContext||{},libraryState:rec.libraryState==="saved"?"saved":"failed",ts:rec.ts};setTexts(rec.texts);copyTouched=true;msg("Criativo restaurado do cache local deste navegador (sem custo).","ok");}
   showPoster();
 }
 async function sourceData(file){
@@ -233,14 +253,15 @@ $("product").addEventListener("change",async()=>{
 });
 // Read-only handoff from index.html (written by creative-intelligence-bridge.js); never a paid call.
 async function handoff(){
-  const rec=await idbGet("ci_handoff","h","latest");
-  return rec&&typeof rec.hero==="string"&&Date.now()-rec.ts<24*3600e3?rec:null;
+  const owner=libraryOwner(await verifiedAccess());if(!owner)return null;
+  const rec=await idbGet("ci_handoff","h",owner+"|latest");
+  return rec&&rec.owner===owner&&owner===libraryOwner(await verifiedAccess())&&typeof rec.hero==="string"&&Date.now()-rec.ts<24*3600e3?rec:null;
 }
 $("useNexora").onclick=async()=>{
-  userPhoto=false;handoffContext=null;const rec=await handoff();if(!rec){msg("Nenhum Hero PNG recente encontrado no NEXORA. Higienize o produto no estúdio ou envie a foto.","error");return;}
+  userPhoto=false;handoffContext=null;const rec=await handoff().catch(()=>null);if(!rec){msg("Nenhum Hero PNG recente encontrado no NEXORA. Higienize o produto no estúdio ou envie a foto.","error");return;}
   try{await sourceFromData(rec.hero,rec.name,rec.niche);msg("Hero PNG do NEXORA carregado"+(rec.name?" · "+rec.name:"")+(rec.niche?" · nicho sugerido: "+rec.niche+" (editável)":"")+".","ok");}catch(e){msg(e.message,"error");}
 };
-async function offerHandoff(){if(embed)return;const rec=await handoff();if(rec)$("useNexora").hidden=false;}
+async function offerHandoff(){if(embed)return;const rec=await handoff().catch(()=>null);$("useNexora").hidden=!rec;}
 // ---- embedded mode (index.html tab): live, read-only inheritance from the main NEXORA screen ----
 const embed=new URLSearchParams(location.search).get("embed")==="1"&&window.parent!==window;
 if(embed)document.documentElement.classList.add("embed");
@@ -253,6 +274,8 @@ function fillAuto(id,value,max){
   el.value=value;el.dataset.ciAuto="1";return true;
 }
 async function applyHandoff(m){
+  if(!m.owner||m.owner!==parent.NexoraSaas?.getMediaOwner?.())return;
+  if(m.owner!==libraryOwner(await verifiedAccess()))return;
   let changed=fillAuto("pname",m.name,120);
   changed=fillAuto("pniche",m.niche,80)||changed;
   changed=fillAuto("pvisual",m.visual,400)||changed;
@@ -276,7 +299,7 @@ async function applyHandoff(m){
 if(embed){
   window.addEventListener("message",ev=>{
     if(ev.origin!==location.origin||ev.source!==window.parent)return;
-    const m=ev.data;if(!m||typeof m!=="object"||m.type!=="nx-ci-handoff"||m.v!==1)return;
+    const m=ev.data;if(!m||typeof m!=="object"||m.type!=="nx-ci-handoff"||m.v!==2)return;
     applyHandoff(m).catch(()=>{});
   });
   const reportHeight=()=>{const mn=document.querySelector("main");if(mn)parent.postMessage({type:"nx-ci-height",h:mn.getBoundingClientRect().height+16},location.origin);};
@@ -349,7 +372,7 @@ async function saveToLibrary(p){
   if(poster===p){libraryNote();invalidate();}
   try{
     const {blob,w,h}=await posterPng(p);
-    const access=await auth.getAccessToken();
+    const access=await verifiedAccess();
     if(!p.owner||libraryOwner(access)!==p.owner)throw Error("Sessao diferente");
     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),30000);
     try{
@@ -376,6 +399,7 @@ async function saveToLibrary(p){
 }
 
 async function savePoster(data,t,fmt,owner,key,name,productContext){
+  if(!owner||owner!==libraryOwner(await verifiedAccess()))throw Error("Sessão alterada.");
   const p={data,texts:t,fmt,owner,key,name,productContext:productContext||{},ts:Date.now(),libraryState:"failed"};
   poster=p;showPoster();
   try{await cacheLibraryPoster(p);}catch(_){}
@@ -421,12 +445,15 @@ $("retext").onclick=async event=>{
 };
 // ---- export: exact Full HD resolution, PNG, no watermark (plain resize; no text or shapes are drawn) ----
 async function exportPng(){
-  const {blob,w,h}=await posterPng(poster);
-  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="nexora-"+poster.fmt.replace(":","x")+"-"+w+"x"+h+".png";
+  const p=poster;if(!p?.owner||p.owner!==libraryOwner(await verifiedAccess()))throw Error("Sessão alterada.");
+  const {blob,w,h}=await posterPng(p);
+  if(p!==poster||p.owner!==libraryOwner(await verifiedAccess()))throw Error("Sessão alterada.");
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="nexora-"+p.fmt.replace(":","x")+"-"+w+"x"+h+".png";
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
 }
 $("dlOne").onclick=()=>{if(poster)exportPng().catch(e=>msg(e.message,"error"));};
 setTexts(localCopy(product()));
-showPoster();offerHandoff();
+showPoster();
+window.addEventListener("storage",e=>{if(workspaceOwner&&/^sb-.+-auth-token$/.test(e.key||""))verifiedAccess().catch(()=>{});});
 restoreSession();
 if(embed)parent.postMessage({type:"nx-ci-ready"},location.origin);
