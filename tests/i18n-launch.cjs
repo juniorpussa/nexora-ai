@@ -17,3 +17,12 @@ for(const [pt,en,es] of publicationRows){
 assert.equal(translate("Publicado ✅","en"),"Published ✅");
 assert.equal(translate("⏰ Agendado","es"),"⏰ Programado");
 console.log(publicationRows.length+" publication and production UI phrases tested.");
+
+const dynamicRows=[
+ ["✅ Vídeo carregado: Meu produto.mp4 (10s • 1080x1920) — agora escreva o produto abaixo!","✅ Video loaded: Meu produto.mp4 (10s • 1080x1920) — enter the product below!","✅ Video cargado: Meu produto.mp4 (10s • 1080x1920) — escribe el producto abajo!"],
+ ["Carregando modelo de legenda: 75% do arquivo atual.","Loading caption model: 75% of the current file.","Cargando modelo de subtítulos: 75% del archivo actual."],
+ ["Quadro 277/300 • MP4 10 s","Frame 277/300 • MP4 10 s","Fotograma 277/300 • MP4 10 s"],
+ ["Renderizando Vídeo com Narração & Legenda (Codificando MP4 por software: 15%)","Rendering Video with Narration & Captions (Software MP4 encoding: 15%)","Renderizando video con narración y subtítulos (Codificación MP4 por software: 15%)"]
+];
+for(const [pt,en,es] of dynamicRows){assert.equal(translate(pt,"en"),en);assert.equal(translate(pt,"es"),es);assert.equal(translate(pt,"pt"),pt);}
+console.log(dynamicRows.length+" dynamic import statuses tested in three languages.");
