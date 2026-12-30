@@ -17,8 +17,11 @@
     return e;
   }
   function token() {
-    try { var k = Object.keys(localStorage).find(function (x) { return x.indexOf("auth-token") >= 0; }); if (k) return JSON.parse(localStorage.getItem(k)).access_token || ""; } catch (e) {}
-    return "";
+    try {
+      var id = window.NexoraSaas?.getMediaOwner?.() || "";
+      var t = window.NexoraSaas?.getMediaToken?.() || "";
+      return id && owner(t) === id ? t : "";
+    } catch (_) { return ""; }
   }
   function owner(t) {
     try { var p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"); return JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,"="))).sub || ""; } catch (_) { return ""; }
@@ -63,6 +66,7 @@
   }
   function productName() { return (($("inlineProductName") || {}).value || "").trim(); }
   function candidates() {
+    if (!token()) return [];
     var out = [], nm = productName();
     function img(el, source, title) {
       var s = el && el.getAttribute && el.getAttribute("src") || "";
@@ -374,5 +378,12 @@
     document.body.classList.remove("nx-ml-open"); panel.hidden = true; tab.classList.remove("active");
   }
   window.__nxMlInternals = { candidates: candidates, saveCandidate: saveCandidate, enqueue: enqueue, saveCurrent: saveCurrent, state: state, whenIdle: function () { return queue; } }; // usado nos testes locais
+  window.addEventListener("nx:media-owner", function () {
+    clearTimeout(scanTimer); scanTimer = null;
+    state.items = []; state.total = 0; state.owner = owner(token()); state.errors = []; state.loading = false;
+    contextBySrc.clear(); seen = {}; window.NX_ML_ORIGIN = null;
+    render(); banner();
+    if (token()) { if (state.opened) load(); schedule(100); }
+  });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
 })();

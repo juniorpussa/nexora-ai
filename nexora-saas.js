@@ -15,6 +15,41 @@
     ready: false,
   };
 
+  const mediaBoundary = window.NXAccountIsolation?.createBoundary();
+  let announcedOwner = "", logoutInProgress = false, boundaryReload = false;
+  function getMediaOwner() {
+    return mediaBoundary?.owner() || "";
+  }
+  function getMediaToken() {
+    const id = getMediaOwner();
+    return id && window.NXAccountIsolation.accountId(state.session?.user?.id) === id ? state.session.access_token || "" : "";
+  }
+  function announceMediaOwner() {
+    const owner = getMediaOwner();
+    if (owner === announcedOwner) return;
+    announcedOwner = owner;
+    window.dispatchEvent(new CustomEvent("nx:media-owner", { detail: { owner } }));
+  }
+  function observeMediaSession(session) {
+    const blocked = mediaBoundary?.observeSession(session?.user?.id);
+    announceMediaOwner();
+    return blocked;
+  }
+  function clearProfile() {
+    state.user = null; state.credits = null; state.planName = "";
+    state.isAdmin = false; state.ledger = []; state.adminUsers = [];
+  }
+  function reloadForAccountBoundary(showLogin) {
+    if (boundaryReload) return;
+    boundaryReload = true;
+    try {
+      sessionStorage.removeItem("nxStudioEntered");
+      if (showLogin) sessionStorage.setItem("nxLoginOpen", "login");
+      else sessionStorage.removeItem("nxLoginOpen");
+    } catch (_) {}
+    window.location.reload();
+  }
+
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   }
@@ -479,25 +514,32 @@
   }
 
   async function refreshProfileFromServer() {
-    if (!state.session?.access_token) return null;
+    if (logoutInProgress || boundaryReload || !state.session?.access_token) return null;
+    const requestSession = state.session;
+    const requestToken = requestSession.access_token;
     const res = await fetch("/api/me", {
       method: "GET",
-      headers: { Authorization: `Bearer ${state.session.access_token}` },
+      headers: { Authorization: `Bearer ${requestToken}` },
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 401) {
+    if (logoutInProgress || boundaryReload || state.session?.access_token !== requestToken ||
+        state.session?.user?.id !== requestSession.user?.id) return null;
+    if (!res.ok || !data.user?.id || data.user.id !== requestSession.user?.id) {
+      if (res.status === 401 || res.ok) {
         state.session = null;
-        state.user = null;
-        state.credits = null;
-        state.isAdmin = false;
-        state.adminUsers = [];
-        state.ledger = [];
+        const reload = observeMediaSession(null);
+        clearProfile();
+        purgeStoredSession();
         renderTopBar();
+        if (reload) reloadForAccountBoundary(true);
       }
       return null;
     }
-    state.user = data.user || null;
+    if (mediaBoundary) {
+      mediaBoundary.verify(requestSession.user.id, data.user.id);
+      if (mediaBoundary.requiresReload()) { reloadForAccountBoundary(false); return null; }
+    }
+    state.user = data.user;
     state.credits = Number(data.user?.credits ?? 0);
     state.planName = data.user?.plan_name || "Conta Ativa";
     state.isAdmin = Boolean(data.user?.is_admin);
@@ -505,6 +547,7 @@
     state.adminUsers = Array.isArray(data.adminUsers) ? data.adminUsers : [];
     if (data.publicConfig) state.publicConfig = data.publicConfig;
     renderTopBar();
+    announceMediaOwner();
     return data;
   }
 
@@ -598,6 +641,7 @@
   window.addEventListener("nx:language-changed", paintRecoveryLink);
 
   function openAuthModal(mode = "login") {
+    if (logoutInProgress || boundaryReload) return;
     const ovOpen = document.getElementById("nxExecOverlay");
     // chamadas automáticas (ex.: 401 de varredura em segundo plano) NÃO podem refazer/fechar um login já aberto nem apagar o que o usuário digitou
     if (ovOpen && ovOpen.classList.contains("open") && ovOpen.classList.contains("nx-auth-full") && state.authMode === mode && document.getElementById("nxExecEmail")) return;
@@ -700,7 +744,9 @@
           fb.innerHTML = `<div class="nx-alert-err">${escapeHtml(authResp.error.message)}</div>`;
           return;
         }
+        if (logoutInProgress || boundaryReload) return;
         state.session = authResp.data.session;
+        if (observeMediaSession(state.session)) { reloadForAccountBoundary(!state.session); return; }
         if (isRegister && !state.session) {
           fb.textContent = "Confira seu e-mail para confirmar a conta antes de entrar.";
           return;
@@ -727,20 +773,18 @@
   }
 
   async function handleLogout() {
+    if (logoutInProgress || boundaryReload) return;
+    logoutInProgress = true;
+    state.session = null;
+    observeMediaSession(null);
+    clearProfile();
+    renderTopBar();
     try {
-      const sb = state.sb || (await initSupabaseClient()); // o cliente pode ainda não ter inicializado quando o usuário clica em Sair
+      const sb = state.sb || (await initSupabaseClient());
       if (sb) await sb.auth.signOut({scope:"local"});
     } catch (_) {}
-    purgeStoredSession(); // mesmo que o signOut falhe (rede/401), a sessão local é encerrada
-    state.session = null;
-    state.user = null;
-    state.credits = null;
-    state.isAdmin = false;
-    state.ledger = [];
-    state.adminUsers = [];
-    renderTopBar();
-    // SAIR = ação explícita do usuário: abre o login premium (data-nx-keep o isenta da proteção contra abertura automática); FECHAR volta à apresentação como visitante
-    try { ensureUi(); document.getElementById("nxExecOverlay").setAttribute("data-nx-keep", "1"); openAuthModal("login"); } catch (_) {}
+    purgeStoredSession();
+    reloadForAccountBoundary(true);
   }
 
   async function openPlansModal() {
@@ -954,16 +998,24 @@
         const { data } = await sb.auth.getSession();
         if (data?.session) {
           state.session = data.session;
+          observeMediaSession(state.session);
           await refreshProfileFromServer();
         }
-        sb.auth.onAuthStateChange(async (_evt, newSess) => {
+        sb.auth.onAuthStateChange((_evt, newSess) => {
+          if (logoutInProgress || boundaryReload) return;
           state.session = newSess || null;
+          const reload = observeMediaSession(state.session);
+          if (reload) {
+            clearProfile();
+            if (!state.session && _evt === "SIGNED_OUT") purgeStoredSession();
+            renderTopBar();
+            reloadForAccountBoundary(!state.session);
+            return;
+          }
           if (state.session) setTimeout(() => { void refreshProfileFromServer().catch(() => {}); }, 0);
           else {
             if (_evt === "SIGNED_OUT") purgeStoredSession();
-            state.user = null;
-            state.credits = null;
-            state.isAdmin = false;
+            clearProfile();
             renderTopBar();
           }
         });
@@ -985,6 +1037,7 @@
     openAdminModal,
     closeModal,
     refreshProfileFromServer,
+    getMediaOwner, getMediaToken,
   };
 
   if (document.readyState === "loading") {
