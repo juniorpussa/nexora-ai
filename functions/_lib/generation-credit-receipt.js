@@ -55,3 +55,14 @@ export function refundResponse(refund,body) {
 }
 export const ambiguousProviderResult = result => !result || !Number.isInteger(Number(result.status)) ||
   !Number(result.status) || [408,429].includes(Number(result.status)) || Number(result.status)>=500;
+
+// Consume a bounded included kit operation, atomically in the database.
+// Never convert a failed verification into a new paid request.
+export async function consumeKitRetry(env,userId,reference,{fetcher=fetch}={}) {
+  if (!userId || !validReference(reference)) return {allowed:false,unavailable:false};
+  try {
+    const row=await rowOf(await rpc(env,"nx_use_kit_retry",{p_user_id:userId,p_reference_id:reference},fetcher));
+    if (typeof row?.allowed==="boolean") return {allowed:row.allowed,unavailable:false};
+  } catch {}
+  return {allowed:false,unavailable:true};
+}

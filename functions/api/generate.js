@@ -18,7 +18,7 @@
 
 import { generatedMediaProxy } from "../_lib/generated-media-proxy.js";
 import { readGenerationJson, generationRequestLimits } from "../_lib/generation-request.js";
-import { deductGenerationCredits, refundGenerationCredits, pendingRefund, refundResponse, ambiguousProviderResult } from "../_lib/generation-credit-receipt.js";
+import { deductGenerationCredits, refundGenerationCredits, pendingRefund, refundResponse, ambiguousProviderResult, consumeKitRetry } from "../_lib/generation-credit-receipt.js";
 import { NX_ECO_VIDEO, NX_ECO_VIDEO_CAP, NX_ECO_VOICE_CAP, NX_ECO_TOTAL, NX_ECO_SECONDS, NX_ECO_RESOLUTION, blockedLegacyVideo, quoteEconomy, economyBudgetSummary } from "../_lib/economy-budget.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
@@ -6387,6 +6387,7 @@ export async function onRequestPost(context) {
 
     if (action === "nx_economy_history") return nxEcoHistory(body,{env,falKey,user});
     if (action === "nx_economy_quote" || action === "nx_economy_clip" || action === "nx_economy_voice") return nxEcoAction(action,body,{env,falKey,user});
+    if (rawAction === "sport_scene_still" || (action === "generate_angle" && body.sceneKeyframe === true)) return jsonResponse({error:"Keyframe legado bloqueado. Use o motor econômico de 10 segundos.",code:"NX_ECO_LEGACY_BLOCKED",charged:0},402);
     if (blockedLegacyVideo(action)) return jsonResponse({error:"Motor legado bloqueado pelo teto de US$ 0,40 da base de vídeo. Use a produção econômica de 10 segundos ou importe vídeo existente.",code:"NX_ECO_LEGACY_BLOCKED",charged:0},402);
     if (String(body.clientRun||"").startsWith("eco:")) return jsonResponse({error:"Registro financeiro reservado ao motor econômico.",charged:0},403);
     const resolvedImageList = extractImageInputList(body);
@@ -6823,10 +6824,16 @@ export async function onRequestPost(context) {
       ? ACTION_CREDIT_COSTS[action]
       : 1;
     let actionDesc = ACTION_DESCRIPTIONS[action] || "Geração no estúdio";
-    // retry automático do Kit 3D (mesmo ângulo / mesmo recorte): não cobra de novo — o kit é cobrado 1x
-    if ((action === "generate_angle" || action === "remove_bg") && body.kitRetry === true) creditCost = 0;
-    if (isSceneKeyframe) creditCost = 0; // keyframes fazem parte do custo do clipe
-    if (sportStillKey) creditCost = 0; // v189: stills fotorrealistas (allowlist de 6 chaves, prompt do servidor) fazem parte do custo do vídeo esportivo — a cobrança de créditos dos clipes não muda
+    // Only a same-account, recent, unrefunded debit can authorize included kit calls.
+    const kitAction = action === "generate_angle" || action === "remove_bg";
+    if (kitAction && body.kitRetry === true) {
+      const allowance=await consumeKitRetry(env,user.id,body.kitReceipt);
+      if (!allowance.allowed) return jsonResponse({
+        error: allowance.unavailable ? "Não foi possível validar o kit. Nenhuma nova cobrança." : "Kit sem recibo válido, expirado ou limite de tentativas atingido. Nenhuma nova cobrança.",
+        code: allowance.unavailable ? "KIT_RETRY_UNAVAILABLE" : "KIT_RETRY_DENIED", charged:0
+      },allowance.unavailable?503:409);
+      creditCost=0;
+    }
     if (action === "submit_clip" && body.auditRetry === true && Number(body.auditAttempt) <= 2) creditCost = 0; // V104: regeração automática da auditoria (máx. 2x) já está no preço do clipe
     // v186: regeração seletiva de um corte já pago na sessão (token assinado uid+corte, validade 1h) não cobra duas vezes
     const regenKey = action === "submit_clip" ? String(body.regenKey || `${body.generationRunId || "run"}:${Number.isFinite(Number(body.sceneIndex)) ? Number(body.sceneIndex) : 0}`).slice(0, 80) : "";
@@ -7621,6 +7628,7 @@ export async function onRequestPost(context) {
       ...(ttsMeta ? { ttsMeta, narrationText: ttsMeta.narrationText } : {}),
       ...(clipMeta ? { clipMeta, clipSeconds: clipMeta.clipSeconds } : {}),
       ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance } : {}),
+      ...(kitAction && creditCost === 1 && debit.reference ? { kitReceipt: debit.reference } : {}),
       charged: creditCost,
     });
   } catch (err) {
