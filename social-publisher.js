@@ -82,20 +82,23 @@
     return e;
   }
   function token() {
-    try { var k = Object.keys(localStorage).find(function (x) { return x.indexOf("auth-token") >= 0; }); if (k) return JSON.parse(localStorage.getItem(k)).access_token || ""; } catch (e) {}
+    try { var id=window.NexoraSaas?.getMediaOwner?.(), t=window.NexoraSaas?.getMediaToken?.()||""; if(id&&tokenOwner(t)===id)return t; } catch (e) {}
     return "";
   }
   function api(body) {
     var t = token();
     if (!t) return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar o módulo."), { code: "NAO_AUTENTICADO" }));
+    var owner=libraryOwner();
     return fetch("/api/social", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify(body) }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.ok) throw Object.assign(new Error(d.message || d.code || "Falha HTTP " + r.status), { code: d.code, data: d }); return d; });
+      return r.json().catch(function () { return {}; }).then(function (d) { if(owner!==libraryOwner())throw new Error("Sessão alterada"); if (!r.ok || !d.ok) throw Object.assign(new Error(d.message || d.code || "Falha HTTP " + r.status), { code: d.code, data: d }); return d; });
     });
   }
   function uploadLocal(m) {
     var t = token();
     if (!t) return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar o módulo."), { code: "NAO_AUTENTICADO" }));
+    if(!m.owner||m.owner!==libraryOwner())return Promise.reject(new Error("Sessão alterada"));
     return fetch(m.src).then(function (r) { if(!r.ok)throw new Error("Mídia indisponível");return r.blob(); }).then(function (blob) {
+      if(m.owner!==libraryOwner())throw new Error("Sessão alterada");
       var type = (blob.type || "").split(";")[0] || (m.type === "video" ? "video/mp4" : "image/png");
       if (blob.size > 50 * 1024 * 1024) throw Object.assign(new Error("Arquivo acima de 50 MB."), { code: "ARQUIVO_GRANDE" });
       return fetch("/api/social?action=upload-media", { method: "POST", headers: { "Content-Type": type, Authorization: "Bearer " + t, "x-file-name": encodeURIComponent(m.name || (m.type === "video" ? "nexora-video" : "nexora-criativo")) }, body: blob });
@@ -125,6 +128,7 @@
 
   // ---------- mídia herdada (somente leitura) ----------
   function lastCreative() {
+    var owner=libraryOwner(); if(!owner)return Promise.resolve(null);
     return new Promise(function (resolve) {
       try {
         var req = indexedDB.open("ci_scene_cache", 1);
@@ -132,23 +136,26 @@
         req.onerror = function () { resolve(null); };
         req.onsuccess = function () {
           var db = req.result, best = null;
+          if(owner!==libraryOwner()){db.close();resolve(null);return;}
           try {
             var cur = db.transaction("posters").objectStore("posters").openCursor();
-            cur.onsuccess = function () { var c = cur.result; if (c) { if (c.value && c.value.data && (!best || c.value.ts > best.ts)) best = c.value; c.continue(); } else { db.close(); resolve(best); } };
+            cur.onsuccess = function () { var c = cur.result; if (c) { if (c.value && c.value.owner===owner && typeof c.key==="string" && c.key.startsWith(owner+"|") && c.value.data && (!best || c.value.ts > best.ts)) best = c.value; c.continue(); } else { db.close(); resolve(owner===libraryOwner()?best:null); } };
             cur.onerror = function () { db.close(); resolve(null); };
           } catch (e) { db.close(); resolve(null); }
         };
       } catch (e) { resolve(null); }
     });
   }
-  function setMedia(m) { m.owner=libraryOwner(); state.media = m; renderMedia(); genSeo(false); }
+  function setMedia(m) { var owner=libraryOwner(); if(!owner||(m.owner&&m.owner!==owner)){msg("Entre na sua conta NEXORA para usar o módulo.","err");return;} m.owner=owner; state.media = m; renderMedia(); genSeo(false); }
   function useVideo() {
     var p = $("outPlayer"), src = p && p.getAttribute("src");
     if (!src) { msg("Ainda não há vídeo gerado na Superprodução nesta sessão.", "err"); return; }
     setMedia({ type: "video", src: src, source: "Superprodução", pub: /^https:/.test(src) ? src : "" });
   }
   function useCreative() {
+    var owner=libraryOwner();
     lastCreative().then(function (r) {
+      if(owner!==libraryOwner())return;
       if (!r) { msg("Nenhum criativo do Creative Studio encontrado neste navegador.", "err"); return; }
       setMedia({ type: "image", src: r.data, source: "Creative Studio", pub: "" });
     });
@@ -162,9 +169,10 @@
     if (!/^https:\/\/[^\s]+$/i.test(u)) { msg("Cole uma URL pública começando com https://", "err"); return; }
     setMedia({ type: /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u) ? "video" : "image", src: u, source: "URL pública", pub: u });
   }
-  function libraryOwner() {
-    try { var p=token().split(".")[1].replace(/-/g,"+").replace(/_/g,"/"); return JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,"="))).sub||""; }catch(_){return "";}
+  function tokenOwner(t) {
+    try { var p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"); return JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,"="))).sub||""; }catch(_){return "";}
   }
+  function libraryOwner(){return tokenOwner(token());}
   function libraryDownload(m) {
     var uid=libraryOwner();
     if(!uid||m.owner!==uid){msg("Sessão alterada. Selecione a mídia novamente.","err");return;}
@@ -406,7 +414,7 @@
   }
   function ttUpdateButtons(){
     if(!$("spNow"))return;
-    var blocked=state.busy||(ttSelected()&&!ttOptions());
+    var blocked=!libraryOwner()||state.busy||(ttSelected()&&!ttOptions());
     $("spNow").disabled=blocked; $("spConfirmSchedule").disabled=blocked;
   }
   function ttUpdateForm(){
@@ -565,11 +573,13 @@
     box.appendChild(h("table", { class: "sp-q" }, [h("thead", {}, [h("tr", {}, ["Rede", "Status", "Quando", "Detalhes", "Ações"].map(function (t) { return h("th", { text: t }); }))]), tb]));
   }
   function loadStatus() {
+    var owner=libraryOwner();
     return api({ action: "status" }).then(function (d) {
+      if(!owner||owner!==libraryOwner())return;
       state.cfg = d.configured || {}; state.conns = {}; state.checks = {}; state.diagnostics = {}; state.candidates = {};
       (d.connections || []).forEach(function (c) { if (c.status === "connected") state.conns[c.platform] = c; });
       state.queue = d.queue || []; renderCards(); renderQueue();
-    }).catch(function (e) { renderCards(); renderQueue(); if (e.code !== "NAO_AUTENTICADO") msg(errMsg(e.code || e.message), "err"); else msg(errMsg(e.code), "err"); });
+    }).catch(function (e) { if(owner!==libraryOwner())return; renderCards(); renderQueue(); if (e.code !== "NAO_AUTENTICADO") msg(errMsg(e.code || e.message), "err"); else msg(errMsg(e.code), "err"); });
   }
   // Processa os agendados vencidos do usuário (falha silenciosa) e só então lista a fila; o botão nunca fica preso.
   function refresh() {
@@ -626,8 +636,20 @@
       try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
     }
     // API para outros módulos (ex.: Minha Biblioteca): abre a aba com a mídia já pronta (URL pública) e dispara o SEO automático.
+    var previousOwner=libraryOwner();
+    window.addEventListener("nx:media-owner",function(){
+      var owner=libraryOwner();if(owner===previousOwner)return;
+      if(previousOwner){
+        state.media=null; state.cfg={};state.conns={};state.checks={};state.diagnostics={};state.candidates={};state.queue=[];state.tt=null;
+        ["spProduct","spUrl"].concat(SEO_IDS).forEach(function(id){var el=$(id);if(el){el.value="";el.removeAttribute("data-dirty");}});
+        try{sessionStorage.removeItem("nxSpBanner");}catch(_){} banner("");
+        renderMedia();renderCards();renderQueue();
+      }
+      previousOwner=owner;
+      if(state.opened&&owner)loadStatus();
+    });
     window.__nxSocialPublisher = { open: open, close: close, useMedia: function (m) {
-      if (!m || !/^https:\/\//.test(m.url || "")) return false;
+      if (!libraryOwner() || !m || !/^https:\/\//.test(m.url || "")) return false;
       open();
       if (m.title && $("spProduct")) $("spProduct").value = String(m.title).slice(0, 80);
       SEO_IDS.forEach(function (id) { var e = $(id); if (e) e.removeAttribute("data-dirty"); });

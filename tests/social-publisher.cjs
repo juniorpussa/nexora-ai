@@ -363,6 +363,6 @@ test("front-end: ícones SVG das 4 redes, campos SEO separados e geração autom
   for (const t of ["Regerar SEO Completo", "Título SEO", "Descrição Otimizada", "Palavras-chave SEO", "Hashtags Otimizadas"]) assert(src.includes(t), t);
   for (const c of ["#FF0000", "#1877F2", "#25F4EE", "#FE2C55", "nxSpIg"]) assert(src.includes(c), c);
   assert(!/icon: "(▶️|📸|👍|🎵)"/.test(src));
-  assert(src.includes("function setMedia(m) { m.owner=libraryOwner(); state.media = m; renderMedia(); genSeo(false); }"), "dispara SEO automático ao carregar mídia");
+  assert(src.includes("m.owner=owner; state.media = m; renderMedia(); genSeo(false);") && src.includes("if(!owner||(m.owner&&m.owner!==owner))"), "dispara SEO automático ao carregar mídia");
   assert(src.includes('title:val("spTitle"),description:caption') && !/api\/(generate|checkout)/.test(src), "sem chamadas pagas");
 });

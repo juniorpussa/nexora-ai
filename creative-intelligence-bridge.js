@@ -52,26 +52,29 @@
       req.onsuccess = function () { cb(req.result); };
     } catch (e) {}
   }
-  function save(hero) {
+  function currentOwner(){return window.NexoraSaas?.getMediaOwner?.()||"";}
+  function save(hero,owner) {
+    if(!owner||owner!==currentOwner())return;
     var field = document.getElementById("inlineProductName");
     var name = field && field.value ? String(field.value).slice(0, 120) : "";
-    var rec = { hero: hero, name: name, niche: inferNiche(name), nicheSource: "name-keywords", ts: Date.now() };
+    var rec = { owner:owner, hero: hero, name: name, niche: inferNiche(name), nicheSource: "name-keywords", ts: Date.now() };
     open(function (db) {
-      try { db.transaction("h", "readwrite").objectStore("h").put(rec, "latest"); } catch (e) {}
+      try { if(owner!==currentOwner())return; db.transaction("h", "readwrite").objectStore("h").put(rec, owner+"|latest"); } catch (e) {} finally {db.close();}
     });
   }
   if (typeof window !== "undefined") window.__ciInferNiche = inferNiche; // fallback niche for the embedded Creative Studio tab
   if (typeof module !== "undefined" && module.exports) { module.exports = { inferNiche: inferNiche }; return; }
   setInterval(function () {
     try {
+      var owner=currentOwner();if(!owner)return;
       var hero = window.__nxHeroPngDataUrl;
       if (typeof hero !== "string" || hero.length < 100 || hero.length > 14000000) return;
       var field = document.getElementById("inlineProductName");
       // Re-save when the hero changes OR when the product name changes (so the niche follows the final name).
-      var sig = hero.length + ":" + hero.slice(-48) + "|" + (field ? field.value : "");
+      var sig = owner+":"+hero.length + ":" + hero.slice(-48) + "|" + (field ? field.value : "");
       if (sig === last) return;
       last = sig;
-      save(hero);
+      save(hero,owner);
     } catch (e) {}
   }, 3000);
 })();
