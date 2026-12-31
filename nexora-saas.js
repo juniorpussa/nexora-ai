@@ -640,11 +640,11 @@
   }
   window.addEventListener("nx:language-changed", paintRecoveryLink);
 
-  function openAuthModal(mode = "login") {
+  function openAuthModal(mode = "login", switchMode = false) {
     if (logoutInProgress || boundaryReload) return;
     const ovOpen = document.getElementById("nxExecOverlay");
-    // chamadas automáticas (ex.: 401 de varredura em segundo plano) NÃO podem refazer/fechar um login já aberto nem apagar o que o usuário digitou
-    if (ovOpen && ovOpen.classList.contains("open") && ovOpen.classList.contains("nx-auth-full") && state.authMode === mode && document.getElementById("nxExecEmail")) return;
+    // Um 401 em segundo plano não pode substituir o cadastro/login aberto nem apagar campos digitados. Somente o botão de alternância muda o modo de um formulário aberto.
+    if (ovOpen && ovOpen.classList.contains("open") && ovOpen.classList.contains("nx-auth-full") && document.getElementById("nxExecEmail") && (!switchMode || state.authMode === mode)) return;
     state.authMode = mode;
     const isRegister = mode === "register";
     const parts = Array.from({ length: 16 }, (_, k) => `<i style="--x:${(k * 37 + 11) % 100}%;--s:${3 + (k % 4)}px;--d:${9 + (k * 7) % 11}s;--l:${-(k * 1.7)}s"></i>`).join("");
@@ -677,7 +677,7 @@
             <label class="nxl-f"><span>Senha</span><div class="nxl-pw"><input id="nxExecPass" type="password" class="nxl-in" placeholder="${isRegister ? "Sua senha (mínimo 12 caracteres)" : "Sua senha"}" autocomplete="${isRegister ? "new-password" : "current-password"}" /><button type="button" class="nxl-eye" id="nxExecPassEye" aria-label="Mostrar senha" title="Mostrar senha" aria-pressed="false">&#128065;</button></div></label>
             ${isRegister ? "" : '<a id="nxRecoveryLink" class="nxl-alt" href="/recuperar" hidden style="display:none">Esqueci minha senha</a>'}
             <button id="nxExecAuthSubmit" type="button" class="nxl-go">${isRegister ? "Criar Minha Conta" : "ENTRAR NA NEXORA.AI"}</button>
-            <button type="button" class="nxl-alt" onclick="window.NexoraSaas.openAuthModal('${isRegister ? "login" : "register"}')">${isRegister ? "Já tenho conta" : "Criar minha conta"}</button>
+            <button type="button" class="nxl-alt" onclick="window.NexoraSaas.openAuthModal('${isRegister ? "login" : "register"}', true)">${isRegister ? "Já tenho conta" : "Criar minha conta"}</button>
           </div>
         </section>
       </div>
