@@ -22,7 +22,7 @@
   </form>
   <form id="verify" hidden>
     <label for="code" id="codeLabel">Código do e-mail</label>
-    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" minlength="8" maxlength="8" required>
     <button id="verifyButton" type="submit">Verificar código</button>
   </form>
   <form id="reset" hidden>
