@@ -216,7 +216,8 @@
         var c = doc.getElementById("nxCmpSection"); if (!c) return;
         c.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); c.classList.remove("nx-hl"); void c.offsetWidth; c.classList.add("nx-hl"); setTimeout(function () { c.classList.remove("nx-hl"); }, 2600); return;
       }
-      if (t.id === "nxLandFinal") { if (t.getAttribute("data-state") === "loading") return; t.setAttribute("data-state", "loading"); t.setAttribute("aria-busy", "true"); setTimeout(function () { t.removeAttribute("data-state"); t.removeAttribute("aria-busy"); }, 1400); }
+      // O visitante abre o modal sincronicamente; o temporizador visual não pode bloquear reabrir/login.
+      if (t.id === "nxLandFinal" && logged) { if (t.getAttribute("data-state") === "loading") return; t.setAttribute("data-state", "loading"); t.setAttribute("aria-busy", "true"); setTimeout(function () { t.removeAttribute("data-state"); t.removeAttribute("aria-busy"); }, 1400); }
       if (t.id === "nxLandCta") {
         var nx = L.querySelector(".nx-cred") || (L.querySelector(".nx-fold1") || {}).nextElementSibling;
         if (nx) nx.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
