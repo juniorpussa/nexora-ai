@@ -10,12 +10,12 @@ Corpo HTML (configurar somente depois do SMTP e teste controlado):
 <h2>NEXORA.AI</h2>
 <p>Seu código de recuperação / Your recovery code / Tu código de recuperación:</p>
 <p><strong>{{ .Token }}</strong></p>
-<p>Informe este código na tela de recuperação da NEXORA.AI. Não o compartilhe.</p>
-<p>Enter this code on the NEXORA.AI recovery page. Do not share it.</p>
-<p>Introduce este código en la página de recuperación de NEXORA.AI. No lo compartas.</p>
+<p>Informe este código de oito dígitos na tela de recuperação da NEXORA.AI. Não o compartilhe.</p>
+<p>Enter this eight-digit code on the NEXORA.AI recovery page. Do not share it.</p>
+<p>Introduce este código de ocho dígitos en la página de recuperación de NEXORA.AI. No lo compartas.</p>
 <p>Se não solicitou a recuperação, ignore este e-mail. / If you did not request recovery, ignore this email. / Si no solicitaste la recuperación, ignora este correo.</p>
 ```
-Não usar ConfirmationURL/links que possam ser consumidos por robôs de segurança. Não habilitar rastreamento de links de autenticação. Manter OTP de seis dígitos, configurar expiração curta compatível com entrega e validar limitação de tentativas conforme Supabase. Não afrouxar políticas de senha, reautenticação ou segurança para fazer o teste passar.
+Não usar ConfirmationURL/links que possam ser consumidos por robôs de segurança. Não habilitar rastreamento de links de autenticação. Manter OTP de oito dígitos (configuração real do Supabase observada em 31/12/2026); o Studio e os testes devem acompanhar esse comprimento. Expiração observada: 3.600 segundos, compartilhada também com outros links/códigos de autenticação. Configurar expiração curta compatível com entrega e validar limitação de tentativas conforme Supabase. Não afrouxar políticas de senha, reautenticação ou segurança para fazer o teste passar.
 ## Ativação e validação real
 1. Confirmar controle do domínio remetente e SMTP com destinatário de teste externo ao projeto; verificar SPF/DKIM e recebimento.
 2. Configurar template acima. Testar requisição e OTP com conta isolada, sem mexer na conta titular, créditos, vídeos ou redes sociais.
@@ -27,3 +27,7 @@ Não usar ConfirmationURL/links que possam ser consumidos por robôs de seguran�
 - https://supabase.com/docs/guides/auth/auth-email-templates
 - https://supabase.com/docs/reference/javascript/auth-verifyotp
 - https://resend.com/pricing
+
+## Atualização 31/12/2026
+- Domínio do Studio com HTTPS validado e URL adicionada às redireções autorizadas de Auth. SMTP Resend dedicado configurado no domínio verificado de envios. Convite de teste entregue e encontrado na caixa de entrada do Gmail; modelos de convite e confirmação de cadastro atualizados em PT/EN/ES.
+- Provedor de e-mail observado com OTP de 8 dígitos, expiração 3.600 segundos, confirmação de cadastro ainda desativada. Corrigir a divergência de comprimento sem reduzir a segurança do provedor. Não ativar recuperação no Studio até homologar o fluxo real e a configuração Pages.
