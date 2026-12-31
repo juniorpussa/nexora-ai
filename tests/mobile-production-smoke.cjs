@@ -83,6 +83,14 @@ async function run([name, engine, deviceName]) {
       await usable(page.locator('#nxExecAuthSubmit'), page);
       await overlay.locator('button.nxl-close').tap();
       await overlay.waitFor({ state: 'hidden', timeout: 15000 });
+      // A visitor must be able to reopen immediately after dismissing the modal.
+      // The studio's authenticated transition throttle must not apply to login.
+      assert.equal(await cta.getAttribute('aria-busy'), null, 'Visitor CTA still busy after login close');
+      await cta.tap();
+      await overlay.waitFor({ state:'visible', timeout:20000 });
+      await waitForText(page, '#nxExecAuthSubmit', loginText);
+      await overlay.locator('button.nxl-close').tap();
+      await overlay.waitFor({ state:'hidden', timeout:15000 });
       console.log('PASS ' + name + ' / ' + lang + ': public landing, real language switch, login and registration');
     }
     await context.close();
