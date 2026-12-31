@@ -4,7 +4,7 @@ export function normalizeEmail(value) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '';
 }
 export function validCode(value) {
-  return typeof value === 'string' && /^\d{6}$/.test(value);
+  return typeof value === 'string' && /^\d{8}$/.test(value);
 }
 export function validPassword(password, confirmation) {
   return typeof password === 'string' && [...password].length >= 12 &&
