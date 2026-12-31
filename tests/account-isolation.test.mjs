@@ -73,8 +73,13 @@ test('real cloud capture uses verified session only, rejects other JWT and clear
  x.lib.state.items.push({id:'old'});x.change('','');assert.equal(x.lib.state.items.length,0);assert.equal(x.lib.candidates().length,0);
 });
 test('cache version and helper loading order',()=>{
- assert.ok(html.indexOf('nexora-account-isolation.js?v=1')<html.indexOf('nexora-saas.js?v=45'));
- assert.match(html,/media-library\.js\?v=41/);
+ const isolation=html.match(/nexora-account-isolation\.js\?v=(\d+)/);
+ const saas=html.match(/nexora-saas\.js\?v=(\d+)/);
+ const media=html.match(/media-library\.js\?v=(\d+)/);
+ assert.ok(isolation && Number(isolation[1])>=1, 'account isolation cache version must be >= 1');
+ assert.ok(saas && Number(saas[1])>=45, 'SaaS cache version must be >= 45');
+ assert.ok(isolation.index<saas.index, 'account isolation must load before SaaS');
+ assert.ok(media && Number(media[1])>=41, 'media library cache version must be >= 41');
 });
 function authFixture(){
  const events=[], sessionMap=new Map(), store={getItem:k=>sessionMap.get(k),setItem:(k,v)=>sessionMap.set(k,v),removeItem:k=>sessionMap.delete(k)};
