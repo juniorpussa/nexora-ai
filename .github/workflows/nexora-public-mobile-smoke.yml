@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/nexora-public-mobile-smoke.yml'
       - 'tests/mobile-production-smoke.cjs'
+      - 'tests/landing-login-reopen.test.mjs'
+      - 'nexora-cinema-skin.js'
 permissions:
   contents: read
 concurrency:
@@ -22,6 +24,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - name: Verify visitor login reopen regression
+        run: node --test tests/landing-login-reopen.test.mjs
       - name: Install test-only browser dependencies
         run: |
           npm install --prefix "$RUNNER_TEMP/nx-playwright" --no-save --no-audit --no-fund playwright@1.62.1
