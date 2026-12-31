@@ -674,7 +674,7 @@
             <div id="nxExecAuthFb"></div>
             ${isRegister ? '<label class="nxl-f"><input id="nxExecName" type="text" class="nxl-in" placeholder="Seu nome ou nome da loja" autocomplete="name" /></label>' : ""}
             <label class="nxl-f"><span>E-mail</span><input id="nxExecEmail" type="email" class="nxl-in" placeholder="seu@email.com" autocomplete="email" /></label>
-            <label class="nxl-f"><span>Senha</span><div class="nxl-pw"><input id="nxExecPass" type="password" class="nxl-in" placeholder="Sua senha (mínimo 6 caracteres)" autocomplete="${isRegister ? "new-password" : "current-password"}" /><button type="button" class="nxl-eye" id="nxExecPassEye" aria-label="Mostrar senha" title="Mostrar senha" aria-pressed="false">&#128065;</button></div></label>
+            <label class="nxl-f"><span>Senha</span><div class="nxl-pw"><input id="nxExecPass" type="password" class="nxl-in" placeholder="${isRegister ? "Sua senha (mínimo 12 caracteres)" : "Sua senha"}" autocomplete="${isRegister ? "new-password" : "current-password"}" /><button type="button" class="nxl-eye" id="nxExecPassEye" aria-label="Mostrar senha" title="Mostrar senha" aria-pressed="false">&#128065;</button></div></label>
             ${isRegister ? "" : '<a id="nxRecoveryLink" class="nxl-alt" href="/recuperar" hidden style="display:none">Esqueci minha senha</a>'}
             <button id="nxExecAuthSubmit" type="button" class="nxl-go">${isRegister ? "Criar Minha Conta" : "ENTRAR NA NEXORA.AI"}</button>
             <button type="button" class="nxl-alt" onclick="window.NexoraSaas.openAuthModal('${isRegister ? "login" : "register"}')">${isRegister ? "Já tenho conta" : "Criar minha conta"}</button>
@@ -726,6 +726,11 @@
 
       if (!email || !password) {
         fb.innerHTML = `<div class="nx-alert-err">Preencha seu e-mail e sua senha.</div>`;
+        return;
+      }
+
+      if (isRegister && ([...password].length < 12 || new TextEncoder().encode(password).length > 72)) {
+        fb.innerHTML = `<div class="nx-alert-err">Use pelo menos 12 caracteres e no máximo 72 bytes na nova senha.</div>`;
         return;
       }
 
