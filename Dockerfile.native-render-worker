@@ -1,0 +1,16 @@
+# Worker-only candidate; build from repository root on a trusted host.
+# Do not deploy or invoke until the control-plane/ASR and cost gates pass.
+FROM node:24-trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg fontconfig python3 python3-fonttools python3-brotli \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/nexora
+COPY --chown=root:root nexora-import-10s.js nexora-software-mp4.js ./
+COPY --chown=root:root tools/server-render-10s.cjs tools/server-render-font.py tools/native-render-input-integrity.cjs tools/native-render-worker.cjs ./tools/
+COPY --chown=root:root fonts/montserrat-latin.woff2 ./fonts/
+COPY --chown=root:root assets/whoosh-capcut-1213.wav ./assets/
+COPY --chown=root:root native-render-worker.SHA256SUMS ./
+RUN sha256sum --check native-render-worker.SHA256SUMS && chmod -R a-w /opt/nexora
+ENV HOME=/tmp NODE_ENV=production NATIVE_RENDER_WHOOSH_SHA256=6a3a1ab631459afdb0f5befc0bdbb54e4f2d51932be2f1de5d802d96da28c37f
+USER node
+ENTRYPOINT ["node","tools/native-render-worker.cjs"]
