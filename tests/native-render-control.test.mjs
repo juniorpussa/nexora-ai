@@ -18,7 +18,7 @@ async function jwt(claims={},header={},signer=kpair.privateKey) {
 function fixture() {
   let calls=0;
   const verify=createWorkerIdentityVerifier({clock:()=>now*1000,fetcher:async(url,opts)=>{
-    calls++; assert.equal(url,"https://www.googleapis.com/oauth2/v3/certs"); assert.equal(opts.redirect,"error");
+    calls++; assert.equal(url,"https://www.googleapis.com/oauth2/v3/certs"); assert.equal(opts.redirect,"manual");
     return Response.json({keys:[jwk]},{headers:{"cache-control":"public,max-age=300"}});
   }});
   return {verify,calls:()=>calls};
@@ -65,3 +65,18 @@ test("bad upstream job id, malformed response and unavailable DB fail closed",as
 test("only known failure code exposed",async()=>{const f=statusFixture({rows:[{...row,job_status:"failed",error_code:"render_failed"}]});assert.equal((await (await run(f.handler)).json()).errorCode,"render_failed");const g=statusFixture({rows:[{...row,job_status:"failed",error_code:"private error"}]});assert.equal((await run(g.handler)).status,503);});
 test("reject nonproject configured origin before sending credentials",async()=>{const f=statusFixture();assert.equal((await run(f.handler,request(),{...env,SUPABASE_URL:"https://evil.example"})).status,503);assert.equal(f.calls.length,0);});
 
+
+test("reject Google JWKS redirect without following",async()=>{
+  let calls=0;
+  const verify=createWorkerIdentityVerifier({clock:()=>now*1000,fetcher:async(_,opts)=>{
+    calls++;assert.equal(opts.redirect,"manual");
+    return new Response(null,{status:302,headers:{location:"https://evil.example"}});
+  }});
+  assert.equal(await verify(workerReq(await jwt()),workerEnv),false);assert.equal(calls,1);
+});
+test("reject intermediate redirects before processing Supabase data",async()=>{
+  for (const f of [statusFixture({authStatus:302}),statusFixture({rpcStatus:307})]) {
+    assert.equal((await run(f.handler)).status,503);
+    assert.ok(f.calls.every(([,opts])=>opts.redirect==="manual"));
+  }
+});
