@@ -1,0 +1,15 @@
+# Native render — authenticated control-plane candidate
+
+Checkpoint 2027-01-01. PR #47 queue and byte integrity contracts merged into main (52caf486a5918d0c8e74267f55318fa4af89d583). PostgreSQL 16 disposable integration/concurrency passed in Cloud Shell, not a database deployment.
+
+## Added, not active
+
+- `functions/api/native-render-status.js`: read-only route; returns 404 unless `NATIVE_RENDER_STATUS_ENABLED=true` is explicitly set. Do not set that flag now. Only a verified Supabase owner, without admin override, can query a job UUID. DB RPC derives owner from validated token; responses contain status/date and sanitized terminal code only. No output path, lease, hash, signed URL, auth data, or private metadata. Neither submission nor download is implemented.
+- `functions/_lib/native-render-worker-identity.js`: internal verifier for future worker callbacks (no worker endpoint is created). Google-signed RS256 service-account identity token, pinned issuer and audience, expected immutable service-account subject from protected config, lifetime and signature checks, fixed Google JWKS retrieval, bounded responses. Never call tokeninfo or send bearer tokens to Google. No downloaded/private service-account key. Use the dedicated worker subject; the temporary test job identity is not automatically authorized. Reference: https://cloud.google.com/docs/authentication/token-types and https://developers.google.com/identity/openid-connect/openid-connect .
+- `tests/native-render-control.test.mjs`: 26 local automated tests (mock Supabase and an ephemeral RSA key pair, no live credentials, provider calls or external network). Tests do not establish actual Google token interoperability or deployed Cloudflare integration; those are prerequisites to enabling a worker endpoint. Run with `node --test tests/native-render-control.test.mjs`.
+
+## Next real deployment gate
+
+Use the read-only SQL in `tests/native-render-production-preflight.sql` against the existing Supabase project. No migration or writes. All structural checks must be true, including fresh migration names and private bucket. Review storage policies for accidental public/other-owner access to the new native-render prefix. The SQL is a preliminary inspection, not a security audit or authorization to migrate.
+
+Do not deploy worker callbacks/submission until the authenticated coordinator can verify ownership of persisted base video, synthesized narration, approved effects/optional music, server-produced actual ASR timestamps and immutable manifest; write a create-only staging record and verify each hash. Service account callbacks must be bound to a job and current lease. Use authenticated private dispatch with short-lived credentials, scope to exact job/worker, no public worker or service keys in the client. Completion must verify actual MP4 bytes and private storage existence before marking the row. No automatic redispatch/charge. Reconciliation must confirm physical execution has stopped before freeing resources. Only then run approved real-asset PT/EN/ES and physical mobile trials, without new paid generation unless approved. Preserve old path and all credits.
