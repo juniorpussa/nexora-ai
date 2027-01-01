@@ -1,16 +1,29 @@
-# Worker-only candidate; build from repository root on a trusted host.
-# Do not deploy or invoke until the control-plane/ASR and cost gates pass.
-FROM node:24-trixie-slim
+# Worker-only candidate. Build from repository root. No Google/FAL/Supabase
+# credentials, user data, runtime downloads, music or provider calls.
+FROM node:24-trixie-slim AS worker
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg fontconfig python3 python3-fonttools python3-brotli \
+    ffmpeg fontconfig python3 python3-fonttools python3-brotli python3-venv ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/nexora
+RUN python3 -m venv /opt/nexora-asr && /opt/nexora-asr/bin/pip install --no-cache-dir --only-binary=:all: \
+    faster-whisper==1.2.1 ctranslate2==4.6.2 \
+    && /opt/nexora-asr/bin/pip check
 COPY --chown=root:root nexora-import-10s.js nexora-software-mp4.js ./
-COPY --chown=root:root tools/server-render-10s.cjs tools/server-render-font.py tools/native-render-input-integrity.cjs tools/native-render-worker.cjs ./tools/
+COPY --chown=root:root tools/server-render-10s.cjs tools/server-render-font.py tools/native-render-input-integrity.cjs tools/native-render-worker.cjs tools/native-render-asr.cjs tools/native-render-asr.py tools/native-render-asr-fetch.py ./tools/
 COPY --chown=root:root fonts/montserrat-latin.woff2 ./fonts/
 COPY --chown=root:root assets/whoosh-capcut-1213.wav ./assets/
 COPY --chown=root:root native-render-worker.SHA256SUMS ./
-RUN sha256sum --check native-render-worker.SHA256SUMS && chmod -R a-w /opt/nexora
-ENV HOME=/tmp NODE_ENV=production NATIVE_RENDER_WHOOSH_SHA256=6a3a1ab631459afdb0f5befc0bdbb54e4f2d51932be2f1de5d802d96da28c37f
+RUN sha256sum --check native-render-worker.SHA256SUMS && HF_HUB_DISABLE_TELEMETRY=1 /opt/nexora-asr/bin/python -I tools/native-render-asr-fetch.py && chmod -R a-w /opt/nexora /opt/nexora-asr
+ENV HOME=/tmp NODE_ENV=production HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 TRANSFORMERS_OFFLINE=1 NATIVE_RENDER_WHOOSH_SHA256=6a3a1ab631459afdb0f5befc0bdbb54e4f2d51932be2f1de5d802d96da28c37f
 USER node
 ENTRYPOINT ["node","tools/native-render-worker.cjs"]
+
+FROM worker AS verification
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng && rm -rf /var/lib/apt/lists/*
+COPY --chown=root:root tests/native-render-asr-real.cjs ./tests/
+RUN printf '%s\n' 'cdd7f49de333d7b9b2a63a551e23c986b840fed61a1c670b9a6a3153cc296077  tests/native-render-asr-real.cjs' | sha256sum -c - && chmod a-w ./tests/native-render-asr-real.cjs
+USER node
+ENTRYPOINT ["node","tests/native-render-asr-real.cjs"]
+
+FROM worker AS production
