@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
-import {stageNativeRender} from '../functions/_lib/native-render-stage.js';
+import {stageNativeRender,stageNativeRenderV2} from '../functions/_lib/native-render-stage.js';
 const {sealInputs}=createRequire(import.meta.url)('../tools/native-render-input-integrity.cjs');
 const owner='00000000-0000-4000-8000-000000000001',runId='00000000-0000-4000-8000-000000000002',job='00000000-0000-4000-8000-000000000003';
 const env={SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'anon-mock',SUPABASE_SERVICE_ROLE_KEY:'service-mock'};
@@ -53,7 +53,8 @@ function fixture({corrupt=false,redirect=false,readDeny=false,writeDeny=false,am
  const transcribe=async({voiceBytes,language,voiceSha256})=>{
   assert.equal(sha(voiceBytes),sha(voice));assert.equal(voiceSha256,sha(voice));assert.equal(language,'pt');return proof;
  };
- return {calls,objects,run:(over={})=>stageNativeRender({env,ownerId:owner,runId,script:'Teste técnico',language:'pt',music:'none',transcribe,fetcher,...over}),get enqueued(){return enqueued;}};
+ const args={env,ownerId:owner,runId,script:'Teste técnico',language:'pt',music:'none',transcribe,fetcher};
+ return {calls,objects,run:(over={})=>stageNativeRender({...args,...over}),runV2:(over={})=>stageNativeRenderV2({...args,...over}),get enqueued(){return enqueued;}};
 }
 test('exact source bytes sealed, persisted, verified and enqueued; replay never overwrites',async()=>{
  const f=fixture();assert.deepEqual(await f.run(),{jobId:job,status:'queued',created:true});
@@ -84,4 +85,11 @@ test('no ASR adapter, or unapproved soundtrack, fails before network',async()=>{
 });
 test('tampered approved soundtrack cannot be persisted',async()=>{
  const f=fixture();await assert.rejects(f.run({music:'standard',approvedMusic:async()=>({bytes:new Uint8Array([1,2]).buffer,sha256:'a'.repeat(64)})}),/NATIVE_STAGE_UNAVAILABLE/);assert.equal(f.objects.size,0);
+});
+
+test('v2 stages the exact paid receipt bytes without external transcriber or fabricated timing',async()=>{
+ const f=fixture();assert.deepEqual(await f.runV2({transcribe:async()=>{throw Error('external ASR called');}}),{jobId:job,status:'queued',created:true});
+ const bytes=[...f.objects].find(([k])=>k.endsWith('/manifest.json'))[1];
+ const m=JSON.parse(bytes);assert.equal(m.version,2);assert.equal(m.language,'pt');assert.equal(m.script,'Teste técnico');
+ assert.match(m.asr,/systran-whisper-base-/);assert.equal('chunks' in m,false);
 });
