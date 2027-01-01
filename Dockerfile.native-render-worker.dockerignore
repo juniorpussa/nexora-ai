@@ -1,0 +1,17 @@
+# Send only the explicitly approved files, not repository/config/secrets.
+**
+!nexora-import-10s.js
+!nexora-software-mp4.js
+!native-render-worker.SHA256SUMS
+!tools/
+tools/**
+!tools/server-render-10s.cjs
+!tools/server-render-font.py
+!tools/native-render-input-integrity.cjs
+!tools/native-render-worker.cjs
+!fonts/
+fonts/**
+!fonts/montserrat-latin.woff2
+!assets/
+assets/**
+!assets/whoosh-capcut-1213.wav
