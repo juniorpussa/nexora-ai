@@ -29,8 +29,8 @@ export function createWorkerIdentityVerifier({ fetcher = fetch, clock = () => Da
   async function keys() {
     if (cache && cache.until > clock()) return cache.keys;
     if (!pending) pending = (async () => {
-      const r = await fetcher(JWKS, { redirect: "error", signal: AbortSignal.timeout(5000) });
-      if (!r.ok) throw new Error("issuer unavailable");
+      const r = await fetcher(JWKS, { redirect: "manual", signal: AbortSignal.timeout(5000) });
+      if (!r.ok || r.type === "opaqueredirect" || r.redirected) throw new Error("issuer unavailable");
       const data = JSON.parse(decoder.decode(await readBoundedBody(r, MAX_KEYS_BYTES)));
       if (!Array.isArray(data?.keys) || data.keys.length > 32) throw new Error("invalid keys");
       const age = Number(/(?:^|[, ])max-age=(\d+)/i.exec(r.headers.get("cache-control") || "")?.[1] || 0);
