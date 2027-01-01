@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const {validatePrepare}=require('./native-render-asr.cjs');
 const LIMIT = 100 * 1024 * 1024;
 const REVISION = '077347d7f78f4385e8807ddfae1f77991fd2359a';
 const HEX = /^[0-9a-f]{64}$/;
@@ -42,12 +43,13 @@ function sealInputs(directory) {
       stat.uid!==process.getuid() || (stat.mode & 0o077)) fail();
   const {data,...manifest}=digestFile(dir,'manifest.json',65536,true);
   const m=JSON.parse(data.toString('utf8'));
-  if(!m || m.version!==1 || !['pt','en','es'].includes(m.language) ||
+  if(!m || ![1,2].includes(m.version) || !['pt','en','es'].includes(m.language) ||
       !['none','standard','premium'].includes(m.music) || m.style!=='viral_yellow') fail();
+  if(m.version===2)validatePrepare(m);
   const names=['manifest.json','base.mp4','voice.audio',...(m.music==='none'?[]:['music.audio'])];
   if(JSON.stringify(fs.readdirSync(dir).sort())!==JSON.stringify([...names].sort())) fail();
   const files=[manifest,...names.slice(1).map(n=>digestFile(dir,n,LIMIT))];
-  const identity={schema:'nexora-native-input-v1',revision:REVISION,files};
+  const identity={schema:'nexora-native-input-v'+m.version,revision:REVISION,files};
   const sha256=crypto.createHash('sha256').update(JSON.stringify(identity),'utf8').digest('hex');
   return {...identity,sha256};
 }
