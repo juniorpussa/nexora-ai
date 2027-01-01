@@ -1,4 +1,3 @@
-# Send only the explicitly approved files, not repository/config/secrets.
 **
 !nexora-import-10s.js
 !nexora-software-mp4.js
@@ -9,9 +8,15 @@ tools/**
 !tools/server-render-font.py
 !tools/native-render-input-integrity.cjs
 !tools/native-render-worker.cjs
+!tools/native-render-asr.cjs
+!tools/native-render-asr.py
+!tools/native-render-asr-fetch.py
 !fonts/
 fonts/**
 !fonts/montserrat-latin.woff2
 !assets/
 assets/**
 !assets/whoosh-capcut-1213.wav
+!tests/
+tests/**
+!tests/native-render-asr-real.cjs
