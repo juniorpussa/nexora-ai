@@ -9,6 +9,7 @@ import {createNativeWorkerHandler} from '../functions/_lib/native-render-worker.
 const require=createRequire(import.meta.url);
 const {worker}=require('../tools/native-render-worker.cjs');
 const {sealInputs}=require('../tools/native-render-input-integrity.cjs');
+const {MODEL}=require('../tools/native-render-asr.cjs');
 const job='00000000-0000-4000-8000-000000000001',owner='00000000-0000-4000-8000-000000000002',lease='00000000-0000-4000-8000-000000000003';
 const hash=b=>cryptoNode.createHash('sha256').update(b).digest('hex');
 const now=1800000000000,env={NATIVE_RENDER_WORKER_ENABLED:'true',NATIVE_RENDER_LEASE_SECRET:'a'.repeat(64),SUPABASE_URL:'https://project.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'service-mock',SUPABASE_ANON_KEY:'anon-mock'};
@@ -113,10 +114,10 @@ test('no worker lease replay after terminal failure',async()=>{
  assert.equal(f.status.value,'failed');
  assert.equal((await f.handle(req('input','GET',undefined,{...h,'x-nx-render-file':'base.mp4'}))).status,409);
 });
-function localFixture(){
+function localFixture(manifest={version:1,language:'pt',music:'none',style:'viral_yellow',script:'Teste',chunks:[]}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'native-worker-test-'));const input=path.join(root,'input');
  fs.mkdirSync(input,{mode:0o700});
- const files={'manifest.json':Buffer.from(JSON.stringify({version:1,language:'pt',music:'none',style:'viral_yellow',script:'Teste',chunks:[]})),
+ const files={'manifest.json':Buffer.from(JSON.stringify(manifest)),
  'base.mp4':Buffer.from('base mock'),'voice.audio':Buffer.from('voice mock')};
  for(const [n,b] of Object.entries(files))fs.writeFileSync(path.join(input,n),b,{mode:0o600});
  const effect=path.join(root,'effect');fs.writeFileSync(effect,'test mock effect');
@@ -142,6 +143,37 @@ for(const mode of ['success','changed-input','uncertain-result']){
     else if(mode==='changed-input'){await assert.rejects(run(),/NATIVE_WORKER_STOPPED/);assert.equal(f.status.failure,'input_invalid');assert.deepEqual([renders,results,failures],[0,0,1]);}
     else{await assert.rejects(run(),/NATIVE_WORKER_STOPPED/);assert.equal(f.status.value,'running');assert.deepEqual([renders,results,failures],[1,1,0]);}
     assert.ok(!fs.readdirSync(l.root).some(x=>x.startsWith('nexora-native-')));
+  }finally{l.clean();}
+ });
+}
+
+for(const mode of ['pt','en','es','wrong-script','changed-voice','wrong-model','wrong-language']){
+ test('v2 private worker ASR '+mode,async()=>{
+  const scripts={pt:'Teste técnico',en:'Technical test',es:'Prueba técnica'};
+  const language=Object.hasOwn(scripts,mode)?mode:'pt',script=scripts[language];
+  const manifest={version:2,language,music:'none',style:'viral_yellow',script,asr:MODEL};
+  const l=localFixture(manifest);
+  try{
+   const f=fixture({digest:l.digest,files:l.files});let renders=0,transcriptions=0;
+   const proof={model:MODEL,voiceSha256:hash(l.files['voice.audio']),language,duration:2,
+     chunks:script.split(' ').map((text,i)=>({text,timestamp:[i*0.6,i*0.6+0.5]}))};
+   const run=()=>worker({jobId:job,whooshPath:l.effect,whooshHash:hash(fs.readFileSync(l.effect)),clock:()=>now,tmpdir:l.root,
+    fetcher:async(u,opts)=>u.startsWith('http://metadata.google.internal/')?new Response('mock.identity.token'):f.handle(new Request(u,opts)),
+    transcribe:(dir,lang)=>{transcriptions++;assert.equal(lang,language);assert.equal(sealInputs(dir).sha256,l.digest);
+      if(mode==='wrong-script')proof.chunks[1].text='errado';
+      if(mode==='changed-voice')fs.appendFileSync(path.join(dir,'voice.audio'),'x');
+      if(mode==='wrong-model')proof.model='different';
+      if(mode==='wrong-language')proof.language='fr';
+      return proof;
+    },render:(dir,out)=>{
+      renders++;const converted=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')));
+      assert.equal(converted.version,1);assert.deepEqual(converted.chunks,proof.chunks);
+      assert.equal(hash(fs.readFileSync(path.join(dir,'voice.audio'))),proof.voiceSha256);
+      fs.writeFileSync(out,mp4,{mode:0o600});return {width:1080,height:1920,frames:300,fps:30,duration:10,bytes:mp4.length};
+    }});
+   if(Object.hasOwn(scripts,mode)){assert.equal((await run()).ok,true);assert.equal(f.status.value,'succeeded');assert.equal(renders,1);}
+   else{await assert.rejects(run(),/NATIVE_WORKER_STOPPED/);assert.equal(f.status.failure,'input_invalid');assert.equal(renders,0);}
+   assert.equal(transcriptions,1);
   }finally{l.clean();}
  });
 }
