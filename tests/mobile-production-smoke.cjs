@@ -1,7 +1,7 @@
 /* Public production smoke: no account, payment, generation, posting or credentials. */
 const assert = require('node:assert/strict');
 const { chromium, webkit, devices } = require('playwright');
-const BASE = 'https://nexora-ai-czd.pages.dev';
+const BASE = 'https://nexoramotion.com';
 const profiles = [
   ['Android / Chromium', chromium, 'Pixel 7'],
   ['iOS / WebKit', webkit, 'iPhone 13'],
@@ -49,6 +49,7 @@ async function run([name, engine, deviceName]) {
     const page = await context.newPage();
     const response = await page.goto(BASE + '/', { waitUntil:'domcontentloaded', timeout: 45000 });
     assert.ok(response?.ok(), 'Public page failed');
+    assert.equal(new URL(page.url()).origin, BASE, 'Public smoke left the official domain');
     await page.locator('#nxLanding').waitFor({ state:'visible', timeout:30000 });
     await page.locator('#nxLangSwitch').waitFor({ state:'visible', timeout:30000 });
     const initialWidth = await page.evaluate(() => ({
