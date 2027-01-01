@@ -3,6 +3,7 @@
 // must transcribe the exact downloaded voice. No dispatch or provider POST.
 import {resolveNativeSources} from './native-render-sources.js';
 import {readBoundedBody} from './bounded-body.js';
+const MODEL='systran-whisper-base-ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66-cpu-int8-v1';
 const REVISION='077347d7f78f4385e8807ddfae1f77991fd2359a';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA=/^[0-9a-f]{64}$/;
@@ -79,19 +80,21 @@ async function record(name,data,mime){return {name,bytes:data.byteLength,sha256:
 // are injected INTERNAL dependencies; do not expose them or proof via HTTP.
 // Explicit music='none' is for intentionally silent background only; production
 // music requires a separately authorized original/licensed pinned asset.
-export async function stageNativeRender({env,ownerId,runId,script,language,music,transcribe,approvedMusic,fetcher=fetch}){
+async function stage({env,ownerId,runId,script,language,music,transcribe,approvedMusic,fetcher=fetch},version){
  try{
   if(!UUID.test(ownerId)||!UUID.test(runId)||!validText(script)||script.trim()!==script||
-      !['pt','en','es'].includes(language)||!['none','standard','premium'].includes(music)||typeof transcribe!=='function'||
+      !['pt','en','es'].includes(language)||!['none','standard','premium'].includes(music)||(version===1&&typeof transcribe!=='function')||
       (music!=='none'&&typeof approvedMusic!=='function'))return fail();
+  const words=script.replace(/[—–]/g,' ').split(/\s+/).filter(normalize);
+  if(words.length<2||words.length>100)return fail();
   const c=config(env);
   const sources=await resolveNativeSources({env,ownerId,runId,fetcher});
   if(sources.ownerId!==ownerId||sources.runId!==runId||!SHA.test(sources.video.receiptHash)||!SHA.test(sources.voice.receiptHash))return fail();
   const voice=await media(fetcher,sources.voice.url,MAX_VOICE,false),voiceHash=await sha(voice);
   // The ASR implementation must operate on the provided copy, offline or
   // through the private worker. It must not use the supplied script to invent timing.
-  const proof=await transcribe({voiceBytes:voice.slice(0),language,voiceSha256:voiceHash});
-  const manifest=manifestFrom({script,language,music,proof,voiceHash});
+  const manifest=version===1?manifestFrom({script,language,music,proof:await transcribe({voiceBytes:voice.slice(0),language,voiceSha256:voiceHash}),voiceHash}):
+    {version:2,language,script,music,style:'viral_yellow',asr:MODEL};
   const base=await media(fetcher,sources.video.url,MAX_VIDEO,true);
   const files=[await record('manifest.json',ENC.encode(JSON.stringify(manifest)),'application/json'),await record('base.mp4',base,'video/mp4'),
     await record('voice.audio',voice,'application/octet-stream')];
@@ -102,7 +105,7 @@ export async function stageNativeRender({env,ownerId,runId,script,language,music
    files.push(await record('music.audio',copy,'application/octet-stream'));
   }
   // Exactly the same ordering and schema as the Node worker's sealInputs.
-  const identity={schema:'nexora-native-input-v1',revision:REVISION,files:files.map(({name,bytes,sha256})=>({name,bytes,sha256}))};
+  const identity={schema:'nexora-native-input-v'+version,revision:REVISION,files:files.map(({name,bytes,sha256})=>({name,bytes,sha256}))};
   const digest=await sha(ENC.encode(JSON.stringify(identity)));
   for(const f of files)await exactFile(fetcher,c,ownerId,digest,f);
   // No enqueue until all objects have been created/read back and verified.
@@ -118,3 +121,8 @@ export async function stageNativeRender({env,ownerId,runId,script,language,music
   return {jobId:r.job_id,status:r.job_status,created:r.created};
  }catch{return fail();}
 }
+
+export const stageNativeRender=args=>stage(args,1);
+// No timing accepted from the caller. Exact bytes sealed and later transcribed
+// in the same private Cloud Run task; this bridge does not dispatch.
+export const stageNativeRenderV2=args=>stage(args,2);
