@@ -9,6 +9,7 @@ const crypto=require('node:crypto');
 const {Readable,Transform}=require('node:stream');
 const {pipeline}=require('node:stream/promises');
 const {verifyInputs}=require('./native-render-input-integrity.cjs');
+const {prepareForRender}=require('./native-render-asr.cjs');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA=/^[0-9a-f]{64}$/;
 const AUDIENCE='https://nexoramotion.com/api/native-render-worker';
@@ -39,7 +40,7 @@ async function download(fetcher,headers,name,dir,timeout){
   }}),fs.createWriteStream(path.join(dir,name),{flags:'wx',mode:0o600}));
   if(size!==n)return fail();
 }
-async function worker({jobId,whooshPath,whooshHash,fetcher=fetch,clock=()=>Date.now(),render,tmpdir=os.tmpdir()}){
+async function worker({jobId,whooshPath,whooshHash,fetcher=fetch,clock=()=>Date.now(),render,transcribe,spellingLock,tmpdir=os.tmpdir()}){
   if(!UUID.test(jobId||'')||!SHA.test(whooshHash||'')||typeof render!=='function')return fail();
   // Approved effect is baked into immutable image; verify identity before claim.
   const st=fs.lstatSync(whooshPath);
@@ -64,12 +65,20 @@ async function worker({jobId,whooshPath,whooshHash,fetcher=fetch,clock=()=>Date.
     await fsp.mkdir(dir,{mode:0o700});
     await download(fetcher,headers,'manifest.json',dir,remaining());
     const manifest=JSON.parse(await fsp.readFile(path.join(dir,'manifest.json'),'utf8'));
-    if(!manifest||manifest.version!==1||!['pt','en','es'].includes(manifest.language)||!['none','standard','premium'].includes(manifest.music)||manifest.style!=='viral_yellow')return fail();
+    if(!manifest||![1,2].includes(manifest.version)||!['pt','en','es'].includes(manifest.language)||!['none','standard','premium'].includes(manifest.music)||manifest.style!=='viral_yellow')return fail();
     for(const file of ['base.mp4','voice.audio',...(manifest.music==='none'?[]:['music.audio'])])
       await download(fetcher,headers,file,dir,remaining());
-    verifyInputs(dir,claim.inputSha256); // exact bytes, declared revision, no unverified media
+    const sealed=verifyInputs(dir,claim.inputSha256); // exact bytes, declared revision, no unverified media
     // Reserve sufficient wall-clock for existing native renderer and upload;
     // Cloud Run task timeout must also be shorter than the database lease.
+    if(manifest.version===2){
+      // Actual ASR shares the private render task; no second service or API.
+      if(claim.expiresAt-clock()<395000)return fail();
+      const v1=prepareForRender(dir,manifest,{transcribe,spellingLock});
+      // Recheck every stored input after ASR before replacing only the local manifest.
+      verifyInputs(dir,sealed.sha256);
+      await fsp.writeFile(path.join(dir,'manifest.json'),JSON.stringify(v1),{mode:0o600});
+    }
     if(claim.expiresAt-clock()<300000)return fail();
     phase='render_failed';
     const report=render(dir,out,{whooshPath});
@@ -94,9 +103,10 @@ async function worker({jobId,whooshPath,whooshHash,fetcher=fetch,clock=()=>Date.
 module.exports={worker};
 if(require.main===module){
   const {renderJob}=require('./server-render-10s.cjs');
+  const {lockKnownCtaSpelling}=require('../nexora-import-10s.js');
   // The build pins the existing authorized effect by its actual SHA-256.
   worker({jobId:process.env.NATIVE_RENDER_JOB_ID,whooshPath:path.join(__dirname,'../assets/whoosh-capcut-1213.wav'),
-    whooshHash:process.env.NATIVE_RENDER_WHOOSH_SHA256,render:renderJob})
+    whooshHash:process.env.NATIVE_RENDER_WHOOSH_SHA256,render:renderJob,spellingLock:lockKnownCtaSpelling})
     .then(r=>console.log('NEXORA_NATIVE_WORKER_OK',JSON.stringify(r)))
     .catch(()=>{console.error('NEXORA_NATIVE_WORKER_STOPPED; reconcile before any retry');process.exitCode=1;});
 }
