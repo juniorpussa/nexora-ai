@@ -33,16 +33,16 @@ export function createNativeStatusHandler({fetcher=fetch}={}) {
     try {
       const cfg = configuration(env);
       const identity = await fetcher(cfg.origin+"/auth/v1/user", {headers:{apikey:cfg.anon,Authorization:auth},
-        redirect:"error",signal:AbortSignal.timeout(8000)});
+        redirect:"manual",signal:AbortSignal.timeout(8000)});
       if ([401,403].includes(identity.status)) return fail("UNAUTHORIZED",401);
-      if (!identity.ok) return fail("UNAVAILABLE",503);
+      if (!identity.ok || identity.type === "opaqueredirect" || identity.redirected) return fail("UNAVAILABLE",503);
       const user = await boundedJson(identity);
       if (typeof user?.id !== "string" || !UUID.test(user.id)) return fail("UNAUTHORIZED",401);
       const owner = user.id.toLowerCase();
       const rpc = await fetcher(cfg.origin+"/rest/v1/rpc/nx_render_status", {method:"POST",
         headers:{apikey:cfg.service, Authorization:"Bearer "+cfg.service,"Content-Type":"application/json"},
-        body:JSON.stringify({p_owner:owner,p_job:job}),redirect:"error",signal:AbortSignal.timeout(8000)});
-      if (!rpc.ok) return fail("UNAVAILABLE",503);
+        body:JSON.stringify({p_owner:owner,p_job:job}),redirect:"manual",signal:AbortSignal.timeout(8000)});
+      if (!rpc.ok || rpc.type === "opaqueredirect" || rpc.redirected) return fail("UNAVAILABLE",503);
       const rows = await boundedJson(rpc);
       if (!Array.isArray(rows) || rows.length > 1) return fail("UNAVAILABLE",503);
       if (!rows.length) return fail("NOT_FOUND",404);
