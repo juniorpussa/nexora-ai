@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
-const MODEL='systran-whisper-base-ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66-cpu-int8-v1';
+const MODEL='systran-whisper-small-536b0662742c02347bc0e980a01041f333bce120-cpu-int8-v1';
 const validText=s=>typeof s==='string'&&s.length>0&&s.length<=500&&/^[\p{L}\p{M}\p{N} .,!?:;¿¡'’“”\-–—%]+$/u.test(s);
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
 const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===keys.slice().sort().join(',');
