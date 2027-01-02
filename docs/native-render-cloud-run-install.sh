@@ -50,8 +50,13 @@ assert i["Id"] in {
 assert i["Os"]=="linux" and i["Architecture"]=="amd64", "Arquitetura incorreta"
 assert c.get("User")=="node" and c.get("Entrypoint")==["node","tools/native-render-worker.cjs"] and c.get("WorkingDir")=="/opt/nexora", "Configuracao divergente"
 assert not any(x.split("=",1)[0].startswith(("SUPABASE_","FAL_","ELEVENLABS_","GOOGLE_APPLICATION_CREDENTIALS","NATIVE_RENDER_JOB_ID")) for x in c.get("Env",[])), "Variaveis inesperadas"
-assert 0 < i["Size"] <= 3*1024**3, "Imagem acima de 3 GiB; revisar custo"
-print("Tamanho local descompactado:", i["Size"], "bytes")
+assert isinstance(i["Size"],int) and i["Size"] > 0, "Tamanho local invalido"
+gib = i["Size"] / 1024**3
+print(f"Tamanho local descompactado: {gib:.2f} GiB")
+print(f"Estimativa de armazenamento mensal (sem franquia): USD {gib*0.10:.2f}; nao inclui execucao, transferencia ou analise de vulnerabilidades.")
+# Docker reports a local uncompressed size, not the registry billable storage.
+# It is not a Cloud Run deployment limit. Preserve the exact approved image;
+# actual registry storage and running costs are monitored independently.
 PY
 # Exact approved manifest and model hashes; no audio/ASR tests are repeated.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges   --entrypoint /bin/sh "$IMAGE" -ec '
