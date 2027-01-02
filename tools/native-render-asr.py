@@ -12,10 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-MODEL_DIR = Path("/opt/nexora/models/whisper-base")
-MODEL_REVISION = "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66"
-MODEL_SHA256 = "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9"
-MODEL_ID = "systran-whisper-base-" + MODEL_REVISION + "-cpu-int8-v1"
+MODEL_DIR = Path("/opt/nexora/models/whisper-small")
+MODEL_REVISION = "536b0662742c02347bc0e980a01041f333bce120"
+MODEL_SHA256 = "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+MODEL_ID = "systran-whisper-small-" + MODEL_REVISION + "-cpu-int8-v1"
 LANGUAGES = {"pt", "en", "es"}
 MAX_VOICE = 2 * 1024 * 1024
 FILES = {"config.json", "model.bin", "tokenizer.json", "vocabulary.txt"}
@@ -98,7 +98,7 @@ def run(p, language):
     from faster_whisper import WhisperModel
     model = WhisperModel(str(MODEL_DIR), device="cpu", compute_type="int8",
                          cpu_threads=2, num_workers=1, local_files_only=True)
-    segments, info = model.transcribe(samples, task="transcribe", beam_size=3,
+    segments, info = model.transcribe(samples, task="transcribe", beam_size=5,
                                       temperature=0.0, word_timestamps=True,
                                       condition_on_previous_text=False,
                                       vad_filter=False)
