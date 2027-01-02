@@ -6389,7 +6389,7 @@ export async function onRequestPost(context) {
     if (action === "nx_economy_quote" || action === "nx_economy_clip" || action === "nx_economy_voice") return nxEcoAction(action,body,{env,falKey,user});
     if (rawAction === "sport_scene_still" || (action === "generate_angle" && body.sceneKeyframe === true)) return jsonResponse({error:"Keyframe legado bloqueado. Use o motor econômico de 10 segundos.",code:"NX_ECO_LEGACY_BLOCKED",charged:0},402);
     if (blockedLegacyVideo(action)) return jsonResponse({error:"Motor legado bloqueado pelo teto de US$ 0,40 da base de vídeo. Use a produção econômica de 10 segundos ou importe vídeo existente.",code:"NX_ECO_LEGACY_BLOCKED",charged:0},402);
-    if (String(body.clientRun||"").startsWith("eco:")) return jsonResponse({error:"Registro financeiro reservado ao motor econômico.",charged:0},403);
+    if (v5RunId(body.clientRun).toLowerCase().startsWith("eco:")) return jsonResponse({error:"Registro financeiro reservado ao motor econômico.",charged:0},403);
     const resolvedImageList = extractImageInputList(body);
     const resolvedImageUrl = resolvedImageList[0] || "";
 
