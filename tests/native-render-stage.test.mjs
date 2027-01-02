@@ -91,5 +91,5 @@ test('v2 stages the exact paid receipt bytes without external transcriber or fab
  const f=fixture();assert.deepEqual(await f.runV2({transcribe:async()=>{throw Error('external ASR called');}}),{jobId:job,status:'queued',created:true});
  const bytes=[...f.objects].find(([k])=>k.endsWith('/manifest.json'))[1];
  const m=JSON.parse(bytes);assert.equal(m.version,2);assert.equal(m.language,'pt');assert.equal(m.script,'Teste técnico');
- assert.match(m.asr,/systran-whisper-base-/);assert.equal('chunks' in m,false);
+ assert.match(m.asr,/systran-whisper-small-/);assert.equal('chunks' in m,false);
 });
