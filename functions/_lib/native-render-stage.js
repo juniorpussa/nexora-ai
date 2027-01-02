@@ -3,7 +3,7 @@
 // must transcribe the exact downloaded voice. No dispatch or provider POST.
 import {resolveNativeSources} from './native-render-sources.js';
 import {readBoundedBody} from './bounded-body.js';
-const MODEL='systran-whisper-base-ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66-cpu-int8-v1';
+const MODEL='systran-whisper-small-536b0662742c02347bc0e980a01041f333bce120-cpu-int8-v1';
 const REVISION='077347d7f78f4385e8807ddfae1f77991fd2359a';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA=/^[0-9a-f]{64}$/;
