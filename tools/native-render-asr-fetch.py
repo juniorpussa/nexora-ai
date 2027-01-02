@@ -7,13 +7,13 @@ import tempfile
 from pathlib import Path
 from huggingface_hub import snapshot_download
 
-REV = "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66"
-SHA = "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9"
+REV = "536b0662742c02347bc0e980a01041f333bce120"
+SHA = "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
 NAMES = ["config.json", "model.bin", "tokenizer.json", "vocabulary.txt"]
-dest = Path("/opt/nexora/models/whisper-base")
+dest = Path("/opt/nexora/models/whisper-small")
 dest.mkdir(parents=True, exist_ok=False)
 with tempfile.TemporaryDirectory(prefix="nx-model-") as tmp:
-    source = Path(snapshot_download(repo_id="Systran/faster-whisper-base", revision=REV,
+    source = Path(snapshot_download(repo_id="Systran/faster-whisper-small", revision=REV,
                                    allow_patterns=NAMES, cache_dir=tmp, token=False))
     for name in NAMES:
         src = source / name
