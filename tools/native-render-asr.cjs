@@ -31,13 +31,35 @@ function align(m,proof,voiceHash,spellingLock){
      c.timestamp[0]<endPrev||c.timestamp[1]<=c.timestamp[0]||c.timestamp[1]>proof.duration)return fail();
   endPrev=c.timestamp[1];
  }
- // Preserve only the already-approved, context-specific spelling correction.
- const chunks=spellingLock?spellingLock(proof.chunks,m.script,norm):proof.chunks;
  const words=m.script.replace(/[—–]/g,' ').split(/\s+/).filter(norm);
+ // Spanish enclitic: observed Whisper splits the single written 'hazlo'
+ // into 'haz' + 'lo'. Only the observed CTA context is allowed, only when
+ // exactly one extra token exists. Both raw words already passed strict
+ // confidence (in Python), ordering, language, hash and duration checks.
+ let timed=proof.chunks;
+ if(m.language==='es'&&timed.length===words.length+1){
+  const normalized=words.map(norm);
+  const candidates=[];
+  for(let i=1;i<words.length-1;i++){
+   if(normalized.slice(i-1,i+2).join(' ')!=='Y HAZLO TUYO')continue;
+   const a=timed[i],b=timed[i+1];
+   if(!/^haz$/i.test(a.text)||!/^lo$/i.test(b.text)||
+      norm(timed[i-1].text)!=='Y'||norm(timed[i+2].text)!=='TUYO'||
+      b.timestamp[0]-a.timestamp[1]>0.5)continue;
+   candidates.push(i);
+  }
+  if(candidates.length===1){
+   const i=candidates[0];
+   // Combine actual first start and last end. Never invent word timing
+   // or alter the original proof; all other timestamps are unchanged.
+   timed=[...timed.slice(0,i),{text:words[i],timestamp:[timed[i].timestamp[0],timed[i+1].timestamp[1]]},...timed.slice(i+2)];
+  }
+ }
+ // Preserve only the already-approved, context-specific spelling correction.
+ const chunks=spellingLock?spellingLock(timed,m.script,norm):timed;
  if(words.length!==chunks.length||!words.every((w,i)=>norm(w)===norm(chunks[i].text)))return fail();
- // Copy the actual ASR timestamps unchanged, never distribute or synthesize them.
  return {version:1,language:m.language,script:m.script,music:m.music,style:m.style,
-   chunks:words.map((text,i)=>({text,timestamp:[...proof.chunks[i].timestamp]}))};
+   chunks:words.map((text,i)=>({text,timestamp:[...timed[i].timestamp]}))};
 }
 function localTranscribe(dir,language){
  const file=path.join(dir,'voice.audio');
