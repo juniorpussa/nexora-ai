@@ -16,10 +16,11 @@ BEGIN
  SELECT job_id INTO k FROM public.nx_render_enqueue(b,repeat('a',64));
  SELECT job_id INTO l FROM public.nx_render_enqueue(c,repeat('a',64));
  IF public.nx_render_reserve_dispatch(b,j) OR public.nx_render_record_dispatch(a,j,op) THEN RAISE EXCEPTION 'Unauthorized reservation or early acknowledgement'; END IF;
+ IF EXISTS(SELECT 1 FROM public.nx_render_claim(j)) THEN RAISE EXCEPTION 'Unreserved claim'; END IF;
  IF NOT public.nx_render_reserve_dispatch(a,j) THEN RAISE EXCEPTION 'First reservation'; END IF;
  IF public.nx_render_reserve_dispatch(a,j) THEN RAISE EXCEPTION 'Duplicate reservation'; END IF;
  IF NOT public.nx_render_reserve_dispatch(b,k) THEN RAISE EXCEPTION 'Second reservation'; END IF;
- IF public.nx_render_reserve_dispatch(c,l) THEN RAISE EXCEPTION 'Capacity exceeded'; END IF;
+ IF public.nx_render_reserve_dispatch(c,l) OR EXISTS(SELECT 1 FROM public.nx_render_claim(l)) THEN RAISE EXCEPTION 'Capacity exceeded or unreserved claim'; END IF;
  IF public.nx_render_record_dispatch(b,j,op) OR public.nx_render_record_dispatch(a,j,'projects/other/locations/us-central1/operations/test') THEN RAISE EXCEPTION 'Bad ack'; END IF;
  IF NOT public.nx_render_record_dispatch(a,j,op) OR public.nx_render_record_dispatch(a,j,op) THEN RAISE EXCEPTION 'Ack not create-only'; END IF;
  SELECT lease_token INTO t FROM public.nx_render_claim(j);
